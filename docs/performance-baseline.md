@@ -25,14 +25,14 @@ Built on 2026-11-28 from the base commit above:
 
 Vite warned about JavaScript chunks over its 500 kB uncompressed threshold. The warning is advisory; the builds succeeded.
 
-| Target / asset | Raw size | Gzip reported by Vite |
-| --- | ---: | ---: |
-| Web app JavaScript | 554.93 kB | 166.18 kB |
-| Web app CSS | 138.10 kB | 22.10 kB |
-| Extension shared JavaScript chunk (`fable-review-*.js`) | 510.88 kB | 155.94 kB |
-| Extension full-app entry JavaScript | 72.32 kB | 21.19 kB |
-| Extension side-panel entry JavaScript | 6.10 kB | 2.82 kB |
-| Extension shared CSS | 138.44 kB | 22.16 kB |
+| Target / asset                                          |  Raw size | Gzip reported by Vite |
+| ------------------------------------------------------- | --------: | --------------------: |
+| Web app JavaScript                                      | 554.93 kB |             166.18 kB |
+| Web app CSS                                             | 138.10 kB |              22.10 kB |
+| Extension shared JavaScript chunk (`fable-review-*.js`) | 510.88 kB |             155.94 kB |
+| Extension full-app entry JavaScript                     |  72.32 kB |              21.19 kB |
+| Extension side-panel entry JavaScript                   |   6.10 kB |               2.82 kB |
+| Extension shared CSS                                    | 138.44 kB |              22.16 kB |
 
 Both extension HTML entrypoints include a module preload for the 510.88 kB shared JavaScript chunk and the shared stylesheet. The small panel entry size therefore does not represent the panel's full startup payload.
 
@@ -69,3 +69,4 @@ React recommends declaring lazy components at module scope and using Suspense fo
 ## Measurement limits
 
 The signed-in Chrome profile was not used for runtime measurements: the running Chrome process did not expose a remote-debugging port, so Playwright could not attach without changing the browser session. Extension numbers above are build and import-graph measurements, not signed-in extension runtime timings.
+
