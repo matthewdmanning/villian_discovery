@@ -69,4 +69,3 @@ React recommends declaring lazy components at module scope and using Suspense fo
 ## Measurement limits
 
 The signed-in Chrome profile was not used for runtime measurements: the running Chrome process did not expose a remote-debugging port, so Playwright could not attach without changing the browser session. Extension numbers above are build and import-graph measurements, not signed-in extension runtime timings.
-
