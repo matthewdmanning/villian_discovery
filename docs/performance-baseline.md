@@ -1,6 +1,6 @@
 # App and Extension Performance Baseline
 
-Date: 2026-11-28  
+Date: `2026-11-28`
 Base commit: `295dde44366fc04768b66099ea248f19e8fdfc2f`
 
 This records the current production build and a local browser baseline before any screen-level code splitting.
