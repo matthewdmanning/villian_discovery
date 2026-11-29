@@ -4,7 +4,7 @@
 
 ```sh
 nvm use                                  # Node from .nvmrc
-npm ci                                   # also installs the husky git hooks
+npm ci                                   # installs the Husky hooks and builds the CLI
 git config commit.template .gitmessage   # commit message template
 ```
 
@@ -27,7 +27,7 @@ Install [gitleaks](https://github.com/gitleaks/gitleaks#installing). The pre-com
 - `description`: lowercase kebab-case; ≥ 2 meaningful words (3+ letters, not filler like `wip`, `update`, `misc`). Says _what_ changes, not who or when.
 - ≤ 60 characters. No uppercase, `_`, `--`, extra `/`, or random IDs.
 - Exempt: `dependabot/*`, `gh-readonly-queue/*` (bot-generated).
-- Check: `npm run lint:branch` (current branch) or `node scripts/branch-name.ts <name>`. CI enforces on PRs. Rename: `git branch -m <new-name>`.
+- Check the current branch with `node scripts/branch-name.ts` or pass `<name>` to validate another name. CI enforces this on PRs. Rename with `git branch -m <new-name>`.
 
 ## Commit messages
 
@@ -35,15 +35,16 @@ Install [gitleaks](https://github.com/gitleaks/gitleaks#installing). The pre-com
 
 - Types: `feat fix docs style refactor perf test build ci chore revert`.
 - `!` or a `BREAKING CHANGE:` footer marks breaking changes.
-- CI enforces the **PR title** (it becomes the squash commit). Check local commits: `npm run lint:commits`.
+- CI enforces the **PR title** (it becomes the squash commit). Check local commits with `npm exec -- commitlint --from origin/main --to HEAD --verbose`.
 
 ## Tooling
 
-| Task                                    | Command             | Tool         |
-| --------------------------------------- | ------------------- | ------------ |
-| format + lint + organize imports, write | `npm run check`     | Biome        |
-| types                                   | `npm run typecheck` | TypeScript 7 |
-| tests                                   | `npm test`          | Vitest       |
+| Task                                    | Command                    | Tool         |
+| --------------------------------------- | -------------------------- | ------------ |
+| format + lint + organize imports, write | `npm run check`            | Biome        |
+| types                                   | `npm exec -- tsc --noEmit` | TypeScript 7 |
+| tests                                   | `npm test`                 | Vitest       |
+| tests in watch mode                     | `npm exec -- vitest watch` | Vitest       |
 
 Biome, not ESLint: typescript-eslint supports TypeScript `<6.1`; this repo uses TypeScript 7.
 `noNonNullAssertion` is off: `noUncheckedIndexedAccess` makes `!` the explicit, checked-by-review escape hatch.

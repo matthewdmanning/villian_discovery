@@ -3,6 +3,7 @@
 ## Before you start
 
 - fable.co API calls require login.
+- Run `npm ci` in the repository to build `site-check`. From a checkout, invoke it with `node dist/discovery/site-check-cli.js`, or use `site-check` after `npm link`.
 - Install Google Chrome or Microsoft Edge for `export-lists` and `capture`.
 - The tool keeps your login in `~/.config/libby-shelf/browser-profile`. The folder holds session cookies. Never copy it into the repo or share it.
 - Close other tool browser windows before a new run. An open window locks the profile.
@@ -10,7 +11,7 @@
 ## Export your book lists
 
 ```sh
-npm run site-check -- export-lists
+node dist/discovery/site-check-cli.js export-lists
 ```
 
 1. A browser window opens on <https://fable.co/library>.
@@ -28,7 +29,7 @@ The files hold your own lists. `.gitignore` excludes `fable-lists/`. Never commi
 ## Capture the API automatically
 
 ```sh
-npm run site-check -- capture
+node dist/discovery/site-check-cli.js capture
 ```
 
 A browser window opens. Log in. The tool then opens site pages on its own and saves `fable-openapi.json`. It only follows links. It never clicks buttons or sends forms, so it sees `GET` requests only. Close the window to stop early.
@@ -54,7 +55,7 @@ The tool sees only the requests that you trigger.
 ## Run `discover`
 
 ```sh
-npm run site-check -- discover <file.har> --out fable-openapi.json
+node dist/discovery/site-check-cli.js discover <file.har> --out fable-openapi.json
 ```
 
 | Option          | Effect                                                      |
