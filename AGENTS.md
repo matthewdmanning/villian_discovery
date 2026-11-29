@@ -31,6 +31,13 @@ Follow the existing TypeScript patterns: two spaces, double quotes, semicolons, 
 - Before acting, check `.agents/skills/` and read the `SKILL.md` for any skill whose description matches the request. Follow its workflow and required references.
 - `modern-web-guidance` is mandatory before HTML, CSS, or client-side JavaScript work; `chrome-extensions` applies to browser extension work; `agent-workflow` applies whenever a Maestro command is invoked.
 
+## Agent Profiles
+
+- Shared skills live in `.agents/skills/`; `.claude/skills/<name>` is a repository-relative link to the same skill. Keep `.agents/skills/` canonical and do not duplicate skill contents.
+- Codex agent definitions live in `.codex/agents/*.toml`. Their roles are adapted from Feral Spotter's agent types for this CLI, web UI, and Chrome extension.
+- Use kebab-case filenames and snake_case profile names. Write `developer_instructions` with the role, ownership, project constraints, verification expected, and a concise handoff format.
+- Keep project policies in this file and `docs/CONTEXT.md`; agent definitions should point here rather than copy large rule sets. Never store credentials or machine-specific absolute paths in tracked configuration.
+
 ## Commits and Pull Requests
 
 Use Conventional Commit subjects such as `fix(sync): retain selected matches`. Branches follow `<type>/[<issue>-]<description>`, for example `feat/42-list-filters`; validate with `npm run lint:branch`. Open a PR against `main`, include a clear summary and relevant screenshots for UI changes, and use the repository PR template. See `CONTRIBUTING.md` for full workflow and title rules.

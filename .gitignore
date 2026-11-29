@@ -20,7 +20,7 @@ output-metadata.json
 
 # Local editor and agent settings
 .vscode/
-.codex/
+.claude/settings.local.json
 
 # IntelliJ
 *.iml

@@ -1,0 +1,811 @@
+{
+  "lists": {
+    "type": "object",
+    "properties": {
+      "count": {
+        "type": "integer"
+      },
+      "next": {
+        "type": "null"
+      },
+      "previous": {
+        "type": "null"
+      },
+      "results": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "background_color": {
+              "type": "string"
+            },
+            "count": {
+              "type": "integer"
+            },
+            "counters": {
+              "type": "object",
+              "properties": {
+                "comments": {
+                  "type": "integer"
+                },
+                "likes": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "comments",
+                "likes"
+              ]
+            },
+            "cover_image": {
+              "type": "string",
+              "format": "uri"
+            },
+            "cover_image_transparent": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "format": "uri"
+                }
+              ]
+            },
+            "description": {
+              "type": "string"
+            },
+            "emoji": {
+              "type": "null"
+            },
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "links": {
+              "type": "object",
+              "properties": {
+                "comments": {
+                  "type": "string"
+                },
+                "mentions": {
+                  "type": "string"
+                },
+                "reactions": {
+                  "type": "string"
+                },
+                "share_url": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              },
+              "required": [
+                "comments",
+                "mentions",
+                "reactions",
+                "share_url"
+              ]
+            },
+            "media_type": {
+              "type": "string"
+            },
+            "metadata": {
+              "type": "object",
+              "properties": {
+                "background_color": {
+                  "type": "null"
+                },
+                "background_image": {
+                  "type": "null"
+                },
+                "has_custom_order": {
+                  "type": "boolean"
+                },
+                "layout": {
+                  "type": "string"
+                },
+                "list_image": {
+                  "type": "null"
+                },
+                "order_version": {
+                  "type": "integer"
+                },
+                "shelf_graphic": {
+                  "type": "null"
+                },
+                "sort_type": {
+                  "type": "string"
+                },
+                "theme": {
+                  "type": "null"
+                },
+                "theme_text": {
+                  "type": "null"
+                },
+                "title_font": {
+                  "type": "null"
+                }
+              },
+              "required": [
+                "background_color",
+                "background_image",
+                "has_custom_order",
+                "layout",
+                "list_image",
+                "order_version",
+                "shelf_graphic",
+                "sort_type",
+                "theme",
+                "theme_text",
+                "title_font"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "privacy": {
+              "type": "string"
+            },
+            "recent_books": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "background_color": {
+                    "type": "string"
+                  },
+                  "cover_image": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "background_color",
+                  "cover_image",
+                  "id"
+                ]
+              }
+            },
+            "system_type": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "user_liked": {
+              "type": "boolean"
+            },
+            "user_uuid": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "background_color",
+            "count",
+            "counters",
+            "cover_image",
+            "cover_image_transparent",
+            "description",
+            "emoji",
+            "id",
+            "links",
+            "media_type",
+            "metadata",
+            "name",
+            "privacy",
+            "recent_books",
+            "system_type",
+            "type",
+            "updated_at",
+            "url",
+            "user_liked",
+            "user_uuid"
+          ]
+        }
+      }
+    },
+    "required": [
+      "count",
+      "next",
+      "previous",
+      "results"
+    ]
+  },
+  "books": {
+    "type": "object",
+    "properties": {
+      "count": {
+        "type": "integer"
+      },
+      "next": {
+        "type": "null"
+      },
+      "previous": {
+        "type": "null"
+      },
+      "results": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "book": {
+              "type": "object",
+              "properties": {
+                "ai_summary": {
+                  "type": "null"
+                },
+                "audio_playlist": {
+                  "type": "null"
+                },
+                "audiobook": {
+                  "type": "null"
+                },
+                "authors": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "biography": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "slug": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "biography",
+                      "name",
+                      "slug"
+                    ]
+                  }
+                },
+                "background_color": {
+                  "type": "string"
+                },
+                "bookseries_set": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "book_series": {
+                        "type": "object",
+                        "properties": {
+                          "authors": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "content_rating": {
+                            "type": "null"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "first_published_date": {
+                            "type": "null"
+                          },
+                          "genres": {
+                            "type": "array"
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "item_count": {
+                            "type": "integer"
+                          },
+                          "networks": {
+                            "type": "null"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "trailers": {
+                            "type": "null"
+                          }
+                        },
+                        "required": [
+                          "authors",
+                          "content_rating",
+                          "description",
+                          "first_published_date",
+                          "genres",
+                          "id",
+                          "item_count",
+                          "networks",
+                          "title",
+                          "trailers"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "book_series"
+                    ]
+                  }
+                },
+                "can_download": {
+                  "type": "boolean"
+                },
+                "can_purchase": {
+                  "type": "boolean"
+                },
+                "chapter_count": {
+                  "type": "integer"
+                },
+                "content_rating": {
+                  "type": "null"
+                },
+                "cover_image": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "cover_image_resize": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "cover_image_small": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "cover_image_updated_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "display_isbn": {
+                  "type": "string"
+                },
+                "editorial_notes": {
+                  "type": "string"
+                },
+                "embargoed_until": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "epub_updated_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "fable_prompts_document": {
+                  "type": "null"
+                },
+                "fable_summary": {
+                  "type": "string"
+                },
+                "family_id": {
+                  "type": "integer"
+                },
+                "genres": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "type"
+                    ]
+                  }
+                },
+                "has_preview": {
+                  "type": "boolean"
+                },
+                "has_review": {
+                  "type": "boolean"
+                },
+                "iap_identifier": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "imprint": {
+                  "type": "string"
+                },
+                "is_free": {
+                  "type": "boolean"
+                },
+                "is_out_of_catalog": {
+                  "type": "boolean"
+                },
+                "is_owned": {
+                  "type": "boolean"
+                },
+                "is_series_placeholder": {
+                  "type": "boolean"
+                },
+                "isbn": {
+                  "type": "string"
+                },
+                "marketplaces": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "non_fiction": {
+                  "type": "boolean"
+                },
+                "page_count": {
+                  "type": "integer"
+                },
+                "preview_end_cfi": {
+                  "type": "string"
+                },
+                "price_usd": {
+                  "type": "string"
+                },
+                "published_date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "reading_progress": {
+                  "type": "object",
+                  "properties": {
+                    "current_page": {
+                      "type": "null"
+                    },
+                    "current_percentage": {
+                      "type": "integer"
+                    },
+                    "page_count": {
+                      "type": "null"
+                    },
+                    "selected_mode": {
+                      "type": "null"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "current_page",
+                    "current_percentage",
+                    "page_count",
+                    "selected_mode",
+                    "status"
+                  ]
+                },
+                "review_link": {
+                  "type": "null"
+                },
+                "review_summary": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "disagreed": {
+                          "type": "string"
+                        },
+                        "disliked": {
+                          "type": "string"
+                        },
+                        "liked": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "disagreed",
+                        "disliked",
+                        "liked"
+                      ]
+                    }
+                  ]
+                },
+                "series": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "authors": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "content_rating": {
+                        "type": "null"
+                      },
+                      "description": {
+                        "type": "string"
+                      },
+                      "entries": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "book": {
+                              "type": "object",
+                              "properties": {
+                                "background_color": {
+                                  "type": "string"
+                                },
+                                "cover_image_small": {
+                                  "type": "string",
+                                  "format": "uri"
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "title": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "background_color",
+                                "cover_image_small",
+                                "id",
+                                "title"
+                              ]
+                            },
+                            "sort_value": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "book",
+                            "sort_value"
+                          ]
+                        }
+                      },
+                      "first_published_date": {
+                        "type": "null"
+                      },
+                      "genres": {
+                        "type": "array"
+                      },
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "item_count": {
+                        "type": "integer"
+                      },
+                      "networks": {
+                        "type": "null"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "trailers": {
+                        "type": "null"
+                      }
+                    },
+                    "required": [
+                      "authors",
+                      "content_rating",
+                      "description",
+                      "entries",
+                      "first_published_date",
+                      "genres",
+                      "id",
+                      "item_count",
+                      "networks",
+                      "title",
+                      "trailers"
+                    ]
+                  }
+                },
+                "series_genres": {
+                  "type": "array"
+                },
+                "series_title": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "store_availability": {
+                  "type": "string"
+                },
+                "storygraph_tags": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "content_warnings": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "genres": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "moods": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "content_warnings",
+                        "genres",
+                        "moods"
+                      ]
+                    }
+                  ]
+                },
+                "subjects": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "subtitle": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "trailers": {
+                  "anyOf": [
+                    {
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "tropes": {
+                  "anyOf": [
+                    {
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "user_rating": {
+                  "type": "null"
+                }
+              },
+              "required": [
+                "ai_summary",
+                "audio_playlist",
+                "audiobook",
+                "authors",
+                "background_color",
+                "bookseries_set",
+                "can_download",
+                "can_purchase",
+                "chapter_count",
+                "cover_image",
+                "cover_image_resize",
+                "cover_image_small",
+                "cover_image_updated_at",
+                "description",
+                "display_isbn",
+                "editorial_notes",
+                "embargoed_until",
+                "epub_updated_at",
+                "fable_prompts_document",
+                "fable_summary",
+                "family_id",
+                "genres",
+                "has_preview",
+                "has_review",
+                "iap_identifier",
+                "id",
+                "imprint",
+                "is_free",
+                "is_out_of_catalog",
+                "is_owned",
+                "is_series_placeholder",
+                "isbn",
+                "marketplaces",
+                "non_fiction",
+                "page_count",
+                "preview_end_cfi",
+                "price_usd",
+                "published_date",
+                "reading_progress",
+                "review_link",
+                "review_summary",
+                "series",
+                "source",
+                "store_availability",
+                "storygraph_tags",
+                "subjects",
+                "subtitle",
+                "title",
+                "trailers",
+                "tropes",
+                "type",
+                "url",
+                "user_rating"
+              ]
+            },
+            "favorite": {
+              "type": "boolean"
+            },
+            "note": {
+              "type": "null"
+            },
+            "note_visibility": {
+              "type": "string"
+            },
+            "paperclip_style": {
+              "type": "null"
+            },
+            "sort_value": {
+              "type": "integer"
+            },
+            "source": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "book",
+            "favorite",
+            "note",
+            "note_visibility",
+            "paperclip_style",
+            "sort_value",
+            "source"
+          ]
+        }
+      }
+    },
+    "required": [
+      "count",
+      "next",
+      "previous",
+      "results"
+    ]
+  }
+}
