@@ -10,21 +10,22 @@ import {
   SlidersHorizontal,
   Sun,
 } from "lucide-react";
-import type { ComponentType, ReactNode } from "react";
+import { type ComponentType, lazy, Suspense } from "react";
 import type { PostReview } from "./components/SyncReview.tsx";
 import { compact } from "./components/ui.tsx";
 import { options, type ScreenId, screens } from "./lib/spec.ts";
 import { useStore } from "./lib/store.tsx";
 import { useTheme } from "./lib/theme.ts";
-import { Books } from "./screens/Books.tsx";
-import { Player } from "./screens/Player.tsx";
-import { Results } from "./screens/Results.tsx";
-import { SearchScreen } from "./screens/Search.tsx";
-import { Settings } from "./screens/Settings.tsx";
 import { Shelf } from "./screens/Shelf.tsx";
-import { SyncScreen } from "./screens/Sync.tsx";
 
-const VIEWS: Record<ScreenId, { icon: ComponentType<{ className?: string }>; short: string; view: () => ReactNode }> = {
+const Books = lazy(() => import("./screens/Books.tsx").then((module) => ({ default: module.Books })));
+const Player = lazy(() => import("./screens/Player.tsx").then((module) => ({ default: module.Player })));
+const Results = lazy(() => import("./screens/Results.tsx").then((module) => ({ default: module.Results })));
+const SearchScreen = lazy(() => import("./screens/Search.tsx").then((module) => ({ default: module.SearchScreen })));
+const Settings = lazy(() => import("./screens/Settings.tsx").then((module) => ({ default: module.Settings })));
+const SyncScreen = lazy(() => import("./screens/Sync.tsx").then((module) => ({ default: module.SyncScreen })));
+
+const VIEWS: Record<ScreenId, { icon: ComponentType<{ className?: string }>; short: string; view: ComponentType }> = {
   books: { icon: BookOpen, short: "Books", view: Books },
   shelf: { icon: BookOpen, short: "Shelf", view: Shelf },
   settings: { icon: SlidersHorizontal, short: "Rules", view: Settings },
@@ -136,11 +137,13 @@ export function App({
         <main
           className={`flex-1 px-safe ${compact ? "py-5" : "py-6 sm:py-10"} pb-dock ${mobileOnly ? "" : "lg:pb-safe"} ${mobileOnly ? "mx-auto w-full max-w-md" : ""}`}
         >
-          {activeScreen === "sync" ? (
-            <SyncScreen {...(openLoan ? { openLoan } : {})} {...(postReview ? { postReview } : {})} />
-          ) : (
-            <View />
-          )}
+          <Suspense fallback={<p role="status">Loading…</p>}>
+            {activeScreen === "sync" ? (
+              <SyncScreen {...(openLoan ? { openLoan } : {})} {...(postReview ? { postReview } : {})} />
+            ) : (
+              <View />
+            )}
+          </Suspense>
           {options.navigation === "wizard" && (
             <div className="mx-auto mt-8 flex w-full max-w-5xl justify-between">
               <button
