@@ -1,0 +1,18 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "^(startup|resume)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/alignment.py\"",
+            "commandWindows": "powershell.exe -NoProfile -Command \"python (Join-Path (git rev-parse --show-toplevel) '.codex/hooks/alignment.py')\"",
+            "async": true,
+            "timeout": 250
+          }
+        ]
+      }
+    ]
+  }
+}
