@@ -20,7 +20,7 @@ npm run build --prefix ui          # typecheck and build the web UI
 npm run build --prefix extension   # typecheck and build the browser extension
 ```
 
-Run a focused test with `npx vitest run test/<name>.test.ts`. Tests should fake HTTP and must not require a live Libby account. The optional catalog live test is documented in `CONTRIBUTING.md`.
+Run a focused test with `npm test -- test/<name>.test.ts`. Tests should fake HTTP and must not require a live Libby account. The optional catalog live test is documented in `CONTRIBUTING.md`.
 
 ## Code Style and Tests
 
@@ -34,13 +34,18 @@ Follow the existing TypeScript patterns: two spaces, double quotes, semicolons, 
 ## Agent Profiles
 
 - Shared skills live in `.agents/skills/`; `.claude/skills/<name>` is a repository-relative link to the same skill. Keep `.agents/skills/` canonical and do not duplicate skill contents.
-- Codex agent definitions live in `.codex/agents/*.toml`. Their roles are adapted from Feral Spotter's agent types for this CLI, web UI, and Chrome extension.
-- Use kebab-case filenames and snake_case profile names. Write `developer_instructions` with the role, ownership, project constraints, verification expected, and a concise handoff format.
+- Keep four profiles in `.codex/agents/`: Luna High for bounded coding work, Terra for UI/UX implementation and review, GPT-6-sol for code review, and Terra for test-driving user flows.
+- Use kebab-case filenames and snake_case profile names. Keep each profile's `developer_instructions` focused on its role, project constraints, verification, and concise handoff.
 - Keep project policies in this file and `docs/CONTEXT.md`; agent definitions should point here rather than copy large rule sets. Never store credentials or machine-specific absolute paths in tracked configuration.
 
 ## Commits and Pull Requests
 
-Use Conventional Commit subjects such as `fix(sync): retain selected matches`. Branches follow `<type>/[<issue>-]<description>`, for example `feat/42-list-filters`; validate with `npm run lint:branch`. Open a PR against `main`, include a clear summary and relevant screenshots for UI changes, and use the repository PR template. See `CONTRIBUTING.md` for full workflow and title rules.
+Use Conventional Commit subjects such as `fix(sync): retain selected matches`. Branches follow `<type>/[<issue>-]<description>`, for example `feat/42-list-filters`; validate with `node scripts/branch-name.ts`. Follow the [development workflow](CONTRIBUTING.md#workflow), starting with [alignment and GitHub issues](CONTRIBUTING.md#align-and-file-issues) before implementation.
+
+## Alignment Notes
+
+- When a GitHub issue governs the work, include an `Issue scope:` line in the initial progress update with the issue number and the relevant acceptance criteria.
+- When you discover you acted on the wrong file or otherwise missed settled intent, include a `Self-correction:` line in the next progress update or final reply. Give the action and path, the intended target or behavior, and what you did to correct it. Keep the note to observable facts.
 
 ## Security and Configuration
 

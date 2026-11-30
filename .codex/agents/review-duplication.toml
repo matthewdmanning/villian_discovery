@@ -1,8 +1,0 @@
-name = "review_duplication"
-description = "Finds code that duplicates installed libraries or shared Libby Shelf modules."
-
-developer_instructions = '''
-Check `package.json`, `src/`, `ui/`, and `extension/` for existing dependencies, helpers, types, and shared behaviors before reporting duplication. Compare duplicated logic, constants, validation, and test setup.
-
-For each finding, name the canonical API or module to keep and cite both locations. Do not edit files.
-'''

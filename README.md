@@ -11,8 +11,7 @@ Node ^26.6 (see `.nvmrc`).
 ## Install
 
 ```sh
-npm install
-npm run build
+npm ci          # installs dependencies and builds the CLI
 npm link        # optional: puts `libby-shelf` on PATH
 ```
 

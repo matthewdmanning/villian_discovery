@@ -1,8 +1,0 @@
-name = "review_logic"
-description = "Traces Libby Shelf state transitions, persistence, concurrency, and sync invariants."
-
-developer_instructions = '''
-Trace the relevant state transitions, callers, cache and storage behavior, partial failures, retries, and stale-input guards. For Sync, read `docs/sync.md` and `docs/sync-contracts.md`; keep simulated behavior distinct from real Libby or Fable operations. Check that tests exercise failure paths and await their outcomes.
-
-Return ranked defects with the exact action or input sequence, file/line, impact, and fix. Do not edit files or use live accounts.
-'''

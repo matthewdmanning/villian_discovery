@@ -37,3 +37,29 @@ Dependencies: `FableGet`, `toIsbn13`, `normalizeTitle`, `normalizeName`.
 Use this function to retain observed pending Libby loans for the side panel and remove loans whose pending changes were verified.
 Inputs: `stored` â€” untrusted account-scoped Chrome storage value; `plan` â€” sync preview over a complete Shelf read; `report` â€” optional verified apply outcomes.
 Dependencies: `historySchema`, `SyncPlan`, `SyncApplyReport`.
+
+
+## `completed_turns` — .codex/hooks/alignment.py
+Use this function to extract completed exchanges from a transcript in repo.
+Inputs: `path` — saved transcript; `repo` — resolved project root.
+Dependencies: Codex rollout session metadata and turn events.
+
+## `analyze` — .codex/hooks/alignment.py
+Use this function to summarize completed turns with an isolated Codex run.
+Inputs: `turns` — completed exchanges with turn IDs, requests, and replies.
+Dependencies: `PROMPT`, authenticated Codex CLI.
+
+## `update_reports` — .codex/hooks/alignment.py
+Use this function to analyze pending sessions and save reports atomically.
+Inputs: `repo` — resolved project root; `sessions` — Codex transcript directory; `reports` — existing local report directory.
+Dependencies: `completed_turns`, `analyze`.
+
+## `project_path` — .codex/hooks/alignment.py
+Use this function to identify a recorded path relative to the issue's repository.
+Inputs: `value` — recorded path; `cwd` — transcript working directory; `repo` — resolved project root.
+Dependencies: None.
+
+## `shell_result` — .codex/hooks/alignment.py
+Use this function to get the outcome of a single recorded shell call.
+Inputs: `output` — recorded tool output envelopes.
+Dependencies: None.
