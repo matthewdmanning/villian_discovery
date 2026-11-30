@@ -75,14 +75,13 @@ In some cases, if the conditional CSS to apply can be reduced to a single proper
 @property --progress-dash-animation {
   syntax: "*";
   inherits: false;
-  initial-value: , progress-dash 3s ease-in-out infinite;
+  initial-value:
+    , progress-dash 3s ease-in-out infinite;
 }
 
 .spinner {
   /* The dash animation is only included if @property is supported */
-  animation:
-    progress-spin var(--_used-spinner-duration) linear infinite
-    var(--progress-dash-animation, );
+  animation: progress-spin var(--_used-spinner-duration) linear infinite var(--progress-dash-animation,);
 }
 ```
 
@@ -91,17 +90,17 @@ For a more general-purpose solution, you can register a non-inheriting property 
 
 ```css
 @property --supports-atproperty {
-	syntax: "*";
-	inherits: false;
+  syntax: "*";
+  inherits: false;
 }
 
 :root {
-	--supports-atproperty: ;
+  --supports-atproperty: ;
 }
 
 body {
   /* The background is only applied if @property is supported */
-	background: var(--supports-atproperty, green);
+  background: var(--supports-atproperty, green);
 }
 ```
 

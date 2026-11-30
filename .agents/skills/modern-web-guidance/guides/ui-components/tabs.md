@@ -54,7 +54,7 @@ Use `nomemory` and move `focusgroupstart` to the selected tab:
 ```js
 for (const tab of tabs) {
   tab.ariaSelected = tab === selected;
-  tab.toggleAttribute('focusgroupstart', tab === selected);
+  tab.toggleAttribute("focusgroupstart", tab === selected);
 }
 ```
 
@@ -138,12 +138,18 @@ Fade the content with a mask on the scroller itself: an opaque layer minus a gra
   --fade-end-pos: 100%;
   mask:
     linear-gradient(black, black) no-clip subtract,
-    linear-gradient(to var(--fade-dir), black, transparent) var(--fade-start-pos) 0 / var(--fade-start) 100% no-repeat no-clip,
-    linear-gradient(to var(--fade-dir), transparent, black) var(--fade-end-pos) 0 / var(--fade-end) 100% no-repeat no-clip;
-  animation: reveal-fade-start linear both, hide-fade-end linear both;
+    linear-gradient(to var(--fade-dir), black, transparent) var(--fade-start-pos) 0 / var(--fade-start) 100% no-repeat
+    no-clip,
+    linear-gradient(to var(--fade-dir), transparent, black) var(--fade-end-pos) 0 / var(--fade-end) 100% no-repeat
+    no-clip;
+  animation:
+    reveal-fade-start linear both,
+    hide-fade-end linear both;
   animation-timeline: scroll(self inline);
   /* Each fade animates over the first or last --fade-size of scrolling */
-  animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+  animation-range:
+    0 var(--fade-size),
+    calc(100% - var(--fade-size)) 100%;
 
   &:dir(rtl) {
     --fade-dir: left;
@@ -200,27 +206,30 @@ The rest of this section covers only what is specific to tabs.
 ```
 
 ```js
-const observer = new IntersectionObserver(entries => {
-  for (const { target: tab, intersectionRatio } of entries) {
-    const overflowed = intersectionRatio < 1;
-    // CSS: .clipped:not([aria-selected="true"], :focus) { visibility: hidden; }
-    tab.classList.toggle('clipped', overflowed);
-    menuItemFor(tab).hidden = !overflowed;
-  }
-  more.hidden = !tabs.some(tab => tab.classList.contains('clipped'));
-  reveal();
-}, { root: tablist, threshold: 1 });
+const observer = new IntersectionObserver(
+  (entries) => {
+    for (const { target: tab, intersectionRatio } of entries) {
+      const overflowed = intersectionRatio < 1;
+      // CSS: .clipped:not([aria-selected="true"], :focus) { visibility: hidden; }
+      tab.classList.toggle("clipped", overflowed);
+      menuItemFor(tab).hidden = !overflowed;
+    }
+    more.hidden = !tabs.some((tab) => tab.classList.contains("clipped"));
+    reveal();
+  },
+  { root: tablist, threshold: 1 },
+);
 
-tabs.forEach(tab => observer.observe(tab));
+tabs.forEach((tab) => observer.observe(tab));
 
 // Also call after every selection change.
 // CSS: .displaced { display: none; }
 function reveal() {
-  const tab = tabs.find(tab => tab.ariaSelected === 'true');
+  const tab = tabs.find((tab) => tab.ariaSelected === "true");
   const before = tabs.slice(0, tabs.indexOf(tab));
-  tabs.forEach(tab => tab.classList.remove('displaced'));
+  tabs.forEach((tab) => tab.classList.remove("displaced"));
   while (before.length && !fits(tab)) {
-    before.pop().classList.add('displaced');
+    before.pop().classList.add("displaced");
   }
 }
 
@@ -257,8 +266,8 @@ Unsupported in: Firefox and Safari.
 Load `@microsoft/focusgroup-polyfill` only when native support is missing:
 
 ```js
-if (!(Object.hasOwn(HTMLElement.prototype, 'focusGroup'))) {
-  const { polyfill } = await import('@microsoft/focusgroup-polyfill');
+if (!Object.hasOwn(HTMLElement.prototype, "focusGroup")) {
+  const { polyfill } = await import("@microsoft/focusgroup-polyfill");
   polyfill();
 }
 ```
@@ -305,8 +314,8 @@ At either end of the content its cover sits on top of its shadow and hides it; o
       linear-gradient(var(--surface) 30%, transparent) top / 100% 2.5rem no-repeat local,
       linear-gradient(transparent, var(--surface) 70%) bottom / 100% 2.5rem no-repeat local,
       /* Shadows: stay at the edges of the scrollport */
-      radial-gradient(farthest-side at 50% 0, rgb(0 0 0 / .15), transparent) top / 100% .75rem no-repeat,
-      radial-gradient(farthest-side at 50% 100%, rgb(0 0 0 / .15), transparent) bottom / 100% .75rem no-repeat,
+      radial-gradient(farthest-side at 50% 0, rgb(0 0 0 / 0.15), transparent) top / 100% 0.75rem no-repeat,
+      radial-gradient(farthest-side at 50% 100%, rgb(0 0 0 / 0.15), transparent) bottom / 100% 0.75rem no-repeat,
       var(--surface);
   }
 }
@@ -319,15 +328,18 @@ The shadows paint behind the content, so content with its own opaque background 
 Use an `IntersectionObserver` to mark which edges have more content, and show the hints from those attributes. Observe the scroller's first and last children, with the scroller as the root and `threshold: 1`: a child that is not fully visible means there is more content beyond it.
 
 ```js
-if (!CSS.supports('animation-timeline', 'scroll()')) {
-  for (const scroller of document.querySelectorAll('.scroller')) {
+if (!CSS.supports("animation-timeline", "scroll()")) {
+  for (const scroller of document.querySelectorAll(".scroller")) {
     const [first, last] = [scroller.firstElementChild, scroller.lastElementChild];
     // rootMargin: without it, sub-pixel widths can leave an edge child a fraction of a pixel short of fully visible
-    const observer = new IntersectionObserver(entries => {
-      for (const { target, intersectionRatio } of entries) {
-        scroller.classList.toggle(target === first ? 'more-start' : 'more-end', intersectionRatio < 1);
-      }
-    }, { root: scroller, threshold: 1, rootMargin: '1px' });
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const { target, intersectionRatio } of entries) {
+          scroller.classList.toggle(target === first ? "more-start" : "more-end", intersectionRatio < 1);
+        }
+      },
+      { root: scroller, threshold: 1, rootMargin: "1px" },
+    );
 
     observer.observe(first);
     observer.observe(last);
@@ -344,7 +356,9 @@ if (!CSS.supports('animation-timeline', 'scroll()')) {
 
 /* Fades */
 .scroller {
-  transition: --fade-start .2s, --fade-end .2s;
+  transition:
+    --fade-start 0.2s,
+    --fade-end 0.2s;
 
   &.more-start {
     --fade-start: var(--fade-size);
@@ -360,10 +374,10 @@ If a single child can be larger than the scroller (e.g. one long article), it is
 
 ```js
 // Must be valid children of the scroller (e.g. <li aria-hidden="true"> in a list)
-const [start, end] = [document.createElement('div'), document.createElement('div')];
+const [start, end] = [document.createElement("div"), document.createElement("div")];
 for (const sentinel of [start, end]) {
   // A zero-size sentinel at the very edge never counts as intersecting
-  sentinel.style.cssText = 'min-inline-size: 1px; min-block-size: 1px';
+  sentinel.style.cssText = "min-inline-size: 1px; min-block-size: 1px";
 }
 scroller.prepend(start);
 scroller.append(end);

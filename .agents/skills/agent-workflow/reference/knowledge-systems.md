@@ -14,13 +14,13 @@
 
 ### Chunking Strategies
 
-| Strategy | Best For | Chunk Size |
-|----------|----------|-----------|
-| Fixed token | Uniform documents | 256-512 tokens |
-| Semantic (paragraph/section) | Structured docs | Variable |
-| Sliding window + overlap | Long documents | 512 tokens, 50 overlap |
-| Recursive character | Code | Language-specific |
-| Document-aware | PDFs, HTML | By structural element |
+| Strategy                     | Best For          | Chunk Size             |
+| ---------------------------- | ----------------- | ---------------------- |
+| Fixed token                  | Uniform documents | 256-512 tokens         |
+| Semantic (paragraph/section) | Structured docs   | Variable               |
+| Sliding window + overlap     | Long documents    | 512 tokens, 50 overlap |
+| Recursive character          | Code              | Language-specific      |
+| Document-aware               | PDFs, HTML        | By structural element  |
 
 **Rules**:
 
@@ -33,11 +33,11 @@
 
 Choose based on your documents:
 
-| Model Type | Strengths | Weaknesses |
-|-----------|-----------|-----------|
+| Model Type                               | Strengths                  | Weaknesses             |
+| ---------------------------------------- | -------------------------- | ---------------------- |
 | General-purpose (e.g., text-embedding-3) | Good default, multilingual | May miss domain jargon |
-| Domain-specific (e.g., code embeddings) | Excellent for domain | Poor outside domain |
-| Instruction-tuned | Follows query intent | Slower, more expensive |
+| Domain-specific (e.g., code embeddings)  | Excellent for domain       | Poor outside domain    |
+| Instruction-tuned                        | Follows query intent       | Slower, more expensive |
 
 ### Retrieval Strategies
 

@@ -135,7 +135,7 @@ The scroller is a horizontal grid wider than the viewport: column 1 holds the sh
 
 /* The empty spacer that creates the "closed" snap stop. */
 .Drawer-scroller::after {
-  content: '';
+  content: "";
   scroll-snap-align: end;
   /* Open the drawer already scrolled to this stop (drawer off-screen),
      so the JS only needs to scroll to the open position to
@@ -190,16 +190,20 @@ A scroll-driven animation maps `--drawer-backdrop` from 1 (open) to 0 (closed) a
      interpolate it — the backdrop would jump from 0 to 1 with no
      fade. */
   @property --drawer-backdrop {
-    syntax: '<number>';
+    syntax: "<number>";
     inherits: true;
     initial-value: 0;
   }
 
   @keyframes fade-drawer-backdrop {
     /* Scroll position 0 = drawer fully open = backdrop visible. */
-    0% { --drawer-backdrop: 1 }
+    0% {
+      --drawer-backdrop: 1;
+    }
     /* Scroll position 100% = drawer fully closed = backdrop hidden. */
-    100% { --drawer-backdrop: 0 }
+    100% {
+      --drawer-backdrop: 0;
+    }
   }
 }
 ```
@@ -209,11 +213,11 @@ A scroll-driven animation maps `--drawer-backdrop` from 1 (open) to 0 (closed) a
 Opening is two steps: show the dialog as modal, then scroll the sheet into view. Closing is one step: scroll back to the spacer; an observer (step 4) closes the dialog once the sheet is fully off-screen.
 
 ```js
-const drawer = document.getElementById('drawer');
-const openBtn = document.getElementById('drawer-open');
-const scroller = drawer.querySelector('.Drawer-scroller');
-const sheet = drawer.querySelector('.Drawer-sheet');
-const closeBtn = document.getElementById('drawer-close');
+const drawer = document.getElementById("drawer");
+const openBtn = document.getElementById("drawer-open");
+const scroller = drawer.querySelector(".Drawer-scroller");
+const sheet = drawer.querySelector(".Drawer-sheet");
+const closeBtn = document.getElementById("drawer-close");
 
 function openDrawer() {
   // Show the dialog first so the element is in the top layer before
@@ -226,7 +230,7 @@ function openDrawer() {
   // to the CSS `scroll-behavior` property, which will be smooth unless
   // the user prefers reduced motion. Snap takes over at the end and
   // locks the drawer fully open.
-  scroller.scrollTo({left: 0, behavior: 'auto'});
+  scroller.scrollTo({ left: 0, behavior: "auto" });
 }
 
 function closeDrawer() {
@@ -235,7 +239,7 @@ function closeDrawer() {
   // and the close animation would not be visible. The
   // IntersectionObserver in step 4 closes the dialog once the sheet
   // has actually left the viewport.
-  scroller.scrollTo({left: scroller.offsetWidth, behavior: 'auto'});
+  scroller.scrollTo({ left: scroller.offsetWidth, behavior: "auto" });
 }
 ```
 
@@ -247,14 +251,14 @@ Because the drawer is a modal `<dialog>`, the browser makes the rest of the page
 
 ```js
 function onDrawerOpened() {
-  openBtn.setAttribute('aria-expanded', 'true');
+  openBtn.setAttribute("aria-expanded", "true");
 }
 
 function onDrawerClosed() {
   // Close the dialog only after the close animation completes,
   // so the slide-out is visible to the user.
   drawer.close();
-  openBtn.setAttribute('aria-expanded', 'false');
+  openBtn.setAttribute("aria-expanded", "false");
 }
 
 // Treat "any pixel of the sheet visible inside the dialog" as
@@ -274,7 +278,7 @@ const observer = new IntersectionObserver(
   // root: drawer makes the dialog element the intersection root,
   // so the ratio reflects the sheet's visibility within the dialog
   // (i.e. how much of it has been swiped on-screen).
-  {root: drawer, threshold: [visibleThreshold, 1]},
+  { root: drawer, threshold: [visibleThreshold, 1] },
 );
 observer.observe(sheet);
 ```
@@ -283,17 +287,17 @@ observer.observe(sheet);
 
 ```js
 // Open trigger.
-openBtn.addEventListener('click', openDrawer);
+openBtn.addEventListener("click", openDrawer);
 
 // Close trigger.
-closeBtn.addEventListener('click', closeDrawer);
+closeBtn.addEventListener("click", closeDrawer);
 
 // Light-dismiss: a tap on the dimmed area (anywhere inside the
 // dialog but outside the sheet) closes the drawer. Do not use
 // closedby="any": the dialog fills the viewport, so taps land on the
 // dialog rather than its ::backdrop, and it would close without the
 // slide-out animation.
-drawer.addEventListener('click', (event) => {
+drawer.addEventListener("click", (event) => {
   if (!sheet.contains(event.target)) closeDrawer();
 });
 
@@ -301,7 +305,7 @@ drawer.addEventListener('click', (event) => {
 // instant close and slide the drawer out instead.
 // NOTE: Browsers may make `cancel` non-cancelable on repeated Escape
 // presses without user activation in between, closing the dialog instantly.
-drawer.addEventListener('cancel', (event) => {
+drawer.addEventListener("cancel", (event) => {
   if (event.cancelable) {
     event.preventDefault();
     closeDrawer();
@@ -324,31 +328,31 @@ Follow the [`<dialog>` implementation](#implementation-with-dialog), with these 
   - Handle Escape with a `keydown` listener on `document`, since popovers do not fire `cancel`.
 
 ```js
-const main = document.querySelector('main');
+const main = document.querySelector("main");
 
 function openDrawer() {
   drawer.showPopover();
   // Mark everything outside the drawer inert immediately on open (include
   // sibling <header>/<footer> landmarks if they live outside <main>).
   main.inert = true;
-  drawer.setAttribute('aria-modal', 'true');
-  scroller.scrollTo({left: 0, behavior: 'auto'});
+  drawer.setAttribute("aria-modal", "true");
+  scroller.scrollTo({ left: 0, behavior: "auto" });
 }
 
 function onDrawerClosed() {
   // The observer also reports "closed" on page load; ignore it unless open.
-  if (!drawer.hasAttribute('aria-modal')) return;
+  if (!drawer.hasAttribute("aria-modal")) return;
   drawer.hidePopover();
   main.inert = false;
-  drawer.removeAttribute('aria-modal');
-  openBtn.setAttribute('aria-expanded', 'false');
+  drawer.removeAttribute("aria-modal");
+  openBtn.setAttribute("aria-expanded", "false");
   openBtn.focus();
 }
 
 // Escape key. Listen on document because focus may be inside the
 // drawer when the user presses Escape.
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') closeDrawer();
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeDrawer();
 });
 ```
 
@@ -370,12 +374,12 @@ Supported by: Chrome 115 (Jul 2023), Edge 115 (Jul 2023), Firefox 159 (Oct 2026)
 Detect with `CSS.supports('animation-timeline: scroll()')` and write `--drawer-backdrop` from a `scroll` event listener if not supported. The CSS `@supports` block in step 2 ensures the keyframes never apply in unsupported browsers, so the JavaScript value is the only writer.
 
 ```js
-if (!CSS.supports('animation-timeline: scroll()')) {
-  scroller.addEventListener('scroll', () => {
+if (!CSS.supports("animation-timeline: scroll()")) {
+  scroller.addEventListener("scroll", () => {
     // Same mapping as the @keyframes: 0 scroll = 1 (open),
     // sheet-width scroll = 0 (closed).
     const ratio = 1 - scroller.scrollLeft / sheet.offsetWidth;
-    drawer.style.setProperty('--drawer-backdrop', ratio);
+    drawer.style.setProperty("--drawer-backdrop", ratio);
   });
 }
 ```
@@ -392,19 +396,17 @@ Detect with `CSS.supports('scroll-initial-target', 'nearest')` and inside `openD
 async function openDrawer() {
   drawer.showModal(); // sidebar variant: showPopover(), main.inert = true, and aria-modal="true"
 
-  if (!CSS.supports('scroll-initial-target', 'nearest')) {
+  if (!CSS.supports("scroll-initial-target", "nearest")) {
     // Jump-scroll to the closed stop so the scroll below
     // animates the drawer in from off-screen.
-    scroller.scrollTo({left: scroller.offsetWidth, behavior: 'instant'});
+    scroller.scrollTo({ left: scroller.offsetWidth, behavior: "instant" });
     // Wait two animation frames for the jump-scroll to commit.
     // A single rAF is not enough — the second `scrollTo` would
     // cancel the first before the browser has a chance to apply it.
-    await new Promise((r) =>
-      requestAnimationFrame(() => requestAnimationFrame(r))
-    );
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   }
 
-  scroller.scrollTo({left: 0, behavior: 'auto'});
+  scroller.scrollTo({ left: 0, behavior: "auto" });
 }
 ```
 

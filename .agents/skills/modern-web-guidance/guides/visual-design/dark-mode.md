@@ -189,8 +189,8 @@ To adapt to the user's preferences in older browsers, use `prefers-color-scheme`
 }
 
 button.primary {
-	background-color: var(--color-brand);
-	color: var(--color-brand-text);
+  background-color: var(--color-brand);
+  color: var(--color-brand-text);
 }
 ```
 
@@ -225,7 +225,8 @@ For browsers that support `color-scheme` but not yet `light-dark()`, light and d
   accent-color: var(--accent-color);
 }
 
-pre, code {
+pre,
+code {
   color-scheme: dark;
 
   /* **Mandatory**: any inherited color properties must be set again, even if to the same design tokens */

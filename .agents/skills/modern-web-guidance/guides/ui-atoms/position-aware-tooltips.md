@@ -6,7 +6,7 @@ When building tooltips or popovers with CSS Anchor Positioning, the browser can 
 
 ## The problem
 
-Imagine a tooltip that appears above its anchor by default. It has a "down" arrow at the bottom. If the user scrolls and the tooltip flips to appear *below* the anchor, the arrow is now pointing the wrong way and is on the wrong side of the tooltip.
+Imagine a tooltip that appears above its anchor by default. It has a "down" arrow at the bottom. If the user scrolls and the tooltip flips to appear _below_ the anchor, the arrow is now pointing the wrong way and is on the wrong side of the tooltip.
 
 ## The solution: Anchored Container Queries
 
@@ -69,7 +69,7 @@ Like all container queries, `@container` can only style **descendants** of the c
 }
 
 /* Update to an "up" arrow when the 'flip-block' fallback (bottom) is active */
-@container anchored(fallback: flip-block) {
+@container anchored (fallback: flip-block) {
   .tooltip-content::before {
     content: "▲" / "";
     inset-block-start: 0;
@@ -87,9 +87,9 @@ If you need to change properties on the container itself (like `margin` or `back
 
 
 ```css
-@container anchored(fallback: flip-block) {
+@container anchored (fallback: flip-block) {
   .tooltip-content {
-    border-radius: 0 0 .5rem .5rem;
+    border-radius: 0 0 0.5rem 0.5rem;
     margin-block-start: 0.25rem;
   }
 }
@@ -110,7 +110,7 @@ If the tooltip text is particularly long, use an inner container in the tooltip 
 .tooltip-content-inner {
   max-block-size: calc(50dvb - var(--trigger-height));
   overflow-block: auto;
-} 
+}
 ```
 
 ## Best practices

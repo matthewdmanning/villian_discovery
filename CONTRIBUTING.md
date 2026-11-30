@@ -8,6 +8,8 @@ npm ci                                   # installs the Husky hooks and builds t
 git config commit.template .gitmessage   # commit message template
 ```
 
+The pre-commit hook formats staged files with Biome and blocks partially staged files until their unstaged edits are resolved. It also checks the branch name and scans staged changes for secrets.
+
 Install [gitleaks](https://github.com/gitleaks/gitleaks#installing). The pre-commit hook runs it on staged changes.
 
 ## Workflow

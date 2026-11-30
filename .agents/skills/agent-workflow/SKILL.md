@@ -1,4 +1,5 @@
 ---
+
 name: agent-workflow
 description: "Use when any Maestro command is invoked — provides foundational workflow design principles across prompt engineering, context management, tool orchestration, agent architecture, feedback loops, knowledge systems, and guardrails."
 category: core
@@ -14,19 +15,19 @@ Before applying any workflow guidance, gather context:
    - First check `.maestro/context.md` (v2 layout)
    - Then check `.maestro.md` (v1 layout — backward compatible)
    - If it exists → read it and use the workflow context within
-   - If it doesn't exist → tell the user: *"No workflow context found. Run /teach-maestro to set up project-specific context for better results."*
+   - If it doesn't exist → tell the user: _"No workflow context found. Run /teach-maestro to set up project-specific context for better results."_
 
 2. **Check for decision history** (optional)
    - If `.maestro/decisions.jsonl` exists → read the last 5 decisions for session continuity
    - If it doesn't exist → proceed without it (no error)
 
-2. **Minimum viable context** (if no `.maestro.md`):
+3. **Minimum viable context** (if no `.maestro.md`):
    - What AI model(s) are being used?
    - What is the workflow's primary task?
    - Are there existing prompts, tools, or agents to work with?
    - What are the quality/speed/cost priorities?
 
-3. **DO NOT** proceed without at least understanding the model, task, and priorities.
+4. **DO NOT** proceed without at least understanding the model, task, and priorities.
 
 ---
 
@@ -63,7 +64,7 @@ production-grade AI agent workflows. All Maestro commands build on these princip
 - Put conflicting instructions in the same prompt
 - Rely on the model to "figure it out"
 
-→ *Consult [prompt engineering reference](reference/prompt-engineering.md) for structure, patterns, and output schemas.*
+→ _Consult [prompt engineering reference](reference/prompt-engineering.md) for structure, patterns, and output schemas._
 
 ---
 
@@ -85,7 +86,7 @@ production-grade AI agent workflows. All Maestro commands build on these princip
 - Pass irrelevant information "just in case"
 - Rely on implicit memory across turns
 
-→ *Consult [context management reference](reference/context-management.md) for window optimization and memory patterns.*
+→ _Consult [context management reference](reference/context-management.md) for window optimization and memory patterns._
 
 ---
 
@@ -107,7 +108,7 @@ production-grade AI agent workflows. All Maestro commands build on these princip
 - Let tools have side effects without confirmation for destructive operations
 - Create tools that overlap in functionality
 
-→ *Consult [tool orchestration reference](reference/tool-orchestration.md) for selection heuristics and composition patterns.*
+→ _Consult [tool orchestration reference](reference/tool-orchestration.md) for selection heuristics and composition patterns._
 
 ---
 
@@ -129,7 +130,7 @@ production-grade AI agent workflows. All Maestro commands build on these princip
 - Skip the supervisor — autonomous agent swarms are unpredictable
 - Assume agents will coordinate without explicit protocols
 
-→ *Consult [agent architecture reference](reference/agent-architecture.md) for topology patterns and delegation.*
+→ _Consult [agent architecture reference](reference/agent-architecture.md) for topology patterns and delegation._
 
 ---
 
@@ -151,7 +152,7 @@ production-grade AI agent workflows. All Maestro commands build on these princip
 - Skip regression testing when changing prompts or models
 - Conflate "the model ran without errors" with "the output is correct"
 
-→ *Consult [feedback loops reference](reference/feedback-loops.md) for evaluation patterns and self-correction.*
+→ _Consult [feedback loops reference](reference/feedback-loops.md) for evaluation patterns and self-correction._
 
 ---
 
@@ -173,7 +174,7 @@ production-grade AI agent workflows. All Maestro commands build on these princip
 - Index everything without curation (garbage in = garbage out)
 - Assume embedding similarity equals relevance
 
-→ *Consult [knowledge systems reference](reference/knowledge-systems.md) for RAG, embeddings, and grounding.*
+→ _Consult [knowledge systems reference](reference/knowledge-systems.md) for RAG, embeddings, and grounding._
 
 ---
 
@@ -195,7 +196,7 @@ production-grade AI agent workflows. All Maestro commands build on these princip
 - Skip rate limiting on external API calls
 - Assume the model will follow safety instructions 100% of the time
 
-→ *Consult [guardrails reference](reference/guardrails-safety.md) for validation, sandboxing, and constraints.*
+→ _Consult [guardrails reference](reference/guardrails-safety.md) for validation, sandboxing, and constraints._
 
 ---
 

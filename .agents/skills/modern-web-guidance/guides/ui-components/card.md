@@ -67,26 +67,29 @@ When a content card links to a primary destination, also contains other interact
 
 ```css
 .card:has(a.card-link) {
-	position: relative;
+  position: relative;
 }
 
 .card a.card-link::after {
-	content: "";
-	position: absolute;
-	inset: 0;
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 ```
 
-- Elevate interactive elements with `position: relative; z-index: 1` so they remain operable. Target types of elements (e.g. `a, button`) rather than requiring opt-in via classes. 
+- Elevate interactive elements with `position: relative; z-index: 1` so they remain operable. Target types of elements (e.g. `a, button`) rather than requiring opt-in via classes.
 - Do NOT apply `z-index` to entire containers as that would make them capture pointer events that don't produce any action.
 
 ```css
 .card:has(a.card-link) {
-	/* Keep other interactive elements above the overlay */
-	a:not(.card-link), button, input, x-button {
-	    position: relative;
-	    z-index: 1;
-	}
+  /* Keep other interactive elements above the overlay */
+  a:not(.card-link),
+  button,
+  input,
+  x-button {
+    position: relative;
+    z-index: 1;
+  }
 }
 ```
 
@@ -94,21 +97,20 @@ When a content card links to a primary destination, also contains other interact
 
 ```css
 .card {
-	a.card-link {
-		&:focus-visible {
-			outline: none; /* Draw it on the card instead */
-		}
-	}
-	
-	&:has(a.card-link:focus-visible) {
-		/* Focus ring */
-	}
+  a.card-link {
+    &:focus-visible {
+      outline: none; /* Draw it on the card instead */
+    }
+  }
 
-	&:has(a.card-link:hover) {
-		/* Hover styles */
-	}
+  &:has(a.card-link:focus-visible) {
+    /* Focus ring */
+  }
+
+  &:has(a.card-link:hover) {
+    /* Hover styles */
+  }
 }
-
 ```
 
 ### Choice cards

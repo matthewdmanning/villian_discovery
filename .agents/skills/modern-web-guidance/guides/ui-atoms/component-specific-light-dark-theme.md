@@ -31,7 +31,9 @@ For implementing page-wide dark mode well, see `dark-mode` (via `npx -y modern-w
 Once a page-wide `color-scheme` is in place, and you are using color tokens sensitive to it (e.g. via `light-dark()`), you can simply set `color-scheme` on specific components to override the color mode for that subtree:
 
 ```css
-pre, code, .dark {
+pre,
+code,
+.dark {
   color-scheme: dark;
 }
 ```
@@ -61,39 +63,40 @@ This includes:
 - Any other `<color>` property set to `inherit`
 
 This means you should:
-- **NOT** register custom properties meant to hold *design tokens* (e.g. `--surface-color`) as `<color>`. Tokens need to keep their `light-dark()` expression live so descendants can re-resolve them under a different `color-scheme`.
+- **NOT** register custom properties meant to hold _design tokens_ (e.g. `--surface-color`) as `<color>`. Tokens need to keep their `light-dark()` expression live so descendants can re-resolve them under a different `color-scheme`.
 - When setting `color-scheme` on an element, re-specify any inherited `<color>` properties that may have been set to `light-dark()` values (directly or via design tokens), even if that's to the same design token.
 - **NOT** use `inherit` on `<color>` properties on elements with a `color-scheme` override (fine to use on their descendants).
-- **DO** use registered `<color>` properties for the *opposite* use case: when you deliberately want to snapshot the ancestor's resolved color and prevent it from re-resolving under the descendant's `color-scheme`. For example, capturing the page background to use elsewhere.
+- **DO** use registered `<color>` properties for the _opposite_ use case: when you deliberately want to snapshot the ancestor's resolved color and prevent it from re-resolving under the descendant's `color-scheme`. For example, capturing the page background to use elsewhere.
 - If you need to animate a color, use a separate `@property`-registered `<color>` property on the element being animated (registration is required for color interpolation) — this is not a design token, but a per-element animation target, so it does not conflict with the rule above.
 
 Example:
 
 ```css
 :root {
-	--accent-color: light-dark(blue, skyblue);
-	--surface-color: light-dark(white, #222);
-	--text-color: light-dark(#111, white);
+  --accent-color: light-dark(blue, skyblue);
+  --surface-color: light-dark(white, #222);
+  --text-color: light-dark(#111, white);
 
-	color-scheme: light dark;
-	accent-color: var(--accent-color);
-	color: var(--text-color);
+  color-scheme: light dark;
+  accent-color: var(--accent-color);
+  color: var(--text-color);
 }
 
 body {
-	/* --surface-color dynamically switches despite being inherited because --surface-color is not registered */
-	background: var(--surface-color);
+  /* --surface-color dynamically switches despite being inherited because --surface-color is not registered */
+  background: var(--surface-color);
 }
 
-pre, code {
-	color-scheme: dark;
-	background: var(--surface-color);
+pre,
+code {
+  color-scheme: dark;
+  background: var(--surface-color);
 
-	/* Without this, accent-color would be blue, not skyblue! */
-	accent-color: var(--accent-color);
+  /* Without this, accent-color would be blue, not skyblue! */
+  accent-color: var(--accent-color);
 
-	/* Without this, text-color would be #111, not white! */
-	color: var(--text-color);
+  /* Without this, text-color would be #111, not white! */
+  color: var(--text-color);
 }
 ```
 
@@ -139,8 +142,8 @@ To adapt to the user's preferences in older browsers, use `prefers-color-scheme`
 }
 
 button.primary {
-	background-color: var(--color-brand);
-	color: var(--color-brand-text);
+  background-color: var(--color-brand);
+  color: var(--color-brand-text);
 }
 ```
 
@@ -175,7 +178,8 @@ For browsers that support `color-scheme` but not yet `light-dark()`, light and d
   accent-color: var(--accent-color);
 }
 
-pre, code {
+pre,
+code {
   color-scheme: dark;
 
   /* **Mandatory**: any inherited color properties must be set again, even if to the same design tokens */

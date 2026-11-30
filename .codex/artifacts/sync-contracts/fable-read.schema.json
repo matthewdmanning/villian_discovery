@@ -32,10 +32,7 @@
                   "type": "integer"
                 }
               },
-              "required": [
-                "comments",
-                "likes"
-              ]
+              "required": ["comments", "likes"]
             },
             "cover_image": {
               "type": "string",
@@ -79,12 +76,7 @@
                   "format": "uri"
                 }
               },
-              "required": [
-                "comments",
-                "mentions",
-                "reactions",
-                "share_url"
-              ]
+              "required": ["comments", "mentions", "reactions", "share_url"]
             },
             "media_type": {
               "type": "string"
@@ -163,11 +155,7 @@
                     "format": "uuid"
                   }
                 },
-                "required": [
-                  "background_color",
-                  "cover_image",
-                  "id"
-                ]
+                "required": ["background_color", "cover_image", "id"]
               }
             },
             "system_type": {
@@ -217,12 +205,7 @@
         }
       }
     },
-    "required": [
-      "count",
-      "next",
-      "previous",
-      "results"
-    ]
+    "required": ["count", "next", "previous", "results"]
   },
   "books": {
     "type": "object",
@@ -268,11 +251,7 @@
                         "type": "string"
                       }
                     },
-                    "required": [
-                      "biography",
-                      "name",
-                      "slug"
-                    ]
+                    "required": ["biography", "name", "slug"]
                   }
                 },
                 "background_color": {
@@ -335,9 +314,7 @@
                         ]
                       }
                     },
-                    "required": [
-                      "book_series"
-                    ]
+                    "required": ["book_series"]
                   }
                 },
                 "can_download": {
@@ -410,11 +387,7 @@
                         "type": "string"
                       }
                     },
-                    "required": [
-                      "id",
-                      "name",
-                      "type"
-                    ]
+                    "required": ["id", "name", "type"]
                   }
                 },
                 "has_preview": {
@@ -489,13 +462,7 @@
                       "type": "string"
                     }
                   },
-                  "required": [
-                    "current_page",
-                    "current_percentage",
-                    "page_count",
-                    "selected_mode",
-                    "status"
-                  ]
+                  "required": ["current_page", "current_percentage", "page_count", "selected_mode", "status"]
                 },
                 "review_link": {
                   "type": "null"
@@ -518,11 +485,7 @@
                           "type": "string"
                         }
                       },
-                      "required": [
-                        "disagreed",
-                        "disliked",
-                        "liked"
-                      ]
+                      "required": ["disagreed", "disliked", "liked"]
                     }
                   ]
                 },
@@ -566,21 +529,13 @@
                                   "type": "string"
                                 }
                               },
-                              "required": [
-                                "background_color",
-                                "cover_image_small",
-                                "id",
-                                "title"
-                              ]
+                              "required": ["background_color", "cover_image_small", "id", "title"]
                             },
                             "sort_value": {
                               "type": "number"
                             }
                           },
-                          "required": [
-                            "book",
-                            "sort_value"
-                          ]
+                          "required": ["book", "sort_value"]
                         }
                       },
                       "first_published_date": {
@@ -660,11 +615,7 @@
                           }
                         }
                       },
-                      "required": [
-                        "content_warnings",
-                        "genres",
-                        "moods"
-                      ]
+                      "required": ["content_warnings", "genres", "moods"]
                     }
                   ]
                 },
@@ -789,23 +740,10 @@
               "type": "string"
             }
           },
-          "required": [
-            "book",
-            "favorite",
-            "note",
-            "note_visibility",
-            "paperclip_style",
-            "sort_value",
-            "source"
-          ]
+          "required": ["book", "favorite", "note", "note_visibility", "paperclip_style", "sort_value", "source"]
         }
       }
     },
-    "required": [
-      "count",
-      "next",
-      "previous",
-      "results"
-    ]
+    "required": ["count", "next", "previous", "results"]
   }
 }

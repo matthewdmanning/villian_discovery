@@ -181,8 +181,12 @@ Prefer `@scope` over nesting when proximity should matter more than pure specifi
 
 For example this will not work as expected:
 ```css
-.dark .invert { color-scheme: light }
-.light .invert { color-scheme: dark }
+.dark .invert {
+  color-scheme: light;
+}
+.light .invert {
+  color-scheme: dark;
+}
 ```
 
 If `.invert` is nested within _both_ `.dark` and `.light`, it will always resolve to dark mode as both rules have the same specificity.
@@ -190,11 +194,15 @@ Using `@scope` fixes this:
 
 ```css
 @scope (.dark) {
-  .invert { color-scheme: light }
+  .invert {
+    color-scheme: light;
+  }
 }
 
 @scope (.light) {
-  .invert { color-scheme: dark }
+  .invert {
+    color-scheme: dark;
+  }
 }
 ```
 
@@ -246,5 +254,5 @@ See `visual-effects` (via `npx -y modern-web-guidance@latest retrieve "visual-ef
 See `motion` (via `npx -y modern-web-guidance@latest retrieve "motion"`). For rendering performance (`content-visibility`, containment), see `performance` (via `npx -y modern-web-guidance@latest retrieve "performance"`).
 
 ## 11. Generated content
-See `accessible-generated-content` (via `npx -y modern-web-guidance@latest retrieve "accessible-generated-content"`) for adding decorative or supplementary content with CSS without breaking screen readers or copy-paste.
 
+See `accessible-generated-content` (via `npx -y modern-web-guidance@latest retrieve "accessible-generated-content"`) for adding decorative or supplementary content with CSS without breaking screen readers or copy-paste.

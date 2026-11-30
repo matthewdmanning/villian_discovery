@@ -104,18 +104,14 @@ import { optionsFetch, registerVerifyFetch } from "./api.js";
 async function registerPasskey(isPromotion = false) {
   // Verify passkey capability and conditional UI are available
   const capabilities = await PublicKeyCredential.getClientCapabilities();
-  if (
-    !capabilities.passkeyPlatformAuthenticator ||
-    !capabilities.conditionalGet
-  ) {
+  if (!capabilities.passkeyPlatformAuthenticator || !capabilities.conditionalGet) {
     // Hide "Create passkey" buttons and fall back to password flows instead
     showStandardPasswordFallbackUI();
     return;
   }
 
   const creationOptionsJSON = await optionsFetch({ promotion: isPromotion });
-  const publicKey =
-    PublicKeyCredential.parseCreationOptionsFromJSON(creationOptionsJSON);
+  const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(creationOptionsJSON);
 
   let credential;
   try {
@@ -180,7 +176,7 @@ Load `webauthn-polyfills` so `PublicKeyCredential.parseCreationOptionsFromJSON()
 
 ```js
 // With a bundler (`npm install webauthn-polyfills`):
-import 'webauthn-polyfills';
+import "webauthn-polyfills";
 ```
 
 Without a bundler, serve the package from your own origin, or import it from a CDN such as `https://esm.sh/webauthn-polyfills@0.1.7` (pin the exact version). For third-party URLs, add Subresource Integrity: the `integrity` attribute on the `<script>` tag, or an import map's `integrity` field for `import` statements.

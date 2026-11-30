@@ -4,12 +4,12 @@
 
 More tools = more confusion. Models perform best with focused tool sets:
 
-| Tool Count | Model Performance | Recommendation |
-|-----------|------------------|----------------|
-| 1-3 | Excellent | Simple workflows |
-| 4-7 | Good | Most workflows |
-| 8-12 | Degrading | Consider splitting into sub-agents |
-| 13+ | Unreliable | Refactor — too many tools |
+| Tool Count | Model Performance | Recommendation                     |
+| ---------- | ----------------- | ---------------------------------- |
+| 1-3        | Excellent         | Simple workflows                   |
+| 4-7        | Good              | Most workflows                     |
+| 8-12       | Degrading         | Consider splitting into sub-agents |
+| 13+        | Unreliable        | Refactor — too many tools          |
 
 ### Tool Description Quality
 

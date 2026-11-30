@@ -2,11 +2,11 @@
 
 ## Storage Areas
 
-| Area | Persists | Syncs | Quota | Use For |
-|------|----------|-------|-------|---------|
-| `chrome.storage.local` | Yes | No | 10 MB | Most extension data |
-| `chrome.storage.sync` | Yes | Yes (across devices) | 100 KB total, 8 KB/item | User preferences, small data |
-| `chrome.storage.session` | Until browser close | No | 10 MB | Ephemeral state, survives SW restart |
+| Area                     | Persists            | Syncs                | Quota                   | Use For                              |
+| ------------------------ | ------------------- | -------------------- | ----------------------- | ------------------------------------ |
+| `chrome.storage.local`   | Yes                 | No                   | 10 MB                   | Most extension data                  |
+| `chrome.storage.sync`    | Yes                 | Yes (across devices) | 100 KB total, 8 KB/item | User preferences, small data         |
+| `chrome.storage.session` | Until browser close | No                   | 10 MB                   | Ephemeral state, survives SW restart |
 
 Permission required: `"storage"`
 
@@ -14,17 +14,17 @@ Permission required: `"storage"`
 
 ```js
 // Set
-await chrome.storage.local.set({ key: 'value', count: 42, items: [1,2,3] });
+await chrome.storage.local.set({ key: "value", count: 42, items: [1, 2, 3] });
 
 // Get (with defaults)
-const { key = 'default', count = 0 } = await chrome.storage.local.get(['key', 'count']);
+const { key = "default", count = 0 } = await chrome.storage.local.get(["key", "count"]);
 
 // Get all
 const allData = await chrome.storage.local.get(null);
 
 // Remove
-await chrome.storage.local.remove('key');
-await chrome.storage.local.remove(['key1', 'key2']);
+await chrome.storage.local.remove("key");
+await chrome.storage.local.remove(["key1", "key2"]);
 
 // Clear all
 await chrome.storage.local.clear();

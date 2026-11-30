@@ -1,4 +1,5 @@
 ---
+
 name: recap
 description: "Quick summary of the last session — commands run, files changed, and what to do next."
 argument-hint: "[optional: session file]"
@@ -22,7 +23,7 @@ Get back up to speed fast. Recap reads the most recent session file and recent d
 
 If no session files exist, read the last 10 decisions and summarize those instead.
 
-If no data exists at all, respond: *"No session history found. Run `/capture` at the end of your next session to start tracking."*
+If no data exists at all, respond: _"No session history found. Run `/capture` at the end of your next session to start tracking."_
 
 ### Output Format
 

@@ -6,11 +6,11 @@ To optimize rendering, you can utilize the CSS `content-visibility` property and
 
 ## When to use which
 
-| Scenario / Example | Feature Applied | Performance Benefit |
-| :--- | :--- | :--- |
-| **1. Below the fold** (Delay initial load) | **`content-visibility: auto`** | Browser automatically offloads layout/paint workload until the container scrolls close to view, keeping standard page load speed frictionless. |
-| **2. Toggle State** (Fast view switching) | **`content-visibility: hidden`** | Skips layout calculations for hidden divs but preserves style containment state, allowing for instantaneous toggling without structural shifts (superior to `display: none`). |
-| **3. Searchable & Deferred** (Collapsible disclosures) | **`hidden="until-found"`** | For detailed instructions on combining rendering performance with find-in-page search accessibility, see `search-hidden-content` (via `npx -y modern-web-guidance@latest retrieve "search-hidden-content"`). |
+| Scenario / Example                                     | Feature Applied                  | Performance Benefit                                                                                                                                                                                          |
+| :----------------------------------------------------- | :------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1. Below the fold** (Delay initial load)             | **`content-visibility: auto`**   | Browser automatically offloads layout/paint workload until the container scrolls close to view, keeping standard page load speed frictionless.                                                               |
+| **2. Toggle State** (Fast view switching)              | **`content-visibility: hidden`** | Skips layout calculations for hidden divs but preserves style containment state, allowing for instantaneous toggling without structural shifts (superior to `display: none`).                                |
+| **3. Searchable & Deferred** (Collapsible disclosures) | **`hidden="until-found"`**       | For detailed instructions on combining rendering performance with find-in-page search accessibility, see `search-hidden-content` (via `npx -y modern-web-guidance@latest retrieve "search-hidden-content"`). |
 
 ## How to implement `content-visibility: auto`
 
@@ -40,7 +40,7 @@ The `contain-intrinsic-size` CSS shorthand property acts as a placeholder dimens
 .heavy-section-deferred {
   /* MANDATORY: Skips rendering calculations when off-screen */
   content-visibility: auto;
-  
+
   /* Mandatory: Provide an estimated size to prevent layouts shifts.
     - 'auto' is optional and enables the browser to remember the actual size
       once rendered. It must be paired with a <length> value to be used for
@@ -50,7 +50,7 @@ The `contain-intrinsic-size` CSS shorthand property acts as a placeholder dimens
     - '150px' is the estimated height of this element. This can be any valid
       CSS <length> value.
    */
-  contain-intrinsic-size: auto none auto 150px; 
+  contain-intrinsic-size: auto none auto 150px;
 }
 ```
 
@@ -98,7 +98,7 @@ When `content-visibility` is not supported it will be ignored by the browser. In
 
 /* Modern Browsers only */
 @supports (content-visibility: hidden) {
- .inactive {
+  .inactive {
     display: block; /* Turn the layout box back on */
     content-visibility: hidden;
   }

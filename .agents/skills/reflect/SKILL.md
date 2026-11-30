@@ -1,4 +1,5 @@
 ---
+
 name: reflect
 description: "Analyze command history to identify which skills work, which fail, and where to improve."
 argument-hint: "[time period]"
@@ -22,7 +23,7 @@ Read these files from the project root:
 1. **`.maestro/audit.jsonl`** — every command invocation with duration, cost, and outcome
 2. **`.maestro/decisions.jsonl`** — decisions made with outcomes and next steps
 
-If neither file exists, respond: *"No audit data found. Run commands with Maestro to start tracking, then come back."*
+If neither file exists, respond: _"No audit data found. Run commands with Maestro to start tracking, then come back."_
 
 ### Analysis Dimensions
 

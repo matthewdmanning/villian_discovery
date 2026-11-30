@@ -1,4 +1,5 @@
 ---
+
 name: temper
 description: "Use when the workflow feels over-engineered, has premature optimizations, unnecessary abstraction layers, or complexity beyond actual requirements."
 argument-hint: "[target]"
@@ -11,7 +12,6 @@ user-invocable: true
 
 Invoke /agent-workflow — it contains workflow principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no workflow context exists yet, you MUST run /teach-maestro first.
 Consult the agent-architecture reference in the agent-workflow skill for topology patterns and when multi-agent is justified.
-
 
 ---
 

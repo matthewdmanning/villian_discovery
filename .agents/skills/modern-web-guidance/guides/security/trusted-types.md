@@ -18,9 +18,9 @@ To use Trusted Types, follow four main steps:
 A policy is a set of rules for sanitizing content. You create it using `trustedTypes.createPolicy()`, typically delegating to a sanitizer library such as DOMPurify or your application's HTML escaping rules:
 
 ```javascript
-import DOMPurify from 'dompurify';
+import DOMPurify from "dompurify";
 
-const myPolicy = trustedTypes.createPolicy('sanitize-html', {
+const myPolicy = trustedTypes.createPolicy("sanitize-html", {
   createHTML: (input) =>
     // Return a sanitized string; createPolicy() wraps it in a TrustedHTML object.
     // Example using DOMPurify:
@@ -28,14 +28,14 @@ const myPolicy = trustedTypes.createPolicy('sanitize-html', {
 });
 
 // Example using HTML escaping (for environments without third-party sanitizers):
-const escapePolicy = trustedTypes.createPolicy('escape-html', {
+const escapePolicy = trustedTypes.createPolicy("escape-html", {
   createHTML: (input) =>
     String(input)
-      .replaceAll('&', '&amp;')
-      .replaceAll('<', '&lt;')
-      .replaceAll('>', '&gt;')
-      .replaceAll('"', '&quot;')
-      .replaceAll("'", '&#39;'),
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#39;"),
 });
 ```
 
@@ -94,6 +94,7 @@ Trusted Types should be rolled out incrementally to avoid breaking your applicat
 #### Rollout Strategy
 
 1.  **Report-Only**: First, roll out using the `Content-Security-Policy-Report-Only` header. This will log violations to your reporting endpoint without actually blocking the writes.
+
     ```http
     Content-Security-Policy-Report-Only: require-trusted-types-for 'script';
     ```

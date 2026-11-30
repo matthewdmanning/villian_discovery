@@ -26,7 +26,7 @@ The `web-vitals` library is a tiny library used to measure Core Web Vitals and o
 ```javascript
 // Use the attribution build to get Long Animation Frame data
 // alongside the INP metric value.
-import { onINP } from 'web-vitals/attribution';
+import { onINP } from "web-vitals/attribution";
 
 onINP((metric) => {
   const { attribution } = metric;
@@ -44,9 +44,9 @@ onINP((metric) => {
   // Beacon script, style, and layout attribution for the INP interaction,
   // so you can identify the root cause in production.
   navigator.sendBeacon(
-    '/analytics',
+    "/analytics",
     JSON.stringify({
-      name: 'INP',
+      name: "INP",
       value: metric.value,
       // These fields give the INP subparts:
       inputDelay: attribution.inputDelay,
@@ -72,8 +72,8 @@ onINP((metric) => {
       // (with totalStyleAndLayoutDuration as a combined fallback):
       renderStyleDuration,
       renderLayoutDuration,
-      totalStyleAndLayoutDuration: attribution.totalStyleAndLayoutDuration
-    })
+      totalStyleAndLayoutDuration: attribution.totalStyleAndLayoutDuration,
+    }),
   );
 });
 ```

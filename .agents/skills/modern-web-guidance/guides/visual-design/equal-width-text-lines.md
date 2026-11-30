@@ -75,18 +75,18 @@ Forced lines have a short, faithful fallback: measure each line at its base size
 ```
 
 ```js
-if (!CSS.supports('text-fit', 'grow per-line-all')) {
-  const fit = lockup => {
-    const lines = [...lockup.querySelectorAll(':scope > span')];
+if (!CSS.supports("text-fit", "grow per-line-all")) {
+  const fit = (lockup) => {
+    const lines = [...lockup.querySelectorAll(":scope > span")];
     // Unscale first: on a refit, offsetWidth would otherwise include the previous scale
-    for (const line of lines) line.style.removeProperty('--text-fit-scale');
+    for (const line of lines) line.style.removeProperty("--text-fit-scale");
     // MANDATORY: all reads, then all writes. Interleaving them (e.g. reading
     // lockup.clientWidth inside the write loop) forces one reflow per line.
-    const scales = lines.map(line => lockup.clientWidth / line.offsetWidth);
-    lines.forEach((line, i) => line.style.setProperty('--text-fit-scale', scales[i]));
+    const scales = lines.map((line) => lockup.clientWidth / line.offsetWidth);
+    lines.forEach((line, i) => line.style.setProperty("--text-fit-scale", scales[i]));
   };
   // Refit on resize and font load
-  for (const lockup of document.querySelectorAll('.lockup')) {
+  for (const lockup of document.querySelectorAll(".lockup")) {
     new ResizeObserver(() => fit(lockup)).observe(lockup);
   }
 }

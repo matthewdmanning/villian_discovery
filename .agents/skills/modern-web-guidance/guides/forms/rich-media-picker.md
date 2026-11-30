@@ -68,7 +68,9 @@ select.custom-select::picker(select) {
   border-radius: 8px;
   padding: 8px;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
-  width: anchor-size(width); /* Uses Anchor Positioning API to keep the dropdown precisely aligned to the button trigger width */
+  width: anchor-size(
+    width
+  ); /* Uses Anchor Positioning API to keep the dropdown precisely aligned to the button trigger width */
 }
 
 select.custom-select option {

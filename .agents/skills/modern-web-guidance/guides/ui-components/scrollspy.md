@@ -20,7 +20,6 @@ Traditionally, the scrollspy pattern required JavaScript and the `IntersectionOb
 This example highlights the active link in a fixed navigation menu as the user scrolls through sections.
 
 ```css
-
 /* MANDATORY: The container of markers must have scroll-target-group: auto */
 nav {
   /* Enables automatic tracking of fragment links */

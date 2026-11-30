@@ -1,4 +1,5 @@
 ---
+
 name: teach-maestro
 description: "Use when starting a new project with Maestro or when no .maestro.md context file exists yet. Run once per project."
 argument-hint: "[project name]"
@@ -54,21 +55,27 @@ After gathering all answers, generate a `.maestro.md` file:
 
 ```markdown
 # Maestro Workflow Context
+
 Generated: [date]
 
 ## Models & Providers
+
 [answers from section 1]
 
 ## Workflow Architecture
+
 [answers from section 2]
 
 ## Quality & Evaluation
+
 [answers from section 3]
 
 ## Constraints
+
 [answers from section 4]
 
 ## Priorities
+
 [answers from section 5, with ranked priorities]
 ```
 
@@ -76,13 +83,13 @@ Save this file to the project root as `.maestro.md`.
 
 ### Context Completeness
 
-| Section | Status | Impact if Missing |
-|---------|--------|-------------------|
-| Models & Providers | ? | Commands can't tailor advice to your stack |
-| Workflow Architecture | ? | Commands can't assess complexity |
-| Quality & Evaluation | ? | `/iterate` and `/evaluate` less effective |
-| Constraints | ? | `/guard` and `/accelerate` can't set limits |
-| Priorities | ? | All commands default to generic guidance |
+| Section               | Status | Impact if Missing                           |
+| --------------------- | ------ | ------------------------------------------- |
+| Models & Providers    | ?      | Commands can't tailor advice to your stack  |
+| Workflow Architecture | ?      | Commands can't assess complexity            |
+| Quality & Evaluation  | ?      | `/iterate` and `/evaluate` less effective   |
+| Constraints           | ?      | `/guard` and `/accelerate` can't set limits |
+| Priorities            | ?      | All commands default to generic guidance    |
 
 ### Interview Checklist
 

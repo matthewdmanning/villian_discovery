@@ -1,4 +1,5 @@
 ---
+
 name: extract-pattern
 description: "Use when the user wants to create templates, extract reusable patterns, document solutions, or build a pattern library from working workflows."
 argument-hint: "[source workflow or area]"
@@ -32,6 +33,7 @@ Transform the specific solution into a reusable template:
 
 ```markdown
 ## Pattern: [Name]
+
 **Problem**: What recurring problem does this solve?
 **When to use**: When is this pattern appropriate?
 **When NOT to use**: When is this pattern inappropriate?
@@ -47,14 +49,14 @@ Transform the specific solution into a reusable template:
 - Confirm the customization points are sufficient
 - Verify the documentation is clear enough for someone unfamiliar with the original
 
-| Workflow Element | Extract As |
-|-----------------|-----------|
-| Effective prompt structure | Prompt template with customization points |
-| Tool chain that works well | Pipeline pattern with data flow diagram |
-| Error handling strategy | Resilience pattern with implementation guide |
-| Evaluation approach | Quality assurance pattern with scoring rubric |
-| Context management technique | Context pattern with budget guidance |
-| Agent coordination protocol | Orchestration pattern with handoff templates |
+| Workflow Element             | Extract As                                    |
+| ---------------------------- | --------------------------------------------- |
+| Effective prompt structure   | Prompt template with customization points     |
+| Tool chain that works well   | Pipeline pattern with data flow diagram       |
+| Error handling strategy      | Resilience pattern with implementation guide  |
+| Evaluation approach          | Quality assurance pattern with scoring rubric |
+| Context management technique | Context pattern with budget guidance          |
+| Agent coordination protocol  | Orchestration pattern with handoff templates  |
 
 ### Recommended Next Step
 

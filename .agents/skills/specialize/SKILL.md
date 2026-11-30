@@ -1,4 +1,5 @@
 ---
+
 name: specialize
 description: "Use when the user wants to tailor a workflow for a specific industry, domain, or vertical with specialized expertise, terminology, and guardrails."
 argument-hint: "[domain]"
@@ -27,21 +28,23 @@ Transform a general-purpose workflow into a domain expert.
 
 ```markdown
 ## Generic: You are an assistant that analyzes documents.
+
 ## Specialized (legal): You are a senior legal analyst specializing in contract review.
-   You understand common law jurisdictions, standard contract clauses, and the
-   difference between representations and warranties. Always caveat that this
-   is not legal advice.
+
+You understand common law jurisdictions, standard contract clauses, and the
+difference between representations and warranties. Always caveat that this
+is not legal advice.
 ```
 
 ### Step 3: Specialized Evaluation
 
-| Domain | Evaluation Criteria |
-|--------|-------------------|
-| Legal | Clause completeness, regulatory compliance, jurisdiction accuracy |
-| Medical | Clinical accuracy, guideline adherence, contraindication checks |
-| Financial | Calculation accuracy, regulatory disclosure, risk assessment |
-| Code | Test coverage, security vulnerabilities, performance |
-| Customer Support | Tone, escalation accuracy, resolution completeness |
+| Domain           | Evaluation Criteria                                               |
+| ---------------- | ----------------------------------------------------------------- |
+| Legal            | Clause completeness, regulatory compliance, jurisdiction accuracy |
+| Medical          | Clinical accuracy, guideline adherence, contraindication checks   |
+| Financial        | Calculation accuracy, regulatory disclosure, risk assessment      |
+| Code             | Test coverage, security vulnerabilities, performance              |
+| Customer Support | Tone, escalation accuracy, resolution completeness                |
 
 ### Step 4: Domain Guardrails
 

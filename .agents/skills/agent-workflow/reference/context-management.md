@@ -20,12 +20,12 @@ Models don't pay equal attention to all parts of the context:
 
 Before building a workflow, calculate your context budget:
 
-| Model | Window Size | Practical Budget |
-|-------|-------------|-----------------|
-| 8K models | 8,192 tokens | ~5,500 usable |
-| 32K models | 32,768 tokens | ~22,000 usable |
-| 128K models | 131,072 tokens | ~90,000 usable |
-| 200K+ models | 200,000+ tokens | ~140,000 usable |
+| Model        | Window Size     | Practical Budget |
+| ------------ | --------------- | ---------------- |
+| 8K models    | 8,192 tokens    | ~5,500 usable    |
+| 32K models   | 32,768 tokens   | ~22,000 usable   |
+| 128K models  | 131,072 tokens  | ~90,000 usable   |
+| 200K+ models | 200,000+ tokens | ~140,000 usable  |
 
 **Why "practical budget"?** Because you need to reserve:
 
@@ -73,13 +73,13 @@ Summarize aggressively. Keep the system prompt and current turn at full fidelity
 
 ### Memory Patterns
 
-| Pattern | Use When | Implementation |
-|---------|----------|---------------|
-| Full history | Short conversations (<10 turns) | Pass all turns |
-| Sliding window | Medium conversations | Keep last N turns |
-| Summary + recent | Long conversations | Summarize old, keep recent 3-5 |
-| Episodic memory | Complex workflows | Key decisions + outcomes stored |
-| Semantic memory | Knowledge-heavy tasks | Vector DB for retrieval |
+| Pattern          | Use When                        | Implementation                  |
+| ---------------- | ------------------------------- | ------------------------------- |
+| Full history     | Short conversations (<10 turns) | Pass all turns                  |
+| Sliding window   | Medium conversations            | Keep last N turns               |
+| Summary + recent | Long conversations              | Summarize old, keep recent 3-5  |
+| Episodic memory  | Complex workflows               | Key decisions + outcomes stored |
+| Semantic memory  | Knowledge-heavy tasks           | Vector DB for retrieval         |
 
 ### Anti-Patterns
 

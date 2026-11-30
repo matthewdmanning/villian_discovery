@@ -76,12 +76,12 @@ Handoff contract:
 
 Multi-agent systems multiply costs and latency:
 
-| Metric | Single Agent | 3-Agent Pipeline | 5-Agent System |
-|--------|-------------|-----------------|----------------|
-| Latency | 1x | 3x (sequential) | 3-5x |
-| Cost | 1x | 2-4x (context duplication) | 5-10x |
-| Failure rate | p | 1-(1-p)³ | 1-(1-p)⁵ |
-| Debug difficulty | Low | Medium | High |
+| Metric           | Single Agent | 3-Agent Pipeline           | 5-Agent System |
+| ---------------- | ------------ | -------------------------- | -------------- |
+| Latency          | 1x           | 3x (sequential)            | 3-5x           |
+| Cost             | 1x           | 2-4x (context duplication) | 5-10x          |
+| Failure rate     | p            | 1-(1-p)³                   | 1-(1-p)⁵       |
+| Debug difficulty | Low          | Medium                     | High           |
 
 **Rule of thumb**: Every additional agent should provide value that exceeds its cost in latency, money, and complexity. If you can't articulate the specific value, don't add the agent.
 

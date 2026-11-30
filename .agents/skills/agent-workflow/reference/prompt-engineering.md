@@ -29,13 +29,13 @@ Provide the information the model needs:
 - Tool descriptions and available capabilities
 
 Budget guide for context allocation:
-| Component | Budget % | Notes |
-|-----------|----------|-------|
-| System prompt | 10-15% | Role + instructions + output schema |
-| Examples | 10-20% | Few-shot examples (2-3 max) |
-| Retrieved context | 20-40% | RAG results, relevant documents |
-| User input | 10-20% | Current request + conversation state |
-| Reserved for output | 20-30% | ALWAYS reserve space for the response |
+| Component           | Budget % | Notes                                 |
+| ------------------- | -------- | ------------------------------------- |
+| System prompt       | 10-15%   | Role + instructions + output schema   |
+| Examples            | 10-20%   | Few-shot examples (2-3 max)           |
+| Retrieved context   | 20-40%   | RAG results, relevant documents       |
+| User input          | 10-20%   | Current request + conversation state  |
+| Reserved for output | 20-30%   | ALWAYS reserve space for the response |
 
 ### Zone 3: Instructions
 

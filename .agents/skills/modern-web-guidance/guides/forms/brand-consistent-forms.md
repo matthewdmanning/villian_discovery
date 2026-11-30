@@ -80,6 +80,7 @@ For browsers that do not support `accent-color`, the form controls fall back to 
 You MUST use the `@supports not` rule to apply custom fallback styles only when `accent-color` is not supported. This ensures you leverage the simplicity of `accent-color` for modern browsers while guaranteeing a consistent branded experience for older ones.
 
 #### 1. HTML Structure
+
 Ensure your labels wrap the text in a `<span>` to allow for sibling selectors in CSS:
 ```html
 <label for="subscribe-fallback">
@@ -89,6 +90,7 @@ Ensure your labels wrap the text in a `<span>` to allow for sibling selectors in
 ```
 
 #### 2. CSS Fallback
+
 Apply custom styles within a `@supports not` block:
 ```css
 /* Fallback for older browsers without accent-color */
@@ -246,10 +248,10 @@ input[type="range"]::-webkit-slider-runnable-track {
 
 2. **Add JavaScript**: Update the variable on the `input` event:
 ```javascript
-if (!CSS.supports('accent-color', 'auto')) {
-  const slider = document.getElementById('volume');
-  slider.addEventListener('input', (e) => {
-    e.target.style.setProperty('--progress', `${e.target.value}%`);
+if (!CSS.supports("accent-color", "auto")) {
+  const slider = document.getElementById("volume");
+  slider.addEventListener("input", (e) => {
+    e.target.style.setProperty("--progress", `${e.target.value}%`);
   });
 }
 ```

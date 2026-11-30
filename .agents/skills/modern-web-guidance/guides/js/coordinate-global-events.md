@@ -25,7 +25,7 @@ const inputStr = `${date}T${time}[${timeZone}]`;
 let hasConflict = false;
 try {
   // 'reject' throws RangeError if the time is ambiguous or does not exist
-  Temporal.ZonedDateTime.from(inputStr, { disambiguation: 'reject' });
+  Temporal.ZonedDateTime.from(inputStr, { disambiguation: "reject" });
 } catch (e) {
   if (e instanceof RangeError) {
     hasConflict = true;
@@ -35,13 +35,13 @@ try {
 
 // 3. Resolve the time safely using 'compatible' (default)
 // 'compatible' will resolve to a valid time even if skipped or repeated
-const hostTime = Temporal.ZonedDateTime.from(inputStr, { disambiguation: 'compatible' });
+const hostTime = Temporal.ZonedDateTime.from(inputStr, { disambiguation: "compatible" });
 console.log(`Resolved time: ${hostTime.toString()}`);
 
 // 4. Convert to another time zone (e.g., Tokyo)
 const tokyoTime = hostTime.withTimeZone("Asia/Tokyo");
 // Use toLocaleString() for user-facing display instead of manual hour/minute padding
-console.log(`Tokyo time: ${tokyoTime.toLocaleString('en-US', { hour: 'numeric', minute: '2-digit' })}`);
+console.log(`Tokyo time: ${tokyoTime.toLocaleString("en-US", { hour: "numeric", minute: "2-digit" })}`);
 ```
 
 ## Strategic Implementation & Best Practices
@@ -68,9 +68,9 @@ Note that importing `temporal-polyfill` does not automatically assign the `Tempo
 ```javascript
 // Check if Temporal is supported natively
 (async () => {
-  if (typeof Temporal === 'undefined') {
+  if (typeof Temporal === "undefined") {
     // Load the polyfill conditionally
-    const module = await import('https://esm.sh/temporal-polyfill');
+    const module = await import("https://esm.sh/temporal-polyfill");
     globalThis.Temporal = module.Temporal;
     // Extend Date.prototype if needed
     Date.prototype.toTemporalInstant = module.toTemporalInstant;

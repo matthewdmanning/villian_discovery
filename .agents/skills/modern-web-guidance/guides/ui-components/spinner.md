@@ -24,6 +24,7 @@ Use the native `<progress>` element as both the semantic source of truth and the
 ### 2. Styles
 
 #### Hiding Native UI
+
 To style the `<progress>` element as a spinner, first hide the default browser styling for indeterminate progress bars.
 
 ```css
@@ -47,6 +48,7 @@ progress.loading-spinner:indeterminate::slider-fill {
 ```
 
 #### Spinner Ring and Trail
+
 The spinner uses a `conic-gradient` to create a visual trail. Forced colors mode removes background gradients, so in `@media (forced-colors: active)`, opt the spinner out with `forced-color-adjust: none` and draw it with system colors, or the spinner disappears.
 
 ```css
@@ -64,7 +66,8 @@ The spinner uses a `conic-gradient` to create a visual trail. Forced colors mode
 @property --progress-dash-animation {
   syntax: "*";
   inherits: false;
-  initial-value: , progress-dash 3s ease-in-out infinite;
+  initial-value:
+    , progress-dash 3s ease-in-out infinite;
 }
 
 progress.loading-spinner:indeterminate {
@@ -85,11 +88,7 @@ progress.loading-spinner:indeterminate {
   appearance: none;
 
   /* Create the fading trail with dynamic angles */
-  background: conic-gradient(
-      from var(--_from),
-      var(--spinner-color) calc(var(--_to) - var(--_from)),
-      transparent 0
-    )
+  background: conic-gradient(from var(--_from), var(--spinner-color) calc(var(--_to) - var(--_from)), transparent 0)
     var(--track-color);
 
   @supports (background-clip: border-area) {
@@ -108,9 +107,7 @@ progress.loading-spinner:indeterminate {
   }
 
   /* The dash animation is only included if @property is supported */
-  animation:
-    progress-spin var(--_used-spinner-duration) linear infinite
-    var(--progress-dash-animation, );
+  animation: progress-spin var(--_used-spinner-duration) linear infinite var(--progress-dash-animation,);
 }
 
 @keyframes progress-spin {

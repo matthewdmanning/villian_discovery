@@ -198,7 +198,7 @@ If `view-transition-name` values are assigned statically in CSS, or if you are o
 
 ```javascript
 // transition-setup.js
-window.addEventListener('pagereveal', async (event) => {
+window.addEventListener("pagereveal", async (event) => {
   if (!event.viewTransition) return;
 
   const from = navigation.activation?.from;
@@ -209,17 +209,17 @@ window.addEventListener('pagereveal', async (event) => {
   // DO: Assign view-transition-name based on navigation context.
   // This enables a morph animation from the product card on the
   // list page to the heading on the detail page.
-  if (fromUrl.pathname === '/products/') {
-    const heading = document.querySelector('main h1');
+  if (fromUrl.pathname === "/products/") {
+    const heading = document.querySelector("main h1");
     if (!heading) return;
 
-    heading.style.viewTransitionName = 'product-title';
+    heading.style.viewTransitionName = "product-title";
 
     try {
       await event.viewTransition.ready;
     } catch (error) {
       // Skipped view transitions reject `ready` with InvalidStateError.
-      if (error.name !== 'InvalidStateError') {
+      if (error.name !== "InvalidStateError") {
         throw error;
       }
     } finally {
@@ -227,7 +227,7 @@ window.addEventListener('pagereveal', async (event) => {
       // finishes. Stale names interfere with subsequent navigations
       // and prevent the page from entering the bfcache.
       await event.viewTransition.finished;
-      heading.style.viewTransitionName = '';
+      heading.style.viewTransitionName = "";
     }
   }
 });

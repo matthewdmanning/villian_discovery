@@ -1,4 +1,5 @@
 ---
+
 name: streamline
 description: "Use when the workflow feels too complex, has accumulated cruft, or has redundant steps and overlapping tools that need consolidation."
 argument-hint: "[target area]"
@@ -11,7 +12,6 @@ user-invocable: true
 
 Invoke /agent-workflow — it contains workflow principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no workflow context exists yet, you MUST run /teach-maestro first.
 Consult the agent-architecture reference in the agent-workflow skill for complexity assessment and topology simplification.
-
 
 ---
 
@@ -62,12 +62,12 @@ For each recommendation:
 
 ### Complexity Score
 
-| Component | Current | Minimal Viable | Action |
-|-----------|---------|---------------|--------|
-| Pipeline steps | ? | ? | Remove/merge ? |
-| Tools | ? | ? | Consolidate ? |
-| Config params | ? | ? | Remove ? |
-| Agent count | ? | ? | Collapse ? |
+| Component      | Current | Minimal Viable | Action         |
+| -------------- | ------- | -------------- | -------------- |
+| Pipeline steps | ?       | ?              | Remove/merge ? |
+| Tools          | ?       | ?              | Consolidate ?  |
+| Config params  | ?       | ?              | Remove ?       |
+| Agent count    | ?       | ?              | Collapse ?     |
 
 ### Streamlining Checklist
 

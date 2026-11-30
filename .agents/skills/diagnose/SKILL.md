@@ -1,4 +1,5 @@
 ---
+
 name: diagnose
 description: "Use when the user wants to find problems, audit workflow quality, or get a comprehensive health check on their AI workflow."
 argument-hint: "[target area]"
@@ -96,28 +97,28 @@ RECOMMENDED ACTIONS:
 
 Every recommended action MUST reference the specific Maestro command that addresses it. Use this mapping:
 
-| Dimension Gap | Maestro Command | When to Recommend |
-|---------------|-----------------|-------------------|
-| Prompt structure, clarity, output schema | `/refine` | Score ≤ 4 on Prompt Quality |
-| Context budget, attention gradient, memory | `/streamline` | Score ≤ 3 on Context Efficiency |
-| Tool errors, missing tools, redundant tools | `/fortify` | Score ≤ 3 on Tool Health |
-| Tool count reduction, unused tools | `/streamline` | Tool count > 7 or unused tools found |
-| Safety gaps, error recovery, validation | `/fortify` | Score ≤ 3 on Safety & Reliability |
-| Test coverage, golden tests, evaluation | `/guard` | No automated tests or evaluation strategy |
-| Architecture boundaries, observability | `/calibrate` | Score ≤ 3 on Architecture Fitness |
+| Dimension Gap                               | Maestro Command | When to Recommend                         |
+| ------------------------------------------- | --------------- | ----------------------------------------- |
+| Prompt structure, clarity, output schema    | `/refine`       | Score ≤ 4 on Prompt Quality               |
+| Context budget, attention gradient, memory  | `/streamline`   | Score ≤ 3 on Context Efficiency           |
+| Tool errors, missing tools, redundant tools | `/fortify`      | Score ≤ 3 on Tool Health                  |
+| Tool count reduction, unused tools          | `/streamline`   | Tool count > 7 or unused tools found      |
+| Safety gaps, error recovery, validation     | `/fortify`      | Score ≤ 3 on Safety & Reliability         |
+| Test coverage, golden tests, evaluation     | `/guard`        | No automated tests or evaluation strategy |
+| Architecture boundaries, observability      | `/calibrate`    | Score ≤ 3 on Architecture Fitness         |
 
 **Do NOT give generic manual actions** (e.g., "Add Vitest", "Create a rollback script") without also specifying which Maestro command the user should run to implement it. The recommended action format is:
 > Run `/<command>` to [specific action] (addresses [Dimension] #[gap number])
 
 ### Scoring Guide
 
-| Score | Meaning | Maestro Action |
-|-------|---------|----------------|
-| 5 | Production-excellent | No action needed |
-| 4 | Good with minor gaps | `/refine` for polish |
-| 3 | Functional but risky | `/fortify` or `/streamline` for targeted fix |
-| 2 | Significant issues | `/fortify` + `/guard` — immediate attention |
-| 1 | Broken or missing | `/onboard-agent` — rebuild required |
+| Score | Meaning              | Maestro Action                               |
+| ----- | -------------------- | -------------------------------------------- |
+| 5     | Production-excellent | No action needed                             |
+| 4     | Good with minor gaps | `/refine` for polish                         |
+| 3     | Functional but risky | `/fortify` or `/streamline` for targeted fix |
+| 2     | Significant issues   | `/fortify` + `/guard` — immediate attention  |
+| 1     | Broken or missing    | `/onboard-agent` — rebuild required          |
 
 ### Diagnostic Checklist
 

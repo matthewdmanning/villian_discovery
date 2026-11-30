@@ -85,8 +85,8 @@ Install the polyfill via npm (`npm install invokers-polyfill`). This approach is
 ```javascript
 // MANDATORY: Feature detect 'commandForElement' on HTMLButtonElement.prototype.
 // Conditionally load the invokers-polyfill only in browsers lacking native support.
-if (!('commandForElement' in HTMLButtonElement.prototype)) {
-  import('invokers-polyfill');
+if (!("commandForElement" in HTMLButtonElement.prototype)) {
+  import("invokers-polyfill");
 }
 ```
 
@@ -108,16 +108,16 @@ MANDATORY: This polyfill does not handle the ARIA states (e.g., `aria-expanded`)
 
 ```javascript
 // 2. Manually manage ARIA states in your listener
-document.getElementById('action-target').addEventListener('command', (event) => {
+document.getElementById("action-target").addEventListener("command", (event) => {
   const command = event.command;
   const target = event.target;
   const source = event.source; // The button that triggered the command
 
-  if (command === '--spin') {
-    const isSpun = target.classList.toggle('is-spun');
-    
+  if (command === "--spin") {
+    const isSpun = target.classList.toggle("is-spun");
+
     // Polyfill tip: Manually update ARIA to match the new state
-    source?.setAttribute('aria-pressed', isSpun);
+    source?.setAttribute("aria-pressed", isSpun);
   }
 });
 ```

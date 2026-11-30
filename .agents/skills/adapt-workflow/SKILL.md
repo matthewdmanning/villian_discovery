@@ -1,4 +1,5 @@
 ---
+
 name: adapt-workflow
 description: "Use when porting a workflow to a different AI provider, deployment environment, model tier, or organizational context."
 argument-hint: "[target context]"
@@ -17,13 +18,13 @@ Adapt a working workflow for a different context.
 
 ### Adaptation Assessment
 
-| Dimension | Current | Target | Impact |
-|-----------|---------|--------|--------|
-| Model provider | ? | ? | Prompt format, capabilities, pricing |
-| Model tier | ? | ? | Context window, reasoning ability |
-| Deployment env | ? | ? | Latency, availability, compliance |
-| Team structure | ? | ? | Monitoring, escalation, ownership |
-| Data sensitivity | ? | ? | Guardrails, logging, access controls |
+| Dimension        | Current | Target | Impact                               |
+| ---------------- | ------- | ------ | ------------------------------------ |
+| Model provider   | ?       | ?      | Prompt format, capabilities, pricing |
+| Model tier       | ?       | ?      | Context window, reasoning ability    |
+| Deployment env   | ?       | ?      | Latency, availability, compliance    |
+| Team structure   | ?       | ?      | Monitoring, escalation, ownership    |
+| Data sensitivity | ?       | ?      | Guardrails, logging, access controls |
 
 ### Provider Adaptation
 

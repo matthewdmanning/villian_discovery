@@ -101,7 +101,8 @@ progress::-moz-progress-bar {
 
 ```css
 progress:dir(rtl) {
-  --progress-bar-indeterminate-animation: progress-bar-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear reverse;
+  --progress-bar-indeterminate-animation: progress-bar-indeterminate
+    var(--progress-bar-indeterminate-animation-duration) infinite linear reverse;
 }
 ```
 
@@ -126,9 +127,9 @@ progress {
 
 progress:indeterminate {
   --progress-bar-animation: var(
-      --progress-bar-indeterminate-animation,
-      progress-bar-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear
-    );
+    --progress-bar-indeterminate-animation,
+    progress-bar-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear
+  );
 }
 
 /* Add to the existing pseudo-element rules */
@@ -142,24 +143,29 @@ progress::-moz-progress-bar {
 
 /* Physical: left to right regardless of direction (reverse under :dir(rtl) to mirror). */
 @keyframes progress-bar-indeterminate {
-  from, to {
+  from,
+  to {
     inline-size: var(--progress-bar-indeterminate-size);
     /* Pin to the physical left; Chromium would otherwise lay the fill out at the inline start */
     margin-right: auto;
   }
-  from { translate: -100%; } /* Own width: fully outside the left edge */
-  to { translate: 100cqi; }  /* Track width: fully outside the right edge */
+  from {
+    translate: -100%;
+  } /* Own width: fully outside the left edge */
+  to {
+    translate: 100cqi;
+  } /* Track width: fully outside the right edge */
 }
 ```
 
 ### Additional Accessibility Considerations
 
 In addition to the guidelines mentioned above:
-* **Announce completion without stealing focus**: Do not set `tabindex` or call `.focus()` on `<progress>`, as it is non-interactive and moving focus to it disrupts keyboard users. To announce when a background task finishes, update a polite status element (`role="status"` or `aria-live="polite"`).
-* **Do not add fallback text inside `<progress>`**: Text inside `<progress>` is ignored by modern browsers and is not used by assistive technologies.
-* Avoid `aria-busy` + `aria-describedby` on an unlabeled generic `<div>`. `aria-busy` has inconsistent screen reader support, and `aria-describedby` on an unnamed `<div>` without a role is ignored by assistive technologies. If a region's content is not ready while loading, hide it with `hidden` or `aria-hidden="true"`.
-* **DO** ensure proper contrast between the progress bar and track when adding custom styles.
-* **Consider alternatives to represent indeterminate state**: Indeterminate progress bar animations displayed in parallel to other content can be considered distracting for some users.
+- **Announce completion without stealing focus**: Do not set `tabindex` or call `.focus()` on `<progress>`, as it is non-interactive and moving focus to it disrupts keyboard users. To announce when a background task finishes, update a polite status element (`role="status"` or `aria-live="polite"`).
+- **Do not add fallback text inside `<progress>`**: Text inside `<progress>` is ignored by modern browsers and is not used by assistive technologies.
+- Avoid `aria-busy` + `aria-describedby` on an unlabeled generic `<div>`. `aria-busy` has inconsistent screen reader support, and `aria-describedby` on an unnamed `<div>` without a role is ignored by assistive technologies. If a region's content is not ready while loading, hide it with `hidden` or `aria-hidden="true"`.
+- **DO** ensure proper contrast between the progress bar and track when adding custom styles.
+- **Consider alternatives to represent indeterminate state**: Indeterminate progress bar animations displayed in parallel to other content can be considered distracting for some users.
 
 ## Fallback strategies
 

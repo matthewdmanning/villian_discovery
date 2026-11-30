@@ -1,4 +1,5 @@
 ---
+
 name: enrich
 description: "Use when the agent needs access to information beyond its training data — knowledge sources, RAG pipelines, or grounding data."
 argument-hint: "[knowledge domain or source]"
@@ -20,13 +21,13 @@ Add knowledge sources to ground the workflow in facts. Without grounding, agents
 
 Identify what knowledge the workflow needs:
 
-| Knowledge Type | Source | Update Frequency | Access Pattern |
-|---------------|--------|-----------------|----------------|
-| Domain docs | Internal docs, specs | Monthly | Semantic search |
-| Code context | Codebase | Real-time | Code search |
-| User data | Database, CRM | Real-time | Structured query |
-| External data | APIs, web | Real-time | API call |
-| Historical | Logs, past interactions | Daily | Time-range query |
+| Knowledge Type | Source                  | Update Frequency | Access Pattern   |
+| -------------- | ----------------------- | ---------------- | ---------------- |
+| Domain docs    | Internal docs, specs    | Monthly          | Semantic search  |
+| Code context   | Codebase                | Real-time        | Code search      |
+| User data      | Database, CRM           | Real-time        | Structured query |
+| External data  | APIs, web               | Real-time        | API call         |
+| Historical     | Logs, past interactions | Daily            | Time-range query |
 
 ### Add RAG Pipeline
 

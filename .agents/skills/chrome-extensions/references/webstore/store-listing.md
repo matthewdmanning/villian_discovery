@@ -65,13 +65,13 @@ Strip all of the following from every piece of copy:
 
 **Transform every implementation sentence into a user benefit:**
 
-| Before (implementation) | After (user benefit) |
-|-------------------------|----------------------|
-| "Uses a MutationObserver to detect page changes" | "Automatically detects new content as you browse" |
-| "Built with custom elements and Shadow DOM" | "Works seamlessly without affecting page styles" |
-| "Powered by a service worker" | "Runs quietly in the background" |
-| "Your settings are synced via chrome.storage.sync" | "Your settings sync across all your devices" |
-| "Implements declarativeNetRequest for filtering" | "Blocks ads and trackers without reading your page content" |
+| Before (implementation)                            | After (user benefit)                                        |
+| -------------------------------------------------- | ----------------------------------------------------------- |
+| "Uses a MutationObserver to detect page changes"   | "Automatically detects new content as you browse"           |
+| "Built with custom elements and Shadow DOM"        | "Works seamlessly without affecting page styles"            |
+| "Powered by a service worker"                      | "Runs quietly in the background"                            |
+| "Your settings are synced via chrome.storage.sync" | "Your settings sync across all your devices"                |
+| "Implements declarativeNetRequest for filtering"   | "Blocks ads and trackers without reading your page content" |
 
 ### Why This Structure Works
 
