@@ -55,6 +55,7 @@ coverage/
 
 # discover output
 /fable-openapi.json
+/fable-writes.json
 
 # export-lists output: the user's own book lists
 /fable-lists/

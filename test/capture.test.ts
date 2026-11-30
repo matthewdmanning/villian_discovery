@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { exploreLinks, hasPathPrefix } from "../src/discovery/capture.js";
+import { exploreLinks, hasPathPrefix, summarizeWrites } from "../src/discovery/capture.js";
 
 it("exploreLinks keeps same-site pages and drops account-changing or external links", () => {
   expect(
@@ -27,4 +27,27 @@ it("hasPathPrefix matches whole path segments, ignoring case", () => {
   expect(hasPathPrefix("/bookmarks", prefixes)).toBe(false);
   expect(hasPathPrefix("/clubs", prefixes)).toBe(false);
   expect(hasPathPrefix("/book", [])).toBe(false);
+});
+
+it("summarizeWrites keeps only non-GET requests to the allowed hosts and drops headers", () => {
+  const entry = (method: string, url: string, text?: string) => ({
+    request: {
+      method,
+      url,
+      headers: [{ name: "authorization", value: "Bearer secret" }],
+      ...(text ? { postData: { text } } : {}),
+    },
+    response: { status: 200, content: { text: '{"applied":true}' } },
+  });
+  const writes = summarizeWrites(
+    [
+      entry("GET", "https://fable.co/api/me"),
+      entry("PUT", "https://fable.co/api/progress/1?x=1", '{"percent":40}'),
+      entry("POST", "https://other.example/api/x", "{}"),
+    ],
+    ["fable.co"],
+  );
+  expect(writes).toEqual([
+    { method: "PUT", path: "/api/progress/1?x=1", status: 200, body: { percent: 40 }, responseKeys: ["applied"] },
+  ]);
 });

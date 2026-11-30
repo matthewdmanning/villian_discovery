@@ -139,3 +139,53 @@ export async function captureSession(startUrl: string, opts: CaptureOptions): Pr
   await context.close().catch(() => {});
   return { log: { entries } };
 }
+
+/** One account-changing request, kept for reading by a person: no headers, no cookies. */
+export interface RecordedWrite {
+  method: string;
+  path: string;
+  status: number;
+  /** Request body as sent: JSON when it parses, else the raw text. */
+  body: unknown;
+  /** Top-level keys of the JSON response. */
+  responseKeys: string[];
+}
+
+const parseOrText = (text: string | undefined): unknown => {
+  try {
+    return text === undefined ? undefined : JSON.parse(text);
+  } catch {
+    return text;
+  }
+};
+
+/** Keep only non-GET requests to `hosts`, as `RecordedWrite`s. */
+export function summarizeWrites(entries: Entry[], hosts: string[]): RecordedWrite[] {
+  return entries.flatMap(({ request, response }) => {
+    const url = new URL(request.url);
+    if (request.method === "GET" || !hostAllowed(url.hostname, hosts)) return [];
+    const res = parseOrText(response.content.text);
+    return [
+      {
+        method: request.method,
+        path: url.pathname + url.search,
+        status: response.status,
+        body: parseOrText(request.postData?.text),
+        responseKeys: res && typeof res === "object" ? Object.keys(res) : [],
+      },
+    ];
+  });
+}
+
+/** Open the saved profile at `startUrl` and record every account-changing request until the user closes the window. */
+export async function recordWrites(startUrl: string, hosts: string[]): Promise<RecordedWrite[]> {
+  const { context, page, closed } = await openBrowserSession();
+  const pending: Promise<Entry | undefined>[] = [];
+  context.on("response", (res) => pending.push(toEntry(res).catch(() => undefined)));
+  await page.goto(startUrl).catch(() => {});
+  await closed;
+  const entries = (await Promise.all(pending.map((p) => Promise.race([p, sleep(5_000).then(() => undefined)])))).filter(
+    (e) => e !== undefined,
+  );
+  return summarizeWrites(entries, hosts);
+}

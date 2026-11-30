@@ -4,7 +4,7 @@
 
 - fable.co API calls require login.
 - Run `npm ci` in the repository to build `site-check`. From a checkout, invoke it with `node dist/discovery/site-check-cli.js`, or use `site-check` after `npm link`.
-- Install Google Chrome or Microsoft Edge for `export-lists` and `capture`.
+- Install Google Chrome or Microsoft Edge for `export-lists`, `capture` and `record`.
 - The tool keeps your login in `~/.config/libby-shelf/browser-profile`. The folder holds session cookies. Never copy it into the repo or share it.
 - Close other tool browser windows before a new run. An open window locks the profile.
 
@@ -32,7 +32,7 @@ The files hold your own lists. `.gitignore` excludes `fable-lists/`. Never commi
 node dist/discovery/site-check-cli.js capture
 ```
 
-A browser window opens. Log in. The tool then opens site pages on its own and saves `fable-openapi.json`. It only follows links. It never clicks buttons or sends forms, so it sees `GET` requests only. Close the window to stop early.
+A browser window opens. Log in. The tool then opens site pages on its own and saves `fable-openapi.json`. It only follows links. It never clicks buttons or sends forms, so it sees `GET` requests only. To find write requests, use [`record`](#record-account-changes). Close the window to stop early.
 
 | Option            | Effect                                                                                            |
 | ----------------- | ------------------------------------------------------------------------------------------------- |
@@ -40,6 +40,24 @@ A browser window opens. Log in. The tool then opens site pages on its own and sa
 | `--out <file>`    | Output file. Default: `fable-openapi.json`.                                                       |
 | `--max-pages <n>` | Max pages to open. Default: `30`.                                                                 |
 | `--focus <p...>`  | Open links under these path prefixes first. Default: `/library`, `/book-list`, `/book`, `/books`. |
+
+## Record account changes
+
+```sh
+node dist/discovery/site-check-cli.js record
+```
+
+A browser window opens on <https://fable.co/library> with your saved login. Make one change on the site, undo it, then close the window. The tool saves every request that is not a `GET` to `fable-writes.json`.
+
+Each entry holds the method, path, status, request body and the top-level keys of the response. It holds no headers and no cookies. The request body is saved as sent, so it can hold your own data. Never commit the file.
+
+| Option          | Effect                                                      |
+| --------------- | ----------------------------------------------------------- |
+| `[url]`         | Start page. Default: <https://fable.co/library>.            |
+| `--host <h...>` | Keep these hosts and their subdomains. Default: `fable.co`. |
+| `--out <file>`  | Output file. Default: `fable-writes.json`.                  |
+
+The website cannot set reading progress. Only the mobile app can. `record` sees website traffic only.
 
 ## Record a HAR file
 

@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { Command, Option } from "commander";
 import { z } from "zod";
-import { captureSession } from "./capture.js";
+import { captureSession, recordWrites } from "./capture.js";
 import { exportLists } from "./export-lists.js";
 import { discoverApi, loadHar } from "./har.js";
 import { formatResults, loadSiteTestConfig, runSiteChecks, SiteTestConfigSchema } from "./site-check.js";
@@ -67,6 +67,24 @@ program
     await writeFile(opts.out, `${JSON.stringify(doc, null, 2)}\n`);
     const auth = Object.keys(doc.components?.securitySchemes ?? {}).join(", ") || "none";
     log(`Done. Found ${Object.keys(doc.paths).length} API paths (auth: ${auth}). Saved to ${opts.out}`);
+  });
+
+program
+  .command("record")
+  .description("open a browser, record every account-changing request until you close the window, and save them")
+  .argument("[url]", "start page", "https://fable.co/library")
+  .option("--host <hosts...>", "keep only these hosts and their subdomains", ["fable.co"])
+  .option("--out <file>", "output file", "fable-writes.json")
+  .action(async (url: string, opts: { host: string[]; out: string }) => {
+    log(BROWSER_BANNER);
+    log("Make one change, undo it, then close the window.");
+    const writes = await recordWrites(url, opts.host);
+    await writeFile(
+      opts.out,
+      `${JSON.stringify(writes, null, 2)}
+`,
+    );
+    log(`Done. Recorded ${writes.length} requests. Saved to ${opts.out}`);
   });
 
 program
