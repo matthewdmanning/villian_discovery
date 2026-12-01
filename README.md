@@ -132,6 +132,45 @@ const results = await processBooks(books, { action: "hold", hold: { placement: "
 
 Lower level: `LibbyClient`, `ThunderClient`, `Runner`, `planBook` (pure), `bestMatch`. `fetch` is injectable.
 
+### Book review API socket
+
+`createBookReviewSocket` accepts any number of `BookReviewSource` providers and returns separate, source-attributed results for an ISBN. The local server exposes `POST /api/reviews` with a JSON body such as `{"isbn":"9780593135204"}`. It uses Open Library by default. Set `BIG_BOOK_API_KEY` in the server environment to add Big Book. The key stays on the server and is sent to Big Book in the `x-api-key` header.
+
+```ts
+import { createBigBookReviewSource, createBookReviewSocket, createOpenLibraryReviewSource } from "libby-shelf";
+
+const reviews = createBookReviewSocket([
+  createOpenLibraryReviewSource(),
+  ...(process.env.BIG_BOOK_API_KEY ? [createBigBookReviewSource({ apiKey: process.env.BIG_BOOK_API_KEY })] : []),
+  // Add another BookReviewSource here.
+]);
+const results = await reviews.byIsbn("9780593135204");
+```
+
+Open Library returns work level ratings, normalized from its 1–5 scale to 0–1, with a rating count. Its adapter spaces requests to respect the default one request per second limit. You can provide a contact-bearing `userAgent` for regular use. Big Book supplies an average rating on a 0–1 scale without a count. Neither documented endpoint supplies written review text, so both omit `reviews`. A book with no rating produces no result. The socket accepts ISBN-10 or ISBN-13, returns `[]` when no provider has data, and continues with working providers if another fails. See the [Open Library API guidelines](https://openlibrary.org/developers/api) and [Big Book API docs](https://bigbookapi.com/docs/) for usage limits.
+
+### Recombee catalog ratings and related books
+
+Recombee reads **your own catalog and recorded interactions**. It does not supply public ratings or book records. Set these variables in the local server environment to add its ratings to `POST /api/reviews` and enable `POST /api/recommendations`:
+
+| Variable                  | Purpose                                                          |
+| ------------------------- | ---------------------------------------------------------------- |
+| `RECOMBEE_DATABASE_ID`    | Your Recombee database ID                                        |
+| `RECOMBEE_PRIVATE_TOKEN`  | Server-side token; never put it in the UI or extension           |
+| `RECOMBEE_REGION`         | Optional database region, such as `us-west`                      |
+| `RECOMBEE_ITEM_ID_PREFIX` | Optional item ID prefix; default is the canonical ISBN-13 itself |
+| `RECOMBEE_SCENARIO`       | Scenario ID for related-book recommendations                     |
+
+The catalog must already contain books whose item IDs match the ISBN mapping, with rating interactions if you want rating results. The library adapter also accepts `itemIdForIsbn` for catalogs with another ID scheme. Recombee ratings use a −1–1 scale; the adapter maps their average to 0–1 and returns a count without exposing user IDs. It does not create written reviews.
+
+Create a **Ranked List, Items to Item** scenario in the Recombee Admin UI and set its ID as `RECOMBEE_SCENARIO`. The [product detail recipe](https://docs.recombee.com/recipes/e-commerce/product-detail/alternative-products-and-upsell) shows the related-item setup; choose logic and rules appropriate to your book catalog. The server makes read requests only and does not create the catalog, interactions, or scenario.
+
+### Book recommendation API socket
+
+`createBookRecommendationSocket` connects Big Book's Similar Books and Recombee's Items to Item recommendations behind one ISBN-based interface. `POST /api/recommendations` accepts `{"isbn":"9780593135204","count":10}` and an optional real `userId` for Recombee personalization. It returns an array of source-attributed results, one per available provider. `BIG_BOOK_API_KEY` enables Big Book recommendations; the Recombee settings above enable its recommendations. At least one provider must be configured.
+
+Each result has the input `isbn`, a provider-specific source `itemId`, and related `items`. Big Book returns titles and cover URLs, but its similar-book response does not include ISBNs. Recombee returns catalog item IDs and any available `title` and `isbn` properties. Only Recombee results have a `recommId`; keep it if you later record an interaction from a recommendation. Without `userId`, Recombee receives `null` for a non-personalized request. See the [Big Book Similar Books docs](https://bigbookapi.com/docs/) and [Recombee recommendations docs](https://docs.recombee.com/api/recommendations).
+
 ## Web UI (preview)
 
 `ui/` = browser shell over the library, one screen per CLI command. Layout and screens follow [`docs/wireframes`](docs/wireframes/README.md).
