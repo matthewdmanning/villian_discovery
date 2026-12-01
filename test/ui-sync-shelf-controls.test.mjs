@@ -7,7 +7,8 @@ import { fableBookFor } from "../ui/src/components/PastCheckouts.tsx";
 import { copyAndOpen } from "../ui/src/components/SyncReview.tsx";
 import { demoApi } from "../ui/src/lib/api.ts";
 import { screens } from "../ui/src/lib/spec.ts";
-import { StoreProvider } from "../ui/src/lib/store.tsx";
+import { StoreProvider, useStore } from "../ui/src/lib/store.tsx";
+import { Reviews } from "../ui/src/screens/Reviews.tsx";
 import { loanTimeLeft, SyncScreen } from "../ui/src/screens/Sync.tsx";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -66,7 +67,7 @@ describe("Sync screen layout", () => {
   });
 
   it("shows only the simplified screens in the navigation", () => {
-    expect(screens.map((s) => s.id)).toEqual(["sync", "shelf", "search", "player"]);
+    expect(screens.map((s) => s.id)).toEqual(["sync", "reviews", "shelf", "search", "player"]);
   });
 
   it("keeps library cards in the Settings tab", async () => {
@@ -126,38 +127,50 @@ describe("Sync screen layout", () => {
 });
 
 describe("Fable review", () => {
-  it("starts as one row and posts the text to the book's Fable page", async () => {
-    const postReview = vi.fn(async () => "pasted");
-    await mount({ postReview });
-    const dune = line("Dune");
-    const textarea = dune.querySelector("textarea");
-    expect(textarea.getAttribute("rows")).toBe("1");
-    expect(dune.querySelector("label").textContent).toBe("Review");
-    const post = [...dune.querySelectorAll("button")].find((el) => el.textContent.startsWith("Post to Fable"));
-    expect(post.disabled).toBe(true);
-    await act(async () => type(textarea, "  A desert epic.  "));
-    expect(post.disabled).toBe(false);
-    await click(post);
-    expect(postReview).toHaveBeenCalledExactlyOnceWith(DUNE_PAGE, "A desert epic.");
-    expect(dune.querySelector('[role="status"]').textContent).toBe(
-      "Pasted into Fable's review box. Check it, then post it on Fable.",
-    );
-  });
-
-  it("keeps a draft through Sync, which unmounts the Shelf", async () => {
+  it("opens a book's review on the separate screen", async () => {
     await mount();
-    await act(async () => type(line("Dune").querySelector("textarea"), "Half written"));
-    await click(button("Sync"));
-    await settle();
-    expect(line("Dune").querySelector("textarea").value).toBe("Half written");
+    expect(line("Dune").querySelector("textarea")).toBeNull();
+    expect([...line("Dune").querySelectorAll("button")].some((el) => el.textContent === "Review Dune")).toBe(true);
   });
 
-  it("reports a failure to open Fable", async () => {
-    await mount({ postReview: vi.fn(async () => Promise.reject(new Error("No tab"))) });
-    const dune = line("Dune");
-    await act(async () => type(dune.querySelector("textarea"), "Good"));
-    await click([...dune.querySelectorAll("button")].find((el) => el.textContent.startsWith("Post to Fable")));
-    expect(dune.querySelector('[role="status"]').textContent).toBe("Could not open Fable: No tab");
+  it("keeps quarter-star and question choices while moving through the review", async () => {
+    const postReview = vi.fn(async () => "pasted");
+    function ReviewHarness() {
+      const { screen } = useStore();
+      return screen === "reviews" ? createElement(Reviews, { postReview }) : createElement(SyncScreen);
+    }
+    await act(async () => root.render(createElement(StoreProvider, { api: demoApi }, createElement(ReviewHarness))));
+    await settle();
+    await click([...line("Dune").querySelectorAll("button")].find((el) => el.textContent === "Review Dune"));
+    expect(container.textContent).toContain("How would you rate it?");
+    const rating = container.querySelector('input[name="rating"]');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(rating, "3.25");
+      rating.dispatchEvent(new Event("input", { bubbles: true }));
+      rating.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await click(container.querySelector('input[name="didNotFinish"]'));
+    expect(container.textContent).toContain("3.25 of 5 stars");
+    expect(container.querySelector('input[name="didNotFinish"]').checked).toBe(true);
+    await click(button("Next"));
+    expect(container.querySelectorAll('input[name="emoji"]')).toHaveLength(24);
+    await click(container.querySelector('input[value="😍"]'));
+    expect(container.querySelector('input[value="😍"]').checked).toBe(true);
+    await click(button("Next"));
+    await click(container.querySelector('input[value="Characters"]'));
+    await click(container.querySelector('input[value="Writing"]'));
+    expect(container.querySelector('input[value="Characters"]').checked).toBe(true);
+    expect(container.querySelector('input[value="Writing"]').checked).toBe(true);
+    await click(button("Next"));
+    await click(container.querySelector('input[value="Mystery"]'));
+    await click(button("Next"));
+    await act(async () => type(container.querySelector('textarea[name="review"]'), "  A desert epic.  "));
+    await click(button("Back"));
+    expect(container.querySelector('input[value="Mystery"]').checked).toBe(true);
+    await click(button("Next"));
+    expect(container.querySelector('textarea[name="review"]').value).toBe("  A desert epic.  ");
+    await click(button("Open review in Fable"));
+    expect(postReview).toHaveBeenCalledExactlyOnceWith(DUNE_PAGE, "A desert epic.");
   });
 
   it("outside the extension, copies the review and opens the page", async () => {

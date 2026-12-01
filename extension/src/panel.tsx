@@ -6,6 +6,7 @@ import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { StoreProvider, useStore } from "../../ui/src/lib/store.tsx";
 import { useTheme } from "../../ui/src/lib/theme.ts";
+import { Reviews } from "../../ui/src/screens/Reviews.tsx";
 import { SyncScreen } from "../../ui/src/screens/Sync.tsx";
 import { connections, extensionApi, forgetCachedReads, openInLibby } from "./extension-api.ts";
 import { FABLE_SIGN_IN_URL } from "./fable-get.ts";
@@ -109,6 +110,8 @@ export function Connections() {
 
 function Panel() {
   useTheme();
+  const { screen, go } = useStore();
+  const reviewing = screen === "reviews";
   return (
     <>
       <header className="flex items-start justify-between gap-2 px-2 pt-2">
@@ -123,7 +126,10 @@ function Panel() {
         </a>
       </header>
       <main className="p-2">
-        <SyncScreen openLoan={openInLibby} postReview={postToFable} compactLayout />
+        <button type="button" className="btn btn-ghost btn-sm mb-2" onClick={() => go(reviewing ? "sync" : "reviews")}>
+          {reviewing ? "← Sync" : "Reviews"}
+        </button>
+        {reviewing ? <Reviews postReview={postToFable} /> : <SyncScreen openLoan={openInLibby} compactLayout />}
       </main>
     </>
   );

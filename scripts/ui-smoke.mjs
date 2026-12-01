@@ -157,10 +157,14 @@ try {
     await bookLine("Dune"),
     /^Dune ?Frank Herbert · Narrated by Scott Brick · 9 days left ?100% ?\+80%.*Finished$/,
   );
-  // Dune's pulldown holds only its review box: progress stays on the line.
+  // Dune's pulldown links to the separate review flow; progress stays on the line.
   await bookItem("Dune").locator("summary").click();
-  assert.equal(await bookItem("Dune").getByRole("textbox", { name: "Review of Dune", exact: true }).count(), 1);
+  assert.equal(await bookItem("Dune").getByRole("button", { name: "Review Dune", exact: true }).count(), 1);
   assert.doesNotMatch(squash(await bookItem("Dune").locator("details > ul").textContent()), /progress/i);
+  await bookItem("Dune").getByRole("button", { name: "Review Dune", exact: true }).click();
+  await page.getByRole("heading", { name: "How would you rate it?", exact: true }).waitFor();
+  assert.equal(await page.getByRole("slider", { name: "Rating: 0 of 5 stars" }).count(), 1);
+  await nav.getByRole("button", { name: "Sync", exact: true }).click();
   await bookItem("Dune").locator("summary").click();
   const pastCheckouts = page.getByRole("region", { name: "Past checkouts" });
   await pastCheckouts.getByText("Kindred", { exact: true }).waitFor();

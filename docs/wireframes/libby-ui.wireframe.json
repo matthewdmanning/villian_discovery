@@ -72,6 +72,21 @@
       ]
     },
     {
+      "id": "reviews",
+      "title": "Reviews",
+      "cli": "",
+      "enabled": true,
+      "regions": [
+        {
+          "id": "review-flow",
+          "components": [
+            { "type": "list", "label": "Books available to review" },
+            { "type": "form", "label": "Rating, reaction, book highlights, and written review" }
+          ]
+        }
+      ]
+    },
+    {
       "id": "books",
       "title": "Book list",
       "cli": "run <input>",

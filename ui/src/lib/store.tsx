@@ -1,5 +1,6 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { InputFormat } from "../../../src/input.ts";
+import type { ReviewDraft, ReviewDrafts } from "../../../src/review-io.ts";
 import type { SyncField } from "../../../src/sync.ts";
 import type { SyncApplyReport, SyncApprovals, SyncPlan } from "../../../src/sync-plan.ts";
 import { type BookRequest, type BookResult, demoApi, type LibbyCard, type LibraryApi } from "./api.ts";
@@ -18,6 +19,7 @@ export type BookDraft = {
   format: "auto" | InputFormat;
   edits: Record<number, BookDraftEdit>;
 };
+export type { ReviewDraft } from "../../../src/review-io.ts";
 
 interface Store {
   api: LibraryApi;
@@ -47,9 +49,14 @@ interface Store {
   setSyncBusy(value: boolean): void;
   syncError: string | undefined;
   setSyncError(value: string | undefined): void;
-  /** Unposted Fable reviews by book page URL; they outlive the Shelf, which unmounts during Sync and Apply. */
-  reviewDrafts: Readonly<Record<string, string>>;
-  setReviewDraft(pageUrl: string, text: string): void;
+  /** Unposted reviews by Fable book URL, retained while moving between screens. */
+  reviewDrafts: Readonly<Record<string, ReviewDraft>>;
+  setReviewDraft(pageUrl: string, patch: Partial<ReviewDraft>): void;
+  reviewReady: boolean;
+  reviewError: string | undefined;
+  flushReviews(): Promise<void>;
+  reviewPage: string | undefined;
+  setReviewPage(pageUrl: string | undefined): void;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -84,11 +91,64 @@ export function StoreProvider({ children, api = demoApi }: { children: ReactNode
   const [syncResult, setSyncResult] = useState<Store["syncResult"]>();
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncError, setSyncError] = useState<string>();
-  const [reviewDrafts, setReviewDrafts] = useState<Record<string, string>>({});
+  const [reviewDrafts, setReviewDrafts] = useState<ReviewDrafts>({});
+  const reviewDraftsRef = useRef<ReviewDrafts>({});
+  const reviewWrites = useRef<Promise<void>>(Promise.resolve());
+  const reviewFailure = useRef<string | undefined>(undefined);
+  const [reviewReady, setReviewReady] = useState(false);
+  const [reviewError, setReviewError] = useState<string>();
+  const [reviewPage, setReviewPage] = useState<string>();
   const setReviewDraft = useCallback(
-    (pageUrl: string, text: string) => setReviewDrafts((drafts) => ({ ...drafts, [pageUrl]: text })),
-    [],
+    (pageUrl: string, patch: Partial<ReviewDraft>) => {
+      const next = {
+        didNotFinish: false,
+        highlights: [],
+        audience: [],
+        text: "",
+        ...reviewDraftsRef.current[pageUrl],
+        ...patch,
+      };
+      reviewDraftsRef.current = { ...reviewDraftsRef.current, [pageUrl]: next };
+      setReviewDrafts(reviewDraftsRef.current);
+      reviewWrites.current = reviewWrites.current
+        .then(() => api.reviews.write(pageUrl, next))
+        .then(
+          () => {
+            reviewFailure.current = undefined;
+            setReviewError(undefined);
+          },
+          (error: unknown) => {
+            reviewFailure.current = error instanceof Error ? error.message : String(error);
+            setReviewError(`Could not save review: ${reviewFailure.current}`);
+          },
+        );
+    },
+    [api],
   );
+  const flushReviews = useCallback(async () => {
+    await reviewWrites.current;
+    if (reviewFailure.current) throw new Error(reviewFailure.current);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void api.reviews.read().then(
+      (saved) => {
+        if (!active) return;
+        reviewDraftsRef.current = { ...saved, ...reviewDraftsRef.current };
+        setReviewDrafts(reviewDraftsRef.current);
+        setReviewReady(true);
+      },
+      (error: unknown) => {
+        if (!active) return;
+        setReviewError(`Could not load reviews: ${error instanceof Error ? error.message : String(error)}`);
+        setReviewReady(true);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [api]);
 
   useEffect(() => {
     try {
@@ -146,6 +206,11 @@ export function StoreProvider({ children, api = demoApi }: { children: ReactNode
     setSyncError,
     reviewDrafts,
     setReviewDraft,
+    reviewReady,
+    reviewError,
+    flushReviews,
+    reviewPage,
+    setReviewPage,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

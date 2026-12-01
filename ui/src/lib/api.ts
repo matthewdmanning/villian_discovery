@@ -5,6 +5,7 @@ import type { ListLibraryAvailability } from "../../../src/libby-list-availabili
 import type { ListsData, PastCheckouts } from "../../../src/libby-lists.ts";
 import { type ShelfData, unavailableShelf } from "../../../src/libby-shelf.ts";
 import { silentLogger } from "../../../src/logger.js";
+import { parseReviewDraft, type ReviewDrafts, type ReviewIO, reviewPageUrl } from "../../../src/review-io.ts";
 import type { BookResult, ResultStatus } from "../../../src/runner.js";
 import { Runner, selectCards } from "../../../src/runner.js";
 import type { SyncSettings } from "../../../src/sync-config.ts";
@@ -29,6 +30,7 @@ export interface Match {
  */
 export interface LibraryApi {
   readonly demo: boolean;
+  reviews: ReviewIO;
   cards(tokenFile: string): Promise<LibbyCard[]>;
   shelf(): Promise<ShelfData>;
   tags(): Promise<unknown>;
@@ -128,8 +130,18 @@ function fakeMedia(book: BookRequest, card: LibbyCard, type: string): ThunderMed
   };
 }
 
+const demoReviews: ReviewDrafts = {};
+
 export const demoApi: LibraryApi = {
   demo: true,
+  reviews: {
+    async read() {
+      return structuredClone(demoReviews);
+    },
+    async write(pageUrl, draft) {
+      demoReviews[reviewPageUrl(pageUrl)] = parseReviewDraft(draft);
+    },
+  },
   ...demoSyncApi,
   async cards() {
     await wait(250);

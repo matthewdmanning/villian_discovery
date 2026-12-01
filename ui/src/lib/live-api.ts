@@ -31,6 +31,10 @@ export async function call<T>(method: string, path: string, body?: unknown, repe
 /** The UI's API over the local live server (`npm run live`); sync reads both apps and never writes. */
 export const liveApi: LibraryApi = {
   demo: false,
+  reviews: {
+    read: () => call("GET", "reviews"),
+    write: (pageUrl, draft) => call<void>("PUT", "reviews", { pageUrl, draft }, false),
+  },
   cards: () => call("GET", "cards"),
   shelf: () => call("GET", "shelf"),
   tags: () => call("GET", "tags"),

@@ -70,3 +70,45 @@ Dependencies: None.
 Use this function to get the outcome of a single recorded shell call.
 Inputs: `output` — recorded tool output envelopes.
 Dependencies: None.
+
+## `reviewPageUrl` — src/review-io.ts
+
+Use this function to reject a review key that does not identify a Fable book page.
+Inputs: `pageUrl` — the book's URL.
+Dependencies: `URL`.
+
+## `parseReviewDraft` — src/review-io.ts
+
+Use this function when accepting stored or incoming review data.
+Inputs: `value` — an untrusted draft.
+Dependencies: `ReviewDraft`.
+
+## `parseReviewDrafts` — src/review-io.ts
+
+Use this function to validate a complete saved review collection.
+Inputs: `value` — the decoded collection.
+Dependencies: `reviewPageUrl`, `parseReviewDraft`.
+
+## `createReviewFileStore` — src/review-file-store.ts
+
+Use this function when the local Node host needs durable review drafts.
+Inputs: `path` — the private JSON file.
+Dependencies: `ReviewIO`, filesystem promises, review validators.
+
+## `readDisk` — src/review-file-store.ts
+
+Use this function to load the current file after queued writes.
+Inputs: None.
+Dependencies: `readFile`, `parseReviewDrafts`, `path`.
+
+## `filePath` — test/review-file-store.test.ts
+
+Use this function to isolate each file-store test.
+Inputs: None.
+Dependencies: `mkdtemp`, `tmpdir`, `dirs`.
+
+## `ReviewControls` — test/ui-review-io.test.mjs
+
+Use this component to exercise review I/O through StoreProvider.
+Inputs: None.
+Dependencies: `useStore`.
