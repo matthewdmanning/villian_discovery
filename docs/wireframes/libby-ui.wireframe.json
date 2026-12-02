@@ -28,7 +28,7 @@
             },
             {
               "type": "button",
-              "label": "Sync",
+              "label": "Gather data",
               "action": "sync-preview",
               "primary": true
             },

@@ -4,58 +4,16 @@ import { copyAndOpen, type PostReview } from "../components/SyncReview.tsx";
 import { Panel, Screen } from "../components/ui.tsx";
 import { type ReviewDraft, useStore } from "../lib/store.tsx";
 import { summarizeBooks } from "../lib/sync-books.ts";
+import { AUDIENCE, CATEGORIES, EMOJIS, EMPTY, EXTENSION_STEPS, HIGHLIGHTS, SPICE, STEPS } from "./reviews-config.ts";
 
-const EMOJIS = [
-  ["😍", "Loved it"],
-  ["🥰", "Heartwarming"],
-  ["😂", "Funny"],
-  ["😭", "Heartbreaking"],
-  ["😮", "Surprising"],
-  ["😱", "Shocking"],
-  ["😌", "Comforting"],
-  ["🤔", "Thoughtful"],
-  ["🥹", "Moving"],
-  ["😬", "Tense"],
-  ["🤩", "Amazing"],
-  ["😴", "Slow"],
-  ["😤", "Frustrating"],
-  ["😢", "Sad"],
-  ["🥳", "Joyful"],
-  ["😳", "Intense"],
-  ["😐", "Mixed feelings"],
-  ["🙃", "Quirky"],
-  ["💔", "Devastating"],
-  ["✨", "Magical"],
-  ["🔥", "Exciting"],
-  ["🫶", "Tender"],
-  ["🧠", "Clever"],
-  ["😕", "Confusing"],
-] as const;
-const HIGHLIGHTS = [
-  ["📖", "Story"],
-  ["👥", "Characters"],
-  ["✍️", "Writing"],
-  ["🌍", "World"],
-  ["⏱️", "Pacing"],
-  ["🎭", "Emotion"],
-  ["🎧", "Narration"],
-  ["💡", "Ideas"],
-] as const;
-const AUDIENCE = [
-  ["🎢", "Twists"],
-  ["💕", "Romance"],
-  ["🔎", "Mystery"],
-  ["🧙", "Fantasy"],
-  ["🚀", "Science fiction"],
-  ["🌱", "Growth"],
-  ["🏛️", "History"],
-  ["😄", "Humor"],
-] as const;
-const STEPS = ["Rating", "Reaction", "Highlights", "Recommend", "Written review"] as const;
-const EMPTY: ReviewDraft = { didNotFinish: false, highlights: [], audience: [], text: "" };
-
-/** Compose a review for a matched Fable book in five small steps. */
-export function Reviews({ postReview = copyAndOpen }: { postReview?: PostReview } = {}) {
+/** Compose a review for a matched Fable book. */
+export function Reviews({
+  postReview = copyAndOpen,
+  showStepNavigation = true,
+}: {
+  postReview?: PostReview;
+  showStepNavigation?: boolean;
+} = {}) {
   const {
     syncResult,
     reviewPage,
@@ -67,7 +25,10 @@ export function Reviews({ postReview = copyAndOpen }: { postReview?: PostReview 
     flushReviews,
   } = useStore();
   const [step, setStep] = useState(0);
+  const steps = showStepNavigation ? STEPS : EXTENSION_STEPS;
+  const currentStep = steps[step];
   const [busy, setBusy] = useState(false);
+  const [hoverRating, setHoverRating] = useState<number>();
   const [message, setMessage] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const groups = new Map(syncResult?.plan.groups.map((group) => [group.groupId, group]));
@@ -88,14 +49,34 @@ export function Reviews({ postReview = copyAndOpen }: { postReview?: PostReview 
   const change = (patch: Partial<ReviewDraft>) => {
     if (selected) setReviewDraft(selected.pageUrl, patch);
   };
-  const toggle = (field: "highlights" | "audience", value: string) => {
-    const current = draft[field];
+  const toggle = (
+    field: "highlights" | "audience" | "characters" | "content" | "plot" | "setting" | "writingStyle",
+    value: string,
+  ) => {
+    const current = draft[field] ?? [];
     change({ [field]: current.includes(value) ? current.filter((item) => item !== value) : [...current, value] });
   };
   const choose = (pageUrl: string) => {
     setReviewPage(pageUrl);
     setStep(0);
     setMessage("");
+  };
+  const skip = () => {
+    if (currentStep === "Reaction") change({ emoji: "" });
+    else if (currentStep === "Spice") change({ spice: "" });
+    else if (currentStep === "Characters") change({ characters: [] });
+    else if (currentStep === "Content") change({ content: [] });
+    else if (currentStep === "Plot") change({ plot: [] });
+    else if (currentStep === "Setting") change({ setting: [] });
+    else if (currentStep === "Writing Style") change({ writingStyle: [] });
+    else if (currentStep === "Written review") {
+      change({ text: "" });
+      setReviewPage(undefined);
+      setStep(0);
+      return;
+    }
+    setMessage("");
+    setStep(step + 1);
   };
 
   return (
@@ -124,41 +105,58 @@ export function Reviews({ postReview = copyAndOpen }: { postReview?: PostReview 
               ))}
             </ul>
           ) : (
-            <p>Sync your shelf to find books with Fable pages to review.</p>
+            <p>Gather your library data to find books with Fable pages to review.</p>
           )}
         </Panel>
       ) : (
         <Panel className="max-w-2xl mx-auto">
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm mb-4"
-            onClick={() => {
-              setReviewPage(undefined);
-              setMessage("");
-            }}
-          >
-            ← All books
-          </button>
+          {showStepNavigation && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm mb-4"
+              onClick={() => {
+                setReviewPage(undefined);
+                setMessage("");
+              }}
+            >
+              ← All books
+            </button>
+          )}
           <p className="font-display text-lg font-semibold">{selected.title}</p>
-          <nav aria-label="Review progress" className="my-4">
-            <ol className="flex flex-wrap gap-2">
-              {STEPS.map((label, index) => (
-                <li key={label} aria-current={index === step ? "step" : undefined}>
-                  <button
-                    type="button"
-                    className={`btn btn-sm ${index === step ? "btn-primary" : "btn-ghost"}`}
-                    onClick={() => setStep(index)}
-                  >
-                    {index + 1}. {label}
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </nav>
+          {showStepNavigation && (
+            <nav aria-label="Review progress" className="my-4">
+              <ol className="flex flex-wrap gap-2">
+                {steps.map((label, index) => (
+                  <li key={label} aria-current={index === step ? "step" : undefined}>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${index === step ? "btn-primary" : "btn-ghost"}`}
+                      onClick={() => {
+                        if (index > 0 && !(draft.rating ?? selected.rating ?? 0)) {
+                          setStep(0);
+                          setMessage("Choose a star rating to continue.");
+                          return;
+                        }
+                        setMessage("");
+                        setStep(index);
+                      }}
+                    >
+                      {index + 1}. {label}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          )}
           <form
             onSubmit={async (event) => {
               event.preventDefault();
-              if (step < STEPS.length - 1) {
+              if (step === 0 && !(draft.rating ?? selected.rating ?? 0)) {
+                setMessage("Choose a star rating to continue.");
+                return;
+              }
+              setMessage("");
+              if (step < steps.length - 1) {
                 setStep(step + 1);
                 return;
               }
@@ -192,38 +190,81 @@ export function Reviews({ postReview = copyAndOpen }: { postReview?: PostReview 
             }}
           >
             <h2 ref={heading} tabIndex={-1} className="font-display text-2xl font-bold mb-4">
-              {
-                [
-                  "How would you rate it?",
-                  "How did it make you feel?",
-                  "What stood out?",
-                  "Who might enjoy it?",
-                  "Write your review",
-                ][step]
-              }
+              {currentStep === "Rating"
+                ? "How would you rate it?"
+                : currentStep === "Reaction"
+                  ? "How did it make you feel?"
+                  : currentStep === "Spice"
+                    ? "How spicy was this book?"
+                    : currentStep === "Highlights"
+                      ? "What stood out?"
+                      : currentStep === "Recommend"
+                        ? "Who might enjoy it?"
+                        : currentStep === "Written review"
+                          ? "Write your review"
+                          : currentStep}
             </h2>
-            {step === 0 && (
+            {currentStep === "Rating" && (
               <div className="space-y-6">
-                <div>
-                  <label htmlFor="review-rating" className="block font-semibold mb-2">
-                    Rating: {draft.rating ?? selected.rating ?? 0} of 5 stars
-                  </label>
-                  <div className="text-4xl mb-3">
-                    <Stars value={draft.rating ?? selected.rating ?? 0} />
+                {showStepNavigation ? (
+                  <div>
+                    <label htmlFor="review-rating" className="block font-semibold mb-2">
+                      Rating: {draft.rating ?? selected.rating ?? 0} of 5 stars
+                    </label>
+                    <div className="text-4xl mb-3">
+                      <Stars value={draft.rating ?? selected.rating ?? 0} />
+                    </div>
+                    <input
+                      id="review-rating"
+                      name="rating"
+                      type="range"
+                      min="0"
+                      max="5"
+                      step="0.25"
+                      value={draft.rating ?? selected.rating ?? 0}
+                      className="range range-primary w-full"
+                      onChange={(event) => change({ rating: Number(event.target.value) })}
+                    />
+                    <p className="text-sm opacity-75">Move in quarter-star steps.</p>
                   </div>
-                  <input
-                    id="review-rating"
-                    name="rating"
-                    type="range"
-                    min="0"
-                    max="5"
-                    step="0.25"
-                    value={draft.rating ?? selected.rating ?? 0}
-                    className="range range-primary w-full"
-                    onChange={(event) => change({ rating: Number(event.target.value) })}
-                  />
-                  <p className="text-sm opacity-75">Move in quarter-star steps.</p>
-                </div>
+                ) : (
+                  <fieldset>
+                    <legend className="font-semibold mb-2">Choose a rating</legend>
+                    <div className="relative inline-block text-4xl">
+                      <Stars value={hoverRating ?? draft.rating ?? selected.rating ?? 0} />
+                      <span className="absolute inset-0 flex">
+                        {Array.from({ length: 20 }, (_, index) => {
+                          const value = (index + 1) / 4;
+                          return (
+                            <label
+                              key={value}
+                              className="h-full flex-1 cursor-pointer focus-within:outline-2 focus-within:outline-primary"
+                              onMouseEnter={() => setHoverRating(value)}
+                              onMouseLeave={() => setHoverRating(undefined)}
+                            >
+                              <input
+                                type="radio"
+                                name="rating"
+                                value={value}
+                                aria-label={`${value} of 5 stars`}
+                                checked={draft.rating === value}
+                                onChange={() => change({ rating: value })}
+                                className="sr-only"
+                              />
+                            </label>
+                          );
+                        })}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute right-0 bottom-0 rounded bg-base-100 px-1 text-xs font-bold"
+                      >
+                        {hoverRating ?? draft.rating ?? selected.rating ?? 0}
+                      </span>
+                    </div>
+                    <p className="text-sm opacity-75">Choose in quarter-star steps.</p>
+                  </fieldset>
+                )}
                 <label className="flex min-h-12 items-center gap-3">
                   <input
                     type="checkbox"
@@ -236,7 +277,7 @@ export function Reviews({ postReview = copyAndOpen }: { postReview?: PostReview 
                 </label>
               </div>
             )}
-            {step === 1 && (
+            {currentStep === "Reaction" && (
               <fieldset>
                 <legend className="mb-3">Choose one emoji</legend>
                 <div className="max-h-80 overflow-y-auto rounded-box border border-base-300 p-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -262,12 +303,75 @@ export function Reviews({ postReview = copyAndOpen }: { postReview?: PostReview 
                 </div>
               </fieldset>
             )}
-            {(step === 2 || step === 3) && (
+            {currentStep === "Spice" && (
+              <fieldset>
+                <legend className="mb-3">Choose one, or skip this question.</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {SPICE.map(([emoji, label]) => (
+                    <label
+                      key={label}
+                      className={`flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-box border p-2 text-center focus-within:outline-2 focus-within:outline-primary ${draft.spice === label ? "border-primary bg-primary/10" : "border-base-300"}`}
+                    >
+                      <input
+                        type="radio"
+                        name="spice"
+                        value={label}
+                        className="sr-only"
+                        checked={draft.spice === label}
+                        onChange={() => change({ spice: label })}
+                      />
+                      <span aria-hidden="true" className="text-3xl">
+                        {emoji}
+                      </span>
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            {currentStep &&
+              currentStep in CATEGORIES &&
+              (() => {
+                const category = currentStep as keyof typeof CATEGORIES;
+                const field = (
+                  {
+                    Characters: "characters",
+                    Content: "content",
+                    Plot: "plot",
+                    Setting: "setting",
+                    "Writing Style": "writingStyle",
+                  } as const
+                )[category];
+                return (
+                  <fieldset>
+                    <legend className="mb-3">Pick any number, or skip this question.</legend>
+                    <div className="grid grid-cols-2 gap-2">
+                      {CATEGORIES[category].map((label) => (
+                        <label
+                          key={label}
+                          className={`flex min-h-12 cursor-pointer items-center justify-center rounded-box border p-2 text-center focus-within:outline-2 focus-within:outline-primary ${(draft[field] ?? []).includes(label) ? "border-primary bg-primary/10" : "border-base-300"}`}
+                        >
+                          <input
+                            type="checkbox"
+                            name={field}
+                            value={label}
+                            className="sr-only"
+                            checked={(draft[field] ?? []).includes(label)}
+                            onChange={() => toggle(field, label)}
+                          />
+                          {label}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                );
+              })()}
+            {(currentStep === "Highlights" || currentStep === "Recommend") && (
               <fieldset>
                 <legend className="mb-3">Pick any number, or skip this question.</legend>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {(step === 2 ? HIGHLIGHTS : AUDIENCE).map(([icon, label]) => {
-                    const field = step === 2 ? "highlights" : "audience";
+                  {(currentStep === "Highlights" ? HIGHLIGHTS : AUDIENCE).map(([icon, label]) => {
+                    const field = currentStep === "Highlights" ? "highlights" : "audience";
                     return (
                       <label
                         key={label}
@@ -281,9 +385,11 @@ export function Reviews({ postReview = copyAndOpen }: { postReview?: PostReview 
                           checked={draft[field].includes(label)}
                           onChange={() => toggle(field, label)}
                         />
-                        <span aria-hidden="true" className="text-3xl">
-                          {icon}
-                        </span>
+                        {showStepNavigation && (
+                          <span aria-hidden="true" className="text-3xl">
+                            {icon}
+                          </span>
+                        )}
                         <span className="mt-1 text-sm">{label}</span>
                       </label>
                     );
@@ -291,7 +397,7 @@ export function Reviews({ postReview = copyAndOpen }: { postReview?: PostReview 
                 </div>
               </fieldset>
             )}
-            {step === 4 && (
+            {currentStep === "Written review" && (
               <div>
                 <label htmlFor="review-text" className="block font-semibold mb-2">
                   Your review
@@ -318,8 +424,13 @@ export function Reviews({ postReview = copyAndOpen }: { postReview?: PostReview 
               >
                 Back
               </button>
+              {!showStepNavigation && currentStep !== "Rating" && (
+                <button type="button" className="btn btn-ghost" disabled={busy} onClick={skip}>
+                  Skip
+                </button>
+              )}
               <button type="submit" className="btn btn-primary" disabled={busy}>
-                {step === STEPS.length - 1 ? "Open review in Fable" : "Next"}
+                {step === steps.length - 1 ? "Open review in Fable" : "Next"}
               </button>
             </div>
             <p role="status" className="mt-3 text-sm">

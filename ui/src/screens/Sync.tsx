@@ -68,6 +68,7 @@ export function SyncScreen({
     api,
     syncResult,
     busy,
+    gathering,
     error,
     review,
     settings,
@@ -238,7 +239,7 @@ export function SyncScreen({
               ) : (
                 <RefreshCw className={compactLayout ? "size-4" : "size-5"} />
               )}
-              {labelForAction("sync", "sync-preview", "Sync")}
+              {labelForAction("sync", "sync-preview", "Gather data")}
             </RefreshButton>
             <button
               type="button"
@@ -278,7 +279,7 @@ export function SyncScreen({
       </div>
       {busy ? (
         <p role="status" className={`alert alert-info border-2 border-pop ${compactLayout ? "px-2 py-1 text-xs" : ""}`}>
-          Fetching library changes…
+          {gathering ? "Gathering data…" : "Working…"}
         </p>
       ) : error ? (
         <div
@@ -322,9 +323,9 @@ export function SyncScreen({
           <LibraryCards />
         </div>
       ) : busy ? (
-        <Empty icon={<RefreshCw className="size-7" />} title="Fetching library changes">
+        <Empty icon={<RefreshCw className="size-7" />} title={gathering ? "Gathering data…" : "Working…"}>
           <p className="max-w-sm text-center text-sm opacity-70">
-            Your previous comparison will return when fetching finishes.
+            Your previous comparison will return when this finishes.
           </p>
         </Empty>
       ) : syncResult && tab === "Library" ? (

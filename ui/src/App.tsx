@@ -48,9 +48,11 @@ const phone = mobileOnly ? "" : "lg:hidden";
 export function App({
   openLoan,
   postReview,
+  showReviewStepNavigation = true,
 }: {
   openLoan?: (url: string) => Promise<void>;
   postReview?: PostReview;
+  showReviewStepNavigation?: boolean;
 } = {}) {
   const { screen, go, api } = useStore();
   const [theme, toggleTheme] = useTheme();
@@ -142,7 +144,7 @@ export function App({
         >
           <Suspense fallback={<p role="status">Loading…</p>}>
             {activeScreen === "reviews" ? (
-              <Reviews {...(postReview ? { postReview } : {})} />
+              <Reviews {...(postReview ? { postReview } : {})} showStepNavigation={showReviewStepNavigation} />
             ) : activeScreen === "sync" ? (
               <SyncScreen {...(openLoan ? { openLoan } : {})} />
             ) : (

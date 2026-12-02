@@ -11,7 +11,7 @@ import { postToFable } from "./fable-review.ts";
 createRoot(document.getElementById("root") as HTMLElement).render(
   <StrictMode>
     <StoreProvider api={extensionApi}>
-      <App openLoan={openInLibby} postReview={postToFable} />
+      <App openLoan={openInLibby} postReview={postToFable} showReviewStepNavigation={false} />
     </StoreProvider>
   </StrictMode>,
 );

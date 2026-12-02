@@ -3,6 +3,12 @@ export interface ReviewDraft {
   rating?: number;
   didNotFinish: boolean;
   emoji?: string;
+  spice?: string;
+  characters?: string[];
+  content?: string[];
+  plot?: string[];
+  setting?: string[];
+  writingStyle?: string[];
   highlights: string[];
   audience: string[];
   text: string;
@@ -34,6 +40,13 @@ export function parseReviewDraft(value: unknown): ReviewDraft {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid review draft");
   const draft = value as Record<string, unknown>;
   const rating = draft.rating;
+  const fields = ["characters", "content", "plot", "setting", "writingStyle"] as const;
+  if (draft.spice !== undefined && typeof draft.spice !== "string") throw new Error("Invalid review draft");
+  for (const field of fields) {
+    const values = draft[field];
+    if (values !== undefined && (!Array.isArray(values) || !values.every((item) => typeof item === "string")))
+      throw new Error("Invalid review draft");
+  }
   if (rating !== undefined && (typeof rating !== "number" || rating < 0 || rating > 5 || (rating * 4) % 1 !== 0))
     throw new Error("Review rating must use quarter-star steps from 0 to 5");
   if (
@@ -50,6 +63,10 @@ export function parseReviewDraft(value: unknown): ReviewDraft {
     ...(rating === undefined ? {} : { rating: rating as number }),
     didNotFinish: draft.didNotFinish,
     ...(draft.emoji === undefined ? {} : { emoji: draft.emoji as string }),
+    ...(draft.spice === undefined ? {} : { spice: draft.spice as string }),
+    ...Object.fromEntries(
+      fields.filter((field) => draft[field] !== undefined).map((field) => [field, [...(draft[field] as string[])]]),
+    ),
     highlights: [...draft.highlights],
     audience: [...draft.audience],
     text: draft.text,

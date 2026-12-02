@@ -18,6 +18,7 @@ export function useSync() {
   } = useStore();
   const review: SyncApprovals = syncResult?.review ?? { selected: [], removals: [] };
   const [settings, setSettings] = useState<SyncSettings>();
+  const [gathering, setGathering] = useState(false);
   const saved = settings !== undefined;
 
   useEffect(() => {
@@ -57,6 +58,7 @@ export function useSync() {
   /** Use this function to update the local comparison only after the API completes successfully; errors preserve the previous result. */
   async function sync(options: SyncPreviewOptions = syncResult?.plan.options ?? {}) {
     if (busy || !saved) return;
+    setGathering(true);
     setBusy(true);
     setError(undefined);
     try {
@@ -75,11 +77,12 @@ export function useSync() {
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
+      setGathering(false);
       setBusy(false);
     }
   }
 
-  // Compare automatically when Sync opens and after each settings change; a failure waits for "Sync".
+  // Compare automatically when Sync opens and after each settings change; a failure waits for "Gather data".
   // biome-ignore lint/correctness/useExhaustiveDependencies: sync reads current state; rerun only when these change.
   useEffect(() => {
     if (saved && !syncResult && !busy && !error) void sync();
@@ -147,6 +150,7 @@ export function useSync() {
     api,
     syncResult,
     busy,
+    gathering,
     error,
     review,
     settings,

@@ -1,7 +1,7 @@
 import "@fontsource-variable/fredoka";
 import "@fontsource-variable/nunito";
 import "./panel.css";
-import { BookOpen, Sparkles } from "lucide-react";
+import { ArrowLeft, BookOpen, Sparkles } from "lucide-react";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { StoreProvider, useStore } from "../../ui/src/lib/store.tsx";
@@ -110,7 +110,7 @@ export function Connections() {
 
 function Panel() {
   useTheme();
-  const { screen, go } = useStore();
+  const { screen, go, setReviewPage } = useStore();
   const reviewing = screen === "reviews";
   return (
     <>
@@ -126,10 +126,31 @@ function Panel() {
         </a>
       </header>
       <main className="p-2">
-        <button type="button" className="btn btn-ghost btn-sm mb-2" onClick={() => go(reviewing ? "sync" : "reviews")}>
-          {reviewing ? "← Sync" : "Reviews"}
-        </button>
-        {reviewing ? <Reviews postReview={postToFable} /> : <SyncScreen openLoan={openInLibby} compactLayout />}
+        {reviewing ? (
+          <div className="flex items-center gap-1 mb-2">
+            <h1 className="font-semibold">Reviews</h1>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm btn-square"
+              aria-label="Back to Sync"
+              onClick={() => {
+                setReviewPage(undefined);
+                go("sync");
+              }}
+            >
+              <ArrowLeft aria-hidden="true" className="size-4" />
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="btn btn-ghost btn-sm mb-2" onClick={() => go("reviews")}>
+            Reviews
+          </button>
+        )}
+        {reviewing ? (
+          <Reviews postReview={postToFable} showStepNavigation={false} />
+        ) : (
+          <SyncScreen openLoan={openInLibby} compactLayout />
+        )}
       </main>
     </>
   );
