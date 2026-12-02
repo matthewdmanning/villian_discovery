@@ -1,6 +1,7 @@
 import { Ban, Check, CircleCheck, CircleX, RefreshCw } from "lucide-react";
 import { useCallback, useState } from "react";
 import { isbn13 } from "../../../src/matcher.ts";
+import { isReviewPageUrl } from "../../../src/review-io.ts";
 import type { SyncField, SyncProvider } from "../../../src/sync.ts";
 import { SYNC_FALLBACKS } from "../../../src/sync-config.ts";
 import { syncDecisionKey } from "../../../src/sync-plan.ts";
@@ -653,7 +654,7 @@ export function SyncScreen({
                   (book.progress === undefined || progressSynced) && typeof progress?.after === "number" ? (
                     <ProgressValue value={progress.after} />
                   ) : undefined;
-                const reviewLink = fablePage && !retained && (
+                const reviewLink = fablePage && isReviewPageUrl(fablePage) && !retained && (
                   <li key="review" className="py-1.5">
                     <button
                       type="button"

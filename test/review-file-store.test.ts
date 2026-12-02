@@ -60,6 +60,18 @@ describe("review file store", () => {
     expect(await readFile(path, "utf8")).toBe(before);
   });
 
+  it("reads valid drafts past an invalid entry and keeps that entry on the next save", async () => {
+    const path = await filePath();
+    const store = createReviewFileStore(path);
+    await store.write(PAGE, draft);
+    const bad = { rating: 9, didNotFinish: false, highlights: [], audience: [], text: "" };
+    const stored = JSON.parse(await readFile(path, "utf8"));
+    await writeFile(path, JSON.stringify({ ...stored, [OTHER]: bad, "https://fable.co/x": draft }));
+    expect(await store.read()).toEqual({ [PAGE]: draft });
+    await store.write(PAGE, { ...draft, text: "Revised" });
+    expect(JSON.parse(await readFile(path, "utf8"))[OTHER]).toEqual(bad);
+  });
+
   it("reports a corrupt file rather than replacing it", async () => {
     const path = await filePath();
     const store = createReviewFileStore(path);

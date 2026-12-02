@@ -7,8 +7,8 @@ import { parseReviewDraft, parseReviewDrafts, type ReviewIO, reviewPageUrl } fro
 export function createReviewFileStore(path: string): ReviewIO {
   let writes: Promise<void> = Promise.resolve();
 
-  /** Use this function to load the current file after any queued write. Inputs: none; dependencies: `readFile`, `parseReviewDrafts`, `path`. */
-  async function readDisk() {
+  /** Use this function to load the stored entries as written, so a save keeps entries that no longer validate. Inputs: none; dependencies: `readFile`, `path`. */
+  async function readDisk(): Promise<Record<string, unknown>> {
     let text: string;
     try {
       text = await readFile(path, "utf8");
@@ -16,14 +16,16 @@ export function createReviewFileStore(path: string): ReviewIO {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
       throw error;
     }
-    return parseReviewDrafts(JSON.parse(text));
+    const value: unknown = JSON.parse(text);
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid review collection");
+    return value as Record<string, unknown>;
   }
 
   return {
-    /** Use this method when restoring drafts from the private file. Inputs: none; dependencies: `writes`, `readDisk`. */
+    /** Use this method when restoring drafts from the private file. Inputs: none; dependencies: `writes`, `readDisk`, `parseReviewDrafts`. */
     async read() {
       await writes.catch(() => undefined);
-      return readDisk();
+      return parseReviewDrafts(await readDisk());
     },
     /** Use this method when saving one book without replacing other drafts. Inputs: `pageUrl` is the Fable book key; `draft` is its review; dependencies: review validators and filesystem promises. */
     async write(pageUrl, draft) {

@@ -22,16 +22,19 @@ export interface ReviewIO {
   write(pageUrl: string, draft: ReviewDraft): Promise<void>;
 }
 
-/** Use this function to reject a review key that does not identify a Fable book page. Inputs: `pageUrl` is the book's URL; dependencies: `URL`. */
-export function reviewPageUrl(pageUrl: string): string {
-  let url: URL;
+/** Use this function to check whether a URL identifies a Fable book page that can hold a review. Inputs: `pageUrl` is the book's URL; dependencies: `URL`. */
+export function isReviewPageUrl(pageUrl: string): boolean {
   try {
-    url = new URL(pageUrl);
+    const url = new URL(pageUrl);
+    return url.protocol === "https:" && url.hostname === "fable.co" && url.pathname.startsWith("/book/");
   } catch {
-    throw new Error("Review page must be a Fable book URL");
+    return false;
   }
-  if (url.protocol !== "https:" || url.hostname !== "fable.co" || !url.pathname.startsWith("/book/"))
-    throw new Error("Review page must be a Fable book URL");
+}
+
+/** Use this function to reject a review key that does not identify a Fable book page. Inputs: `pageUrl` is the book's URL; dependencies: `isReviewPageUrl`. */
+export function reviewPageUrl(pageUrl: string): string {
+  if (!isReviewPageUrl(pageUrl)) throw new Error("Review page must be a Fable book URL");
   return pageUrl;
 }
 
@@ -73,10 +76,17 @@ export function parseReviewDraft(value: unknown): ReviewDraft {
   };
 }
 
-/** Use this function to validate a complete saved review collection. Inputs: `value` is the decoded collection; dependencies: `reviewPageUrl`, `parseReviewDraft`. */
+/** Use this function to read a saved review collection; an invalid entry is left out so it cannot hide the others. Inputs: `value` is the decoded collection; dependencies: `isReviewPageUrl`, `parseReviewDraft`. */
 export function parseReviewDrafts(value: unknown): ReviewDrafts {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid review collection");
-  return Object.fromEntries(
-    Object.entries(value).map(([pageUrl, draft]) => [reviewPageUrl(pageUrl), parseReviewDraft(draft)]),
-  );
+  const drafts: ReviewDrafts = {};
+  for (const [pageUrl, draft] of Object.entries(value)) {
+    if (!isReviewPageUrl(pageUrl)) continue;
+    try {
+      drafts[pageUrl] = parseReviewDraft(draft);
+    } catch {
+      // Keep the rest readable; the stored entry stays untouched on disk.
+    }
+  }
+  return drafts;
 }

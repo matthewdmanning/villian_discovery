@@ -33,7 +33,8 @@ export const liveApi: LibraryApi = {
   demo: false,
   reviews: {
     read: () => call("GET", "reviews"),
-    write: (pageUrl, draft) => call<void>("PUT", "reviews", { pageUrl, draft }, false),
+    // Saving one book's whole draft is safe to repeat after a server restart.
+    write: (pageUrl, draft) => call<void>("PUT", "reviews", { pageUrl, draft }),
   },
   cards: () => call("GET", "cards"),
   shelf: () => call("GET", "shelf"),

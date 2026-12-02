@@ -180,8 +180,9 @@ export const extensionApi: LibraryApi = {
       reviewPageUrl(pageUrl);
       const valid = parseReviewDraft(draft);
       await navigator.locks.request(REVIEWS_KEY, async () => {
-        const current = await extensionApi.reviews.read();
-        await chrome.storage.local.set({ [REVIEWS_KEY]: { ...current, [pageUrl]: valid } });
+        // Spread the stored entries as written so an entry that no longer validates is kept, not deleted.
+        const stored: object = (await chrome.storage.local.get(REVIEWS_KEY))[REVIEWS_KEY] ?? {};
+        await chrome.storage.local.set({ [REVIEWS_KEY]: { ...stored, [pageUrl]: valid } });
       });
     },
   },

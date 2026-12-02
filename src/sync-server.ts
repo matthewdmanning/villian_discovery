@@ -183,7 +183,7 @@ const apiRoutes: Record<string, Handler> = {
   "GET /api/sync/settings": sync.getSettings,
   "GET /api/reviews": () => reviews.read(),
   "PUT /api/reviews": async (input) => {
-    const { pageUrl, draft } = input as { pageUrl: string; draft: ReviewDraft };
+    const { pageUrl, draft } = (input ?? {}) as { pageUrl: string; draft: ReviewDraft };
     await reviews.write(pageUrl, draft);
     return { saved: true };
   },

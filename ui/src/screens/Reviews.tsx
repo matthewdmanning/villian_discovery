@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { isReviewPageUrl } from "../../../src/review-io.ts";
 import { Stars } from "../components/SyncBook.tsx";
 import { copyAndOpen, type PostReview } from "../components/SyncReview.tsx";
 import { Panel, Screen } from "../components/ui.tsx";
@@ -38,7 +39,9 @@ export function Reviews({
       pageUrl: groups.get(book.groupId)?.fable.find((entry) => entry.pageUrl)?.pageUrl,
       rating: book.rating,
     }))
-    .filter((book): book is { title: string; pageUrl: string; rating: number | undefined } => Boolean(book.pageUrl));
+    .filter((book): book is { title: string; pageUrl: string; rating: number | undefined } =>
+      Boolean(book.pageUrl && isReviewPageUrl(book.pageUrl)),
+    );
   const selected = books.find((book) => book.pageUrl === reviewPage);
   const draft = selected ? (reviewDrafts[selected.pageUrl] ?? EMPTY) : EMPTY;
   const selectedPage = selected?.pageUrl;
@@ -70,7 +73,7 @@ export function Reviews({
     else if (currentStep === "Setting") change({ setting: [] });
     else if (currentStep === "Writing Style") change({ writingStyle: [] });
     else if (currentStep === "Written review") {
-      change({ text: "" });
+      // Leave without posting; the written text stays saved.
       setReviewPage(undefined);
       setStep(0);
       return;
@@ -110,18 +113,16 @@ export function Reviews({
         </Panel>
       ) : (
         <Panel className="max-w-2xl mx-auto">
-          {showStepNavigation && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm mb-4"
-              onClick={() => {
-                setReviewPage(undefined);
-                setMessage("");
-              }}
-            >
-              ← All books
-            </button>
-          )}
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm mb-4"
+            onClick={() => {
+              setReviewPage(undefined);
+              setMessage("");
+            }}
+          >
+            ← All books
+          </button>
           <p className="font-display text-lg font-semibold">{selected.title}</p>
           {showStepNavigation && (
             <nav aria-label="Review progress" className="my-4">
