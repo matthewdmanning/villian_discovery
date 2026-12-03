@@ -82,3 +82,16 @@ describe("review file store", () => {
     expect(await readFile(path, "utf8")).toBe("not json");
   });
 });
+
+describe("review draft parsing", () => {
+  const base = { didNotFinish: false, highlights: [], audience: [], text: "" };
+  it("rejects a rating of 0", async () => {
+    const { parseReviewDraft } = await import("../src/review-io.js");
+    expect(() => parseReviewDraft({ ...base, rating: 0 })).toThrow("quarter-star");
+    expect(parseReviewDraft({ ...base, rating: 0.25 }).rating).toBe(0.25);
+  });
+  it("keeps the saved book title", async () => {
+    const { parseReviewDraft } = await import("../src/review-io.js");
+    expect(parseReviewDraft({ ...base, title: "Dune" }).title).toBe("Dune");
+  });
+});

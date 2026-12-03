@@ -1,18 +1,23 @@
 /** One local review draft; handing text to Fable does not publish the other answers. */
 export interface ReviewDraft {
-  rating?: number;
+  /** Book title saved with the draft so it can be listed before data is gathered. */
+  title?: string | undefined;
+  rating?: number | undefined;
   didNotFinish: boolean;
-  emoji?: string;
-  spice?: string;
-  characters?: string[];
-  content?: string[];
-  plot?: string[];
-  setting?: string[];
-  writingStyle?: string[];
+  emoji?: string | undefined;
+  spice?: string | undefined;
+  characters?: string[] | undefined;
+  content?: string[] | undefined;
+  plot?: string[] | undefined;
+  setting?: string[] | undefined;
+  writingStyle?: string[] | undefined;
   highlights: string[];
   audience: string[];
   text: string;
 }
+
+/** Draft fields that hold a list of chosen labels, in one place so callers do not repeat them. */
+export const REVIEW_LIST_FIELDS = ["characters", "content", "plot", "setting", "writingStyle"] as const;
 
 export type ReviewDrafts = Record<string, ReviewDraft>;
 
@@ -43,15 +48,16 @@ export function parseReviewDraft(value: unknown): ReviewDraft {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid review draft");
   const draft = value as Record<string, unknown>;
   const rating = draft.rating;
-  const fields = ["characters", "content", "plot", "setting", "writingStyle"] as const;
+  const fields = REVIEW_LIST_FIELDS;
+  if (draft.title !== undefined && typeof draft.title !== "string") throw new Error("Invalid review draft");
   if (draft.spice !== undefined && typeof draft.spice !== "string") throw new Error("Invalid review draft");
   for (const field of fields) {
     const values = draft[field];
     if (values !== undefined && (!Array.isArray(values) || !values.every((item) => typeof item === "string")))
       throw new Error("Invalid review draft");
   }
-  if (rating !== undefined && (typeof rating !== "number" || rating < 0 || rating > 5 || (rating * 4) % 1 !== 0))
-    throw new Error("Review rating must use quarter-star steps from 0 to 5");
+  if (rating !== undefined && (typeof rating !== "number" || rating <= 0 || rating > 5 || (rating * 4) % 1 !== 0))
+    throw new Error("Review rating must use quarter-star steps above 0 up to 5");
   if (
     typeof draft.didNotFinish !== "boolean" ||
     (draft.emoji !== undefined && typeof draft.emoji !== "string") ||
@@ -63,6 +69,7 @@ export function parseReviewDraft(value: unknown): ReviewDraft {
   )
     throw new Error("Invalid review draft");
   return {
+    ...(draft.title === undefined ? {} : { title: draft.title as string }),
     ...(rating === undefined ? {} : { rating: rating as number }),
     didNotFinish: draft.didNotFinish,
     ...(draft.emoji === undefined ? {} : { emoji: draft.emoji as string }),

@@ -5,7 +5,17 @@ import { copyAndOpen, type PostReview } from "../components/SyncReview.tsx";
 import { Panel, Screen } from "../components/ui.tsx";
 import { type ReviewDraft, useStore } from "../lib/store.tsx";
 import { summarizeBooks } from "../lib/sync-books.ts";
-import { AUDIENCE, CATEGORIES, EMOJIS, EMPTY, EXTENSION_STEPS, HIGHLIGHTS, SPICE, STEPS } from "./reviews-config.ts";
+import {
+  AUDIENCE,
+  CATEGORIES,
+  EMOJIS,
+  EMPTY,
+  EXTENSION_STEPS,
+  HIGHLIGHTS,
+  type ReviewStep,
+  SPICE,
+  STEPS,
+} from "./reviews-config.ts";
 
 /** Compose a review for a matched Fable book. */
 export function Reviews({
@@ -28,6 +38,7 @@ export function Reviews({
   const [step, setStep] = useState(0);
   const steps = showStepNavigation ? STEPS : EXTENSION_STEPS;
   const currentStep = steps[step];
+  const field = currentStep?.field;
   const [busy, setBusy] = useState(false);
   const [hoverRating, setHoverRating] = useState<number>();
   const [message, setMessage] = useState("");
@@ -42,6 +53,10 @@ export function Reviews({
     .filter((book): book is { title: string; pageUrl: string; rating: number | undefined } =>
       Boolean(book.pageUrl && isReviewPageUrl(book.pageUrl)),
     );
+  for (const [pageUrl, saved] of Object.entries(reviewDrafts)) {
+    if (!books.some((book) => book.pageUrl === pageUrl))
+      books.push({ title: saved.title ?? pageUrl.split("/").pop() ?? pageUrl, pageUrl, rating: undefined });
+  }
   const selected = books.find((book) => book.pageUrl === reviewPage);
   const draft = selected ? (reviewDrafts[selected.pageUrl] ?? EMPTY) : EMPTY;
   const selectedPage = selected?.pageUrl;
@@ -50,14 +65,11 @@ export function Reviews({
     if (focusKey) heading.current?.focus();
   }, [focusKey]);
   const change = (patch: Partial<ReviewDraft>) => {
-    if (selected) setReviewDraft(selected.pageUrl, patch);
+    if (selected) setReviewDraft(selected.pageUrl, { title: selected.title, ...patch });
   };
-  const toggle = (
-    field: "highlights" | "audience" | "characters" | "content" | "plot" | "setting" | "writingStyle",
-    value: string,
-  ) => {
-    const current = draft[field] ?? [];
-    change({ [field]: current.includes(value) ? current.filter((item) => item !== value) : [...current, value] });
+  const toggle = (listField: Extract<ReviewStep, { kind: "multi" }>["field"], value: string) => {
+    const current = draft[listField] ?? [];
+    change({ [listField]: current.includes(value) ? current.filter((item) => item !== value) : [...current, value] });
   };
   const choose = (pageUrl: string) => {
     setReviewPage(pageUrl);
@@ -65,19 +77,14 @@ export function Reviews({
     setMessage("");
   };
   const skip = () => {
-    if (currentStep === "Reaction") change({ emoji: "" });
-    else if (currentStep === "Spice") change({ spice: "" });
-    else if (currentStep === "Characters") change({ characters: [] });
-    else if (currentStep === "Content") change({ content: [] });
-    else if (currentStep === "Plot") change({ plot: [] });
-    else if (currentStep === "Setting") change({ setting: [] });
-    else if (currentStep === "Writing Style") change({ writingStyle: [] });
-    else if (currentStep === "Written review") {
+    if (currentStep?.field === "text") {
       // Leave without posting; the written text stays saved.
       setReviewPage(undefined);
       setStep(0);
       return;
     }
+    if (currentStep && "kind" in currentStep)
+      change({ [currentStep.field]: currentStep.kind === "multi" ? [] : undefined });
     setMessage("");
     setStep(step + 1);
   };
@@ -127,7 +134,7 @@ export function Reviews({
           {showStepNavigation && (
             <nav aria-label="Review progress" className="my-4">
               <ol className="flex flex-wrap gap-2">
-                {steps.map((label, index) => (
+                {steps.map(({ step: label }, index) => (
                   <li key={label} aria-current={index === step ? "step" : undefined}>
                     <button
                       type="button"
@@ -191,21 +198,9 @@ export function Reviews({
             }}
           >
             <h2 ref={heading} tabIndex={-1} className="font-display text-2xl font-bold mb-4">
-              {currentStep === "Rating"
-                ? "How would you rate it?"
-                : currentStep === "Reaction"
-                  ? "How did it make you feel?"
-                  : currentStep === "Spice"
-                    ? "How spicy was this book?"
-                    : currentStep === "Highlights"
-                      ? "What stood out?"
-                      : currentStep === "Recommend"
-                        ? "Who might enjoy it?"
-                        : currentStep === "Written review"
-                          ? "Write your review"
-                          : currentStep}
+              {currentStep?.title}
             </h2>
-            {currentStep === "Rating" && (
+            {field === "rating" && (
               <div className="space-y-6">
                 {showStepNavigation ? (
                   <div>
@@ -278,7 +273,7 @@ export function Reviews({
                 </label>
               </div>
             )}
-            {currentStep === "Reaction" && (
+            {field === "emoji" && (
               <fieldset>
                 <legend className="mb-3">Choose one emoji</legend>
                 <div className="max-h-80 overflow-y-auto rounded-box border border-base-300 p-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -304,7 +299,7 @@ export function Reviews({
                 </div>
               </fieldset>
             )}
-            {currentStep === "Spice" && (
+            {field === "spice" && (
               <fieldset>
                 <legend className="mb-3">Choose one, or skip this question.</legend>
                 <div className="grid grid-cols-2 gap-2">
@@ -331,18 +326,13 @@ export function Reviews({
               </fieldset>
             )}
             {currentStep &&
-              currentStep in CATEGORIES &&
+              currentStep.step in CATEGORIES &&
+              currentStep.field !== "rating" &&
+              "kind" in currentStep &&
+              currentStep.kind === "multi" &&
               (() => {
-                const category = currentStep as keyof typeof CATEGORIES;
-                const field = (
-                  {
-                    Characters: "characters",
-                    Content: "content",
-                    Plot: "plot",
-                    Setting: "setting",
-                    "Writing Style": "writingStyle",
-                  } as const
-                )[category];
+                const category = currentStep.step as keyof typeof CATEGORIES;
+                const field = currentStep.field;
                 return (
                   <fieldset>
                     <legend className="mb-3">Pick any number, or skip this question.</legend>
@@ -367,23 +357,22 @@ export function Reviews({
                   </fieldset>
                 );
               })()}
-            {(currentStep === "Highlights" || currentStep === "Recommend") && (
+            {(field === "highlights" || field === "audience") && (
               <fieldset>
                 <legend className="mb-3">Pick any number, or skip this question.</legend>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {(currentStep === "Highlights" ? HIGHLIGHTS : AUDIENCE).map(([icon, label]) => {
-                    const field = currentStep === "Highlights" ? "highlights" : "audience";
+                  {(field === "highlights" ? HIGHLIGHTS : AUDIENCE).map(([icon, label]) => {
                     return (
                       <label
                         key={label}
-                        className={`flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-box border p-2 text-center focus-within:outline-2 focus-within:outline-primary ${draft[field].includes(label) ? "border-primary bg-primary/10" : "border-base-300"}`}
+                        className={`flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-box border p-2 text-center focus-within:outline-2 focus-within:outline-primary ${(draft[field] ?? []).includes(label) ? "border-primary bg-primary/10" : "border-base-300"}`}
                       >
                         <input
                           type="checkbox"
                           name={field}
                           value={label}
                           className="sr-only"
-                          checked={draft[field].includes(label)}
+                          checked={(draft[field] ?? []).includes(label)}
                           onChange={() => toggle(field, label)}
                         />
                         {showStepNavigation && (
@@ -398,7 +387,7 @@ export function Reviews({
                 </div>
               </fieldset>
             )}
-            {currentStep === "Written review" && (
+            {field === "text" && (
               <div>
                 <label htmlFor="review-text" className="block font-semibold mb-2">
                   Your review
@@ -425,7 +414,7 @@ export function Reviews({
               >
                 Back
               </button>
-              {!showStepNavigation && currentStep !== "Rating" && (
+              {!showStepNavigation && field !== "rating" && (
                 <button type="button" className="btn btn-ghost" disabled={busy} onClick={skip}>
                   Skip
                 </button>

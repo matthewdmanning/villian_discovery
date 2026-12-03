@@ -1,3 +1,4 @@
+import type { REVIEW_LIST_FIELDS } from "../../../src/review-io.ts";
 import type { ReviewDraft } from "../lib/store.tsx";
 
 export const EMOJIS = [
@@ -46,18 +47,39 @@ export const AUDIENCE = [
   ["🏛️", "History"],
   ["😄", "Humor"],
 ] as const;
-export const STEPS = ["Rating", "Reaction", "Highlights", "Recommend", "Written review"] as const;
-export const EXTENSION_STEPS = [
-  "Rating",
-  "Reaction",
-  "Spice",
-  "Characters",
-  "Content",
-  "Plot",
-  "Setting",
-  "Writing Style",
-  "Written review",
-] as const;
+/** One question in the review flow: what it asks, which draft field it fills, and how it is answered. */
+export type ReviewStep =
+  | { step: string; title: string; field: "rating" }
+  | { step: string; title: string; field: "emoji" | "spice"; kind: "single" }
+  | { step: string; title: string; field: ListField; kind: "multi" }
+  | { step: string; title: string; field: "text" };
+type ListField = "highlights" | "audience" | (typeof REVIEW_LIST_FIELDS)[number];
+
+const RATING: ReviewStep = { step: "Rating", title: "How would you rate it?", field: "rating" };
+const REACTION: ReviewStep = { step: "Reaction", title: "How did it make you feel?", field: "emoji", kind: "single" };
+const WRITTEN: ReviewStep = { step: "Written review", title: "Write your review", field: "text" };
+const multi = (step: string, field: ListField, title = step): ReviewStep => ({ step, title, field, kind: "multi" });
+
+/** Web app flow. */
+export const STEPS: readonly ReviewStep[] = [
+  RATING,
+  REACTION,
+  multi("Highlights", "highlights", "What stood out?"),
+  multi("Recommend", "audience", "Who might enjoy it?"),
+  WRITTEN,
+];
+/** Extension flow; it mirrors the questions Fable asks on its own site. */
+export const EXTENSION_STEPS: readonly ReviewStep[] = [
+  RATING,
+  REACTION,
+  { step: "Spice", title: "How spicy was this book?", field: "spice", kind: "single" },
+  multi("Characters", "characters"),
+  multi("Content", "content"),
+  multi("Plot", "plot"),
+  multi("Setting", "setting"),
+  multi("Writing Style", "writingStyle"),
+  WRITTEN,
+];
 export const SPICE = [
   ["🧊", "No spice"],
   ["🌶️", "Mild"],

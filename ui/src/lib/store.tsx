@@ -19,6 +19,8 @@ export type BookDraft = {
   format: "auto" | InputFormat;
   edits: Record<number, BookDraftEdit>;
 };
+/** How long to wait after the last review edit before saving. */
+export const REVIEW_SAVE_DELAY_MS = 500;
 export type { ReviewDraft } from "../../../src/review-io.ts";
 
 interface Store {
@@ -98,6 +100,30 @@ export function StoreProvider({ children, api = demoApi }: { children: ReactNode
   const [reviewReady, setReviewReady] = useState(false);
   const [reviewError, setReviewError] = useState<string>();
   const [reviewPage, setReviewPage] = useState<string>();
+  const pendingReviews = useRef(new Set<string>());
+  const reviewTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** Queue a write for every draft changed since the last save. */
+  const saveReviews = useCallback(() => {
+    clearTimeout(reviewTimer.current);
+    reviewTimer.current = undefined;
+    for (const pageUrl of pendingReviews.current) {
+      const draft = reviewDraftsRef.current[pageUrl];
+      if (!draft) continue;
+      reviewWrites.current = reviewWrites.current
+        .then(() => api.reviews.write(pageUrl, draft))
+        .then(
+          () => {
+            reviewFailure.current = undefined;
+            setReviewError(undefined);
+          },
+          (error: unknown) => {
+            reviewFailure.current = error instanceof Error ? error.message : String(error);
+            setReviewError(`Could not save review: ${reviewFailure.current}`);
+          },
+        );
+    }
+    pendingReviews.current.clear();
+  }, [api]);
   const setReviewDraft = useCallback(
     (pageUrl: string, patch: Partial<ReviewDraft>) => {
       const next = {
@@ -110,25 +136,20 @@ export function StoreProvider({ children, api = demoApi }: { children: ReactNode
       };
       reviewDraftsRef.current = { ...reviewDraftsRef.current, [pageUrl]: next };
       setReviewDrafts(reviewDraftsRef.current);
-      reviewWrites.current = reviewWrites.current
-        .then(() => api.reviews.write(pageUrl, next))
-        .then(
-          () => {
-            reviewFailure.current = undefined;
-            setReviewError(undefined);
-          },
-          (error: unknown) => {
-            reviewFailure.current = error instanceof Error ? error.message : String(error);
-            setReviewError(`Could not save review: ${reviewFailure.current}`);
-          },
-        );
+      // Wait for a pause in typing so one burst of edits is one save.
+      pendingReviews.current.add(pageUrl);
+      clearTimeout(reviewTimer.current);
+      reviewTimer.current = setTimeout(saveReviews, REVIEW_SAVE_DELAY_MS);
     },
-    [api],
+    [saveReviews],
   );
   const flushReviews = useCallback(async () => {
+    saveReviews();
     await reviewWrites.current;
     if (reviewFailure.current) throw new Error(reviewFailure.current);
-  }, []);
+  }, [saveReviews]);
+  // Save pending edits when the store goes away.
+  useEffect(() => saveReviews, [saveReviews]);
 
   useEffect(() => {
     let active = true;
