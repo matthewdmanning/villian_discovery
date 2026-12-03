@@ -1,5 +1,6 @@
 /** Ratings, and any published written reviews, from independent, interchangeable book services. */
 import { z } from "zod";
+import { type BigBookSourceOptions, bigBookClientFrom } from "./big-book.js";
 import { canonicalIsbn } from "./book-metadata.js";
 import { createSourceSocket } from "./source-socket.js";
 
@@ -36,65 +37,24 @@ export function createBookRatingSocket(sources: readonly BookRatingSource[]): Bo
   return { byIsbn: (isbn) => byIsbn(isbn, undefined) };
 }
 
-const bigBook = z.object({
-  id: z.number().int().positive(),
-  title: z.string().trim().min(1),
-  identifiers: z.object({ isbn_13: z.string() }).optional(),
-  rating: z.object({ average: z.number().min(0).max(1) }).optional(),
-});
-const bigBookSearch = z.object({ books: z.array(z.array(z.unknown())) });
-
-export interface BigBookRatingOptions {
-  apiKey: string;
-  fetch?: typeof fetch;
-  timeoutMs?: number;
-}
+export type BigBookRatingOptions = BigBookSourceOptions;
 
 /** Big Book documents average ratings, but no written-review endpoint or review count. */
 export function createBigBookRatingSource(options: BigBookRatingOptions): BookRatingSource {
-  const apiKey = options.apiKey.trim();
-  if (!apiKey) throw new Error("BIG_BOOK_API_KEY is required.");
+  const client = bigBookClientFrom(options);
   return {
     id: "big-book",
     async byIsbn(value) {
       const isbn = canonicalIsbn(value);
       if (!isbn) throw new Error("Enter a valid ISBN-10 or ISBN-13.");
-      const url = new URL("https://api.bigbookapi.com/search-books");
-      url.searchParams.set("isbn", isbn);
-      url.searchParams.set("number", "1");
-      url.searchParams.set("group-results", "false");
-      let response: Response;
-      try {
-        response = await (options.fetch ?? fetch)(url, {
-          headers: { Accept: "application/json", "x-api-key": apiKey },
-          credentials: "omit",
-          referrerPolicy: "no-referrer",
-          signal: AbortSignal.timeout(options.timeoutMs ?? 5_000),
-        });
-      } catch {
-        throw new Error("Big Book API could not be reached.");
-      }
-      if (response.status === 402) throw new Error("Big Book API daily quota is exhausted.");
-      if (response.status === 429) throw new Error("Big Book API is rate limiting requests; try again later.");
-      if (!response.ok) throw new Error(`Big Book API returned HTTP ${response.status}.`);
-      let data: unknown;
-      try {
-        data = await response.json();
-      } catch {
-        throw new Error("Big Book API returned invalid book data.");
-      }
-      const search = bigBookSearch.safeParse(data);
-      if (!search.success) throw new Error("Big Book API returned invalid book data.");
-      const first = search.data.books[0]?.[0];
-      if (!first) return null;
-      const parsed = bigBook.safeParse(first);
-      if (!parsed.success) throw new Error("Big Book API returned invalid book data.");
-      const book = parsed.data;
-      if (book.identifiers?.isbn_13 && book.identifiers.isbn_13 !== isbn) {
-        throw new Error("Big Book API returned a mismatched ISBN.");
-      }
-      if (!book.rating) return null;
-      return { source: "big-book", isbn, title: book.title, rating: { average: book.rating.average } };
+      const book = await client.bookByIsbn(isbn);
+      if (!book?.rating) return null;
+      return {
+        source: "big-book",
+        isbn,
+        ...(book.title ? { title: book.title } : {}),
+        rating: { average: book.rating.average },
+      };
     },
   };
 }

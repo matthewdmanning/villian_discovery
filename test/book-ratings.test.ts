@@ -31,9 +31,10 @@ describe("Big Book rating source", () => {
       .fn<typeof globalThis.fetch>()
       .mockResolvedValueOnce(Response.json({ books: [] }))
       .mockResolvedValueOnce(Response.json({ books: [[{ id: 123, title: "Unrated" }]] }));
-    const source = createBigBookRatingSource({ apiKey: "secret", fetch });
+    const source = createBigBookRatingSource({ apiKey: "secret", fetch, lookupTtlMs: 0 });
     await expect(source.byIsbn(ISBN)).resolves.toBeNull();
     await expect(source.byIsbn(ISBN)).resolves.toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it("rejects invalid ISBNs and mismatched or malformed provider data", async () => {

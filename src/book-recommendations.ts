@@ -1,5 +1,5 @@
 /** Similar-book recommendations from independent providers. */
-import { z } from "zod";
+import { type BigBookSourceOptions, bigBookClientFrom } from "./big-book.js";
 import { canonicalIsbn } from "./book-metadata.js";
 import { createSourceSocket } from "./source-socket.js";
 
@@ -41,57 +41,11 @@ export function createBookRecommendationSocket(sources: readonly BookRecommendat
   return { byIsbn: (isbn, input = {}) => byIsbn(isbn, input) };
 }
 
-const bigBookSearch = z.object({
-  books: z.array(
-    z.array(
-      z.object({
-        id: z.number().int().positive(),
-        identifiers: z.object({ isbn_13: z.string() }).optional(),
-      }),
-    ),
-  ),
-});
-const bigBookSimilar = z.object({
-  similar_books: z.array(
-    z.object({
-      id: z.number().int().positive(),
-      title: z.string().trim().min(1),
-      image: z.string().url().optional(),
-    }),
-  ),
-});
-
-export interface BigBookRecommendationOptions {
-  apiKey: string;
-  fetch?: typeof fetch;
-  timeoutMs?: number;
-}
+export type BigBookRecommendationOptions = BigBookSourceOptions;
 
 /** Big Book's ISBN search resolves its ID; the Similar Books endpoint supplies related titles. */
 export function createBigBookRecommendationSource(options: BigBookRecommendationOptions): BookRecommendationSource {
-  const apiKey = options.apiKey.trim();
-  if (!apiKey) throw new Error("BIG_BOOK_API_KEY is required.");
-  const getJson = async (url: URL): Promise<unknown> => {
-    let response: Response;
-    try {
-      response = await (options.fetch ?? fetch)(url, {
-        headers: { Accept: "application/json", "x-api-key": apiKey },
-        credentials: "omit",
-        referrerPolicy: "no-referrer",
-        signal: AbortSignal.timeout(options.timeoutMs ?? 5_000),
-      });
-    } catch {
-      throw new Error("Big Book API could not be reached.");
-    }
-    if (response.status === 402) throw new Error("Big Book API daily quota is exhausted.");
-    if (response.status === 429) throw new Error("Big Book API is rate limiting requests; try again later.");
-    if (!response.ok) throw new Error(`Big Book API returned HTTP ${response.status}.`);
-    try {
-      return await response.json();
-    } catch {
-      throw new Error("Big Book API returned invalid recommendation data.");
-    }
-  };
+  const client = bigBookClientFrom(options);
   return {
     id: "big-book",
     async byIsbn(value, input = {}) {
@@ -99,26 +53,14 @@ export function createBigBookRecommendationSource(options: BigBookRecommendation
       if (!isbn) throw new Error("Enter a valid ISBN-10 or ISBN-13.");
       const count = input.count ?? 10;
       if (!Number.isInteger(count) || count < 1 || count > 100) throw new Error("Recommendation count must be 1–100.");
-      const searchUrl = new URL("https://api.bigbookapi.com/search-books");
-      searchUrl.searchParams.set("isbn", isbn);
-      searchUrl.searchParams.set("number", "1");
-      searchUrl.searchParams.set("group-results", "false");
-      const search = bigBookSearch.safeParse(await getJson(searchUrl));
-      if (!search.success) throw new Error("Big Book API returned invalid recommendation data.");
-      const book = search.data.books[0]?.[0];
+      const book = await client.bookByIsbn(isbn);
       if (!book) return null;
-      if (book.identifiers?.isbn_13 && book.identifiers.isbn_13 !== isbn) {
-        throw new Error("Big Book API returned a mismatched ISBN.");
-      }
-      const url = new URL(`https://api.bigbookapi.com/${book.id}/similar`);
-      url.searchParams.set("number", String(count));
-      const similar = bigBookSimilar.safeParse(await getJson(url));
-      if (!similar.success) throw new Error("Big Book API returned invalid recommendation data.");
+      const similar = await client.similarBooks(book.id, count);
       return {
         source: "big-book",
         isbn,
         itemId: String(book.id),
-        items: similar.data.similar_books.map(({ id, title, image }) => ({
+        items: similar.map(({ id, title, image }) => ({
           itemId: String(id),
           title,
           ...(image?.startsWith("https://") ? { coverUrl: image } : {}),

@@ -1,5 +1,6 @@
 /** Book ratings and recommendations for the local server: provider setup from the environment, and routes. */
 
+import { createBigBookClient } from "./big-book.js";
 import {
   type BookRatingSource,
   createBigBookRatingSource,
@@ -30,8 +31,10 @@ export function bookSourcesFromEnv(env: Env, warn: (message: string) => void): B
   const sources: BookSources = { ratings: [createOpenLibraryRatingSource()], recommendations: [] };
   const bigBookApiKey = value("BIG_BOOK_API_KEY");
   if (bigBookApiKey) {
-    sources.ratings.push(createBigBookRatingSource({ apiKey: bigBookApiKey }));
-    sources.recommendations.push(createBigBookRecommendationSource({ apiKey: bigBookApiKey }));
+    // One client, so a book's ratings and recommendations share a single ISBN search.
+    const client = createBigBookClient({ apiKey: bigBookApiKey });
+    sources.ratings.push(createBigBookRatingSource({ client }));
+    sources.recommendations.push(createBigBookRecommendationSource({ client }));
   }
   const databaseId = value("RECOMBEE_DATABASE_ID");
   const privateToken = value("RECOMBEE_PRIVATE_TOKEN");

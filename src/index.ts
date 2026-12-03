@@ -1,4 +1,5 @@
 export * from "./auth.js";
+export * from "./big-book.js";
 export * from "./book-metadata.js";
 export * from "./book-ratings.js";
 export * from "./book-recommendations.js";
