@@ -9,6 +9,7 @@ import { screen } from "../../shared/spec.ts";
 import { dash, Empty, Panel, Screen } from "../../shared/ui.tsx";
 import { errorMessage, useResource } from "../../shared/use-resource.ts";
 import { Results } from "./Results.tsx";
+import { catalogFilterOptions, isbnLookupMessage } from "./search-model.ts";
 import { matchesIsbnBook, matchesListSearch, parseSearchQuery } from "./search-query.ts";
 import { filterSearchGroups, groupSearchResults, type SearchFilters } from "./search-results.ts";
 import { TagFilters, TaggedResults } from "./TagSearch.tsx";
@@ -79,15 +80,7 @@ export function SearchScreen() {
   const isbnBook = response?.book;
   const lookupError = request ? lookup.error : undefined;
   const searching = Boolean(request && !response && !lookupError);
-  const isbnMessage = isbn
-    ? isbnBook === null
-      ? "No book metadata found for this ISBN."
-      : isbnBook && !isbnBook.authors.length
-        ? "The ISBN lookup returned no author to match against tagged books."
-        : isbnBook
-          ? `ISBN ${isbn} is ${isbnBook.title}${isbnBook.subtitle ? `: ${isbnBook.subtitle}` : ""} by ${isbnBook.authors.join(", ")} (${isbnBook.source === "google-books" ? "Google Books" : "Open Library"}).`
-          : undefined
-    : undefined;
+  const isbnMessage = isbnLookupMessage(isbn, isbnBook);
   const items = useMemo(() => {
     if (!submitted) return lists.items;
     if (isbnBook) return lists.items.filter((item) => matchesIsbnBook(item, isbnBook));
@@ -162,14 +155,7 @@ function CatalogResults({ matches }: { matches: Match[] }) {
   });
   const groups = groupSearchResults(matches, config.libraries, config.mediaTypes);
   const visibleGroups = filterSearchGroups(groups, filters);
-  const libraries = [
-    ...new Map(
-      matches.map((m) => [m.card.advantageKey.toLowerCase(), m.card.library?.name ?? m.card.advantageKey]),
-    ).entries(),
-  ];
-  const formats = [
-    ...new Set(matches.map((m) => m.media.type?.id?.toLowerCase()).filter((type): type is string => Boolean(type))),
-  ];
+  const { libraries, formats } = catalogFilterOptions(matches);
   const updateFilter = (patch: Partial<SearchFilters>) => setFilters((current) => ({ ...current, ...patch }));
 
   return matches.length ? (
