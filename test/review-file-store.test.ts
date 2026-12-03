@@ -111,3 +111,23 @@ describe("review keys", () => {
     expect(libbyIdOf("fable:42")).toBeUndefined();
   });
 });
+
+describe("review draft rules", () => {
+  it("accepts exactly the quarter-star ratings the screen allows", async () => {
+    const { parseReviewDraft } = await import("../src/review-io.js");
+    const base = { libbyId: "42", didNotFinish: false, highlights: [], audience: [], text: "" };
+    for (let quarters = 0; quarters <= 21; quarters++) {
+      const rating = quarters / 4;
+      const allowed = quarters >= 1 && quarters <= 20;
+      const parse = () => parseReviewDraft({ ...base, rating });
+      if (allowed) expect(parse().rating, `rating ${rating}`).toBe(rating);
+      else expect(parse, `rating ${rating}`).toThrow();
+    }
+  });
+
+  it("returns an equal draft when a valid draft is parsed again", async () => {
+    const { parseReviewDraft } = await import("../src/review-io.js");
+    expect(parseReviewDraft(draft)).toEqual(draft);
+    expect(parseReviewDraft(JSON.parse(JSON.stringify(parseReviewDraft(draft))))).toEqual(draft);
+  });
+});

@@ -89,6 +89,12 @@ Use this function to validate a complete saved review collection.
 Inputs: `value` — the decoded collection.
 Dependencies: `parseReviewDraft`.
 
+## `createReviewRoutes` — src/review-routes.ts
+
+Use this function to build the review endpoints for the local server.
+Inputs: `store` — the draft store.
+Dependencies: `parseReviewDraft`.
+
 ## `createReviewFileStore` — src/review-file-store.ts
 
 Use this function when the local Node host needs durable review drafts.

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "../ui/node_modules/react/index.js";
 import { createRoot } from "../ui/node_modules/react-dom/client.js";
 import { demoApi } from "../ui/src/lib/api.ts";
-import { StoreProvider, useStore } from "../ui/src/lib/store.tsx";
+import { REVIEW_SAVE_DELAY_MS, StoreProvider, useStore } from "../ui/src/lib/store.tsx";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const PAGE = "42";
@@ -60,7 +60,7 @@ describe("review I/O in the UI store", () => {
     await act(async () => container.querySelector("button").click());
     await act(async () => container.querySelector("button").click());
     expect(reviews.write).not.toHaveBeenCalled();
-    await act(async () => vi.advanceTimersByTimeAsync(500));
+    await act(async () => vi.advanceTimersByTimeAsync(REVIEW_SAVE_DELAY_MS));
     vi.useRealTimers();
     expect(reviews.write).toHaveBeenCalledTimes(1);
     expect(reviews.write).toHaveBeenCalledWith({ ...saved, text: "Revised" });

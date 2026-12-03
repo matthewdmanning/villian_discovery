@@ -28,7 +28,7 @@ import { listShelf } from "./libby-shelf.js";
 import { createLogger } from "./logger.js";
 import { createQueryCooldown, withCooldown } from "./query-cooldown.js";
 import { createReviewFileStore } from "./review-file-store.js";
-import type { ReviewDraft } from "./review-io.js";
+import { createReviewRoutes } from "./review-routes.js";
 import { Runner, selectCards } from "./runner.js";
 import { disconnectedAdapter, fableAdapter, libbyAdapter } from "./sync-adapters.js";
 import { resolveSyncSettings } from "./sync-config.js";
@@ -181,12 +181,7 @@ const apiRoutes: Record<string, Handler> = {
     return (await liveRunner(settings)).runner.run(books);
   },
   "GET /api/sync/settings": sync.getSettings,
-  "GET /api/reviews": () => reviews.read(),
-  "PUT /api/reviews": async (input) => {
-    const { draft } = (input ?? {}) as { draft: ReviewDraft };
-    await reviews.write(draft);
-    return { saved: true };
-  },
+  ...createReviewRoutes(reviews),
   "PUT /api/sync/settings": sync.saveSettings,
   "POST /api/sync/preview": async (input) => {
     return sync.previewSync((input ?? {}) as Parameters<typeof sync.previewSync>[0]);
