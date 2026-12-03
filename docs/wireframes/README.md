@@ -17,7 +17,7 @@ Spec: [`libby-ui.wireframe.json`](libby-ui.wireframe.json). Sketches below = def
 | component `binds`       | libby-shelf config path (e.g. `hold.placement`) or `cards` | field ↔ config key; choices, defaults, ranges come from `ConfigSchema` |
 | component `action`      | CLI subcommand                                             | what the button runs                                                   |
 
-Rules (checked by `test/wireframe.test.ts`):
+Rules (checked by `test/tooling/wireframe.test.ts`):
 
 - Every `binds` is a real `ConfigSchema` path (or `cards`).
 - Screen ids are unique; `defaultScreen` is an enabled screen.

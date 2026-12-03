@@ -1,4 +1,4 @@
-import type { LibbyCard, ThunderMedia } from "../src/types.js";
+import type { LibbyCard, ThunderMedia } from "../src/shared/types.js";
 
 export function card(over: Partial<LibbyCard> = {}): LibbyCard {
   return {

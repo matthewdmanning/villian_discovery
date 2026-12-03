@@ -27,7 +27,7 @@ Refresh and Sync controls keep their normal labels while temporarily disabled. C
 
 ## User settings and fallback file
 
-The application ships `src/sync.fallbacks.json` (copied into `dist/` when built). Each user's saved overrides are validated and merged over this file, one field at a time. There is no repository, current-directory, project-config, or hidden schema-default dependency.
+The application ships `src/sync/sync.fallbacks.json` (copied into `dist/` when built). Each user's saved overrides are validated and merged over this file, one field at a time. There is no repository, current-directory, project-config, or hidden schema-default dependency.
 
 | Setting                        | Shipped fallback                                                |
 | ------------------------------ | --------------------------------------------------------------- |

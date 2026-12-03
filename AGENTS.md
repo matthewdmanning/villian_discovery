@@ -2,9 +2,10 @@
 
 ## Project Structure
 
-- `src/` contains the TypeScript CLI, library, Libby integration, and sync logic.
-- `test/` contains Vitest tests; shared fixtures live in `test/fixtures.ts`.
-- `ui/` is the web interface, and `extension/` is the browser extension. Each has its own package scripts and lockfile.
+- The code is organized by feature, not by layer. Put new code in the feature it serves; code used by two or more features goes in `shared/`.
+- `src/` holds the entry points (`cli.ts`, `index.ts`, `sync-server.ts`) and one folder per feature: `libby/` (client, auth, shelf, lists, tags), `borrow/` (CLI planner, runner, matcher, input), `books/` (metadata, ratings, recommendations, Recombee), `sync/`, `reviews/`, `discovery/`, and `shared/` (errors, HTTP, logger, types, utilities).
+- `test/` mirrors those folders (`test/<feature>/`), plus `test/ui/`, `test/extension/` and `test/tooling/`; shared fixtures live in `test/fixtures.ts`.
+- `ui/` is the web interface, and `extension/` is the browser extension. Each has its own package scripts and lockfile. `ui/src/` has `app/` (shell, store, theme), `features/<feature>/` (screens, components and hooks for one feature), `shared/` and `shims/`.
 - `scripts/` holds smoke checks and repository tooling. `docs/`, `examples/`, and `fable-lists/` contain documentation, sample inputs, and list data.
 - Generated output goes to `dist/` or each app's build directory; do not hand-edit generated files.
 
@@ -24,7 +25,7 @@ Run a focused test with `npm test -- test/<name>.test.ts`. Tests should fake HTT
 
 ## Code Style and Tests
 
-Follow the existing TypeScript patterns: two spaces, double quotes, semicolons, and Biome-organized imports. Run `npm run check` to format and lint changed files, then `npm run ci` before opening a PR. Add or update focused tests in `test/` for behavior changes; use descriptive names such as `test/sync-config.test.ts`.
+Follow the existing TypeScript patterns: two spaces, double quotes, semicolons, and Biome-organized imports. Run `npm run check` to format and lint changed files, then `npm run ci` before opening a PR. Add or update focused tests in `test/` for behavior changes; use descriptive names such as `test/sync/sync-config.test.ts`.
 
 ## Project Skills
 

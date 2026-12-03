@@ -1,31 +1,31 @@
-export * from "./auth.js";
-export * from "./big-book.js";
-export * from "./book-metadata.js";
-export * from "./book-ratings.js";
-export * from "./book-recommendations.js";
-export * from "./config.js";
-export * from "./errors.js";
-export * from "./input.js";
-export { DEFAULT_SENTRY_BASE_URL, isValidSuspendDays, LibbyClient } from "./libby-client.js";
-export { createLogger, type Logger, type LogLevel } from "./logger.js";
-export * from "./matcher.js";
-export * from "./planner.js";
-export * from "./recombee.js";
-export * from "./report.js";
-export * from "./runner.js";
-export * from "./sync.js";
-export * from "./sync-config.js";
-export * from "./sync-plan.js";
-export { DEFAULT_THUNDER_BASE_URL, type LibrarySearch, ThunderClient } from "./thunder-client.js";
-export type * from "./types.js";
+export * from "./books/big-book.js";
+export * from "./books/book-metadata.js";
+export * from "./books/book-ratings.js";
+export * from "./books/book-recommendations.js";
+export * from "./books/recombee.js";
+export * from "./borrow/input.js";
+export * from "./borrow/matcher.js";
+export * from "./borrow/planner.js";
+export * from "./borrow/report.js";
+export * from "./borrow/runner.js";
+export * from "./libby/auth.js";
+export * from "./libby/config.js";
+export { DEFAULT_SENTRY_BASE_URL, isValidSuspendDays, LibbyClient } from "./libby/libby-client.js";
+export { DEFAULT_THUNDER_BASE_URL, type LibrarySearch, ThunderClient } from "./libby/thunder-client.js";
+export * from "./shared/errors.js";
+export { createLogger, type Logger, type LogLevel } from "./shared/logger.js";
+export type * from "./shared/types.js";
+export * from "./sync/sync.js";
+export * from "./sync/sync-config.js";
+export * from "./sync/sync-plan.js";
 
-import { resolveIdentityToken } from "./auth.js";
-import { type Config, type ConfigInput, configFromEnv, mergeConfig, parseConfig } from "./config.js";
-import type { BookRequest } from "./input.js";
-import { LibbyClient } from "./libby-client.js";
-import { createLogger, type Logger } from "./logger.js";
-import { type BookResult, Runner } from "./runner.js";
-import { ThunderClient } from "./thunder-client.js";
+import type { BookRequest } from "./borrow/input.js";
+import { type BookResult, Runner } from "./borrow/runner.js";
+import { resolveIdentityToken } from "./libby/auth.js";
+import { type Config, type ConfigInput, configFromEnv, mergeConfig, parseConfig } from "./libby/config.js";
+import { LibbyClient } from "./libby/libby-client.js";
+import { ThunderClient } from "./libby/thunder-client.js";
+import { createLogger, type Logger } from "./shared/logger.js";
 
 /** Builds clients from a parsed config. `fetch` is injectable for tests. */
 export async function createClients(cfg: Config, opts: { fetch?: typeof fetch; logger?: Logger } = {}) {

@@ -1,7 +1,7 @@
 import type { FableGet } from "../../src/discovery/export-lists.js";
-import { HttpError } from "../../src/errors.js";
-import { fetchAllPages, type Page } from "../../src/pagination.js";
-import type { FablePost } from "../../src/sync-adapters.js";
+import { HttpError } from "../../src/shared/errors.js";
+import { fetchAllPages, type Page } from "../../src/shared/pagination.js";
+import type { FablePost } from "../../src/sync/sync-adapters.js";
 
 const SITE = "https://fable.co";
 export const FABLE_SIGN_IN_URL = `${SITE}/signin?next=%2Flibrary`;

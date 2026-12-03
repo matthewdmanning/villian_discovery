@@ -4,7 +4,12 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { Command, InvalidArgumentError, Option } from "commander";
 import { z } from "zod";
-import { loginWithDeviceCode, loginWithSetupCode, signInToLibby, writeTokenFile } from "./auth.js";
+import { type BookRequest, type InputFormat, parseBookLine, readBooksFile } from "./borrow/input.js";
+import { formatTable, summarize } from "./borrow/report.js";
+import { type BookResult, cardLabel, Runner, selectCards } from "./borrow/runner.js";
+import { openBrowserSession } from "./discovery/browser.js";
+import { createClients } from "./index.js";
+import { loginWithDeviceCode, loginWithSetupCode, signInToLibby, writeTokenFile } from "./libby/auth.js";
 import {
   type Config,
   type ConfigInput,
@@ -13,15 +18,10 @@ import {
   loadConfigFile,
   mergeConfig,
   parseConfig,
-} from "./config.js";
-import { openBrowserSession } from "./discovery/browser.js";
-import { LibbyError } from "./errors.js";
-import { createClients } from "./index.js";
-import { type BookRequest, type InputFormat, parseBookLine, readBooksFile } from "./input.js";
-import { LibbyClient } from "./libby-client.js";
-import { createLogger } from "./logger.js";
-import { formatTable, summarize } from "./report.js";
-import { type BookResult, cardLabel, Runner, selectCards } from "./runner.js";
+} from "./libby/config.js";
+import { LibbyClient } from "./libby/libby-client.js";
+import { LibbyError } from "./shared/errors.js";
+import { createLogger } from "./shared/logger.js";
 
 const DEFAULT_CONFIG = "libby.config.json";
 
