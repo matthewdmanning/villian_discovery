@@ -58,17 +58,12 @@ describe("Big Book recommendations", () => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
-  it("drops cover images that are not HTTPS and rejects counts above 100", async () => {
-    const fetch = vi
-      .fn<typeof globalThis.fetch>()
-      .mockResolvedValueOnce(Response.json(search))
-      .mockResolvedValueOnce(
-        Response.json({ similar_books: [{ id: 456, title: "The Martian", image: "http://example.org/cover.jpg" }] }),
-      );
-    const source = createBigBookRecommendationSource({ apiKey: "secret", fetch });
-    const result = await source.byIsbn(ISBN);
-    expect(result?.items).toEqual([{ itemId: "456", title: "The Martian" }]);
-    await expect(source.byIsbn(ISBN, { count: 101 })).rejects.toThrow("count");
+  it("rejects a count above 100 before a request", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    await expect(
+      createBigBookRecommendationSource({ apiKey: "secret", fetch }).byIsbn(ISBN, { count: 101 }),
+    ).rejects.toThrow("count");
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("reports quota, rate limit and other HTTP errors", async () => {

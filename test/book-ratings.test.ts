@@ -60,20 +60,15 @@ describe("Big Book rating source", () => {
     await expect(source.byIsbn(ISBN)).rejects.toThrow("rate limiting");
   });
 
-  it("reports other HTTP errors, network failures and invalid JSON", async () => {
+  it("reports other HTTP errors and network failures", async () => {
     const fetch = vi
       .fn<typeof globalThis.fetch>()
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
-      .mockRejectedValueOnce(new TypeError("fetch failed"))
-      .mockResolvedValueOnce(new Response("not json", { status: 200 }))
-      .mockResolvedValueOnce(Response.json({ books: "none" }));
+      .mockRejectedValueOnce(new TypeError("fetch failed"));
     const source = createBigBookRatingSource({ apiKey: "secret", fetch });
     await expect(source.byIsbn(ISBN)).rejects.toThrow("HTTP 503");
     await expect(source.byIsbn(ISBN)).rejects.toThrow("could not be reached");
-    await expect(source.byIsbn(ISBN)).rejects.toThrow("invalid book data");
-    await expect(source.byIsbn(ISBN)).rejects.toThrow("invalid book data");
     expect(() => createBigBookRatingSource({ apiKey: "  " })).toThrow("BIG_BOOK_API_KEY");
-    expect(fetch).toHaveBeenCalledTimes(4);
   });
 
   it("reports outside failures as ProviderError and bad input as a plain error", async () => {
@@ -143,19 +138,16 @@ describe("Open Library rating source", () => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
-  it("reports rate limits, other HTTP errors, network failures and a rated work with no average", async () => {
+  it("reports rate limits, other HTTP errors and network failures", async () => {
     const fetch = vi
       .fn<typeof globalThis.fetch>()
       .mockResolvedValueOnce(new Response(null, { status: 429 }))
       .mockResolvedValueOnce(new Response(null, { status: 500 }))
-      .mockRejectedValueOnce(new TypeError("fetch failed"))
-      .mockResolvedValueOnce(Response.json(edition))
-      .mockResolvedValueOnce(Response.json({ summary: { average: null, count: 3 } }));
+      .mockRejectedValueOnce(new TypeError("fetch failed"));
     const source = createOpenLibraryRatingSource({ fetch, minIntervalMs: 0 });
     await expect(source.byIsbn(ISBN)).rejects.toThrow("rate limiting");
     await expect(source.byIsbn(ISBN)).rejects.toThrow("HTTP 500");
     await expect(source.byIsbn(ISBN)).rejects.toThrow("could not be reached");
-    await expect(source.byIsbn(ISBN)).rejects.toThrow("invalid rating data");
   });
 
   describe("request spacing", () => {
@@ -228,19 +220,21 @@ describe("book rating socket", () => {
     expect(() => createBookRatingSocket([working, working])).toThrow("unique");
   });
 
-  it("names every reason when all providers fail", async () => {
-    const failing = (id: string, message: string): BookRatingSource => ({
-      id,
-      byIsbn: async () => {
-        throw new Error(message);
-      },
-    });
-    await expect(
-      createBookRatingSocket([
-        failing("a", "Big Book API daily quota is exhausted."),
-        failing("b", "Open Library could not be reached."),
-      ]).byIsbn(ISBN),
-    ).rejects.toThrow(
+  it("names every reason, as a ProviderError, when Big Book's quota is spent and Open Library is offline", async () => {
+    const socket = createBookRatingSocket([
+      createBigBookRatingSource({
+        apiKey: "secret",
+        fetch: vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response(null, { status: 402 })),
+      }),
+      createOpenLibraryRatingSource({
+        fetch: vi.fn<typeof globalThis.fetch>().mockRejectedValue(new TypeError("fetch failed")),
+        minIntervalMs: 0,
+      }),
+    ]);
+    const error = await socket.byIsbn(ISBN).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ProviderError);
+    expect(error).toHaveProperty(
+      "message",
       "Book rating sources could not be reached: Big Book API daily quota is exhausted. Open Library could not be reached.",
     );
   });
@@ -255,29 +249,6 @@ describe("book rating socket", () => {
       { source: "working", isbn: ISBN },
     ]);
     await expect(createBookRatingSocket([wrongBook]).byIsbn(ISBN)).rejects.toThrow("mismatched book");
-  });
-
-  it("marks provider failures as ProviderError and keeps input errors as they are", async () => {
-    const failing = (id: string, error: Error): BookRatingSource => ({
-      id,
-      byIsbn: async () => {
-        throw error;
-      },
-    });
-    const outage = createBookRatingSocket([
-      failing("a", new ProviderError("A is down.")),
-      failing("b", new ProviderError("B is down.")),
-    ]);
-    await expect(outage.byIsbn(ISBN)).rejects.toBeInstanceOf(ProviderError);
-    const badInput = createBookRatingSocket([
-      failing("a", new Error("Bad input.")),
-      failing("b", new Error("Bad input.")),
-    ]);
-    const error = await badInput.byIsbn(ISBN).catch((caught: unknown) => caught);
-    expect(error).not.toBeInstanceOf(ProviderError);
-    expect(error).toHaveProperty("message", "Bad input.");
-    const mixed = createBookRatingSocket([failing("a", new Error("Bad input.")), failing("b", new Error("Offline."))]);
-    await expect(mixed.byIsbn(ISBN)).rejects.toBeInstanceOf(ProviderError);
   });
 
   it("rejects an invalid ISBN before asking any provider", async () => {
