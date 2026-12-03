@@ -13,7 +13,7 @@ The project already separates the targets by folder:
 - `ui/`: the web app, including the shared screen shell.
 - `extension/`: Chrome-specific entries, APIs, and background worker.
 
-The extension full app reuses `ui/src/App.tsx`; the side panel has its own entry and renders Sync directly. No additional `apps/` or `packages/` folder is needed for the current size and sharing pattern.
+The extension full app reuses `ui/src/app/App.tsx`; the side panel has its own entry and renders Sync directly. No additional `apps/` or `packages/` folder is needed for the current size and sharing pattern.
 
 ## Build results
 
@@ -58,7 +58,7 @@ These are local lab measurements, not field data. They are useful for before/aft
 The existing screen boundaries are the least-complex place to defer code:
 
 1. Keep the app shell and Shelf eager. The wireframe config sets Shelf as the web/full-app default.
-2. Load secondary screens on demand from `ui/src/App.tsx`, with a small `Suspense` fallback around the active screen.
+2. Load secondary screens on demand from `ui/src/app/App.tsx`, with a small `Suspense` fallback around the active screen.
 3. Keep Search and Results in one feature load; Search imports Results and the Results screen is hidden from navigation.
 4. The side panel already has a separate entry that directly loads Sync. Keep Sync eager there; making Sync lazy in `App.tsx` would apply only to the full app.
 5. Check disabled/deprecated Books and Settings imports in `App.tsx`; avoid shipping them if no compatibility path needs them.

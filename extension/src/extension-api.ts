@@ -1,27 +1,27 @@
-import { createBookMetadata } from "../../src/book-metadata.ts";
-import type { Config } from "../../src/config.ts";
-import type { BookRequest } from "../../src/input.ts";
-import type { CatalogReader } from "../../src/libby-audiobooks.ts";
-import { listLibraryAvailability } from "../../src/libby-list-availability.ts";
-import { readLists, readPastCheckouts } from "../../src/libby-lists.ts";
-import { listShelf } from "../../src/libby-shelf.ts";
-import type { LibbyTag } from "../../src/libby-tags-cache.ts";
+import { createBookMetadata } from "../../src/books/book-metadata.ts";
+import type { BookRequest } from "../../src/borrow/input.ts";
+import { Runner, selectCards } from "../../src/borrow/runner.ts";
+import type { Config } from "../../src/libby/config.ts";
+import type { CatalogReader } from "../../src/libby/libby-audiobooks.ts";
+import { listLibraryAvailability } from "../../src/libby/libby-list-availability.ts";
+import { readLists, readPastCheckouts } from "../../src/libby/libby-lists.ts";
+import { listShelf } from "../../src/libby/libby-shelf.ts";
+import type { LibbyTag } from "../../src/libby/libby-tags-cache.ts";
 import {
   cachedTagsForAccount,
   libbyAccountKey,
   parseTagsResponse,
   storeTagsForAccount,
-} from "../../src/libby-tags-cache.ts";
-import { silentLogger } from "../../src/logger.ts";
-import { cachedRead, clearsCache, createQueryCooldown } from "../../src/query-cooldown.ts";
-import { parseReviewDraft, parseReviewDrafts } from "../../src/review-io.ts";
-import { Runner, selectCards } from "../../src/runner.ts";
-import { disconnectedAdapter, fableAdapter, libbyAdapter } from "../../src/sync-adapters.ts";
-import { resolveSyncSettings } from "../../src/sync-config.ts";
-import { createSyncOrchestrator } from "../../src/sync-orchestrator.ts";
-import type { SyncAdapter, SyncContext } from "../../src/sync-plan.ts";
-import { ThunderClient } from "../../src/thunder-client.ts";
-import type { LibraryApi } from "../../ui/src/lib/api.ts";
+} from "../../src/libby/libby-tags-cache.ts";
+import { cachedRead, clearsCache, createQueryCooldown } from "../../src/libby/query-cooldown.ts";
+import { ThunderClient } from "../../src/libby/thunder-client.ts";
+import { parseReviewDraft, parseReviewDrafts } from "../../src/reviews/review-io.ts";
+import { silentLogger } from "../../src/shared/logger.ts";
+import { disconnectedAdapter, fableAdapter, libbyAdapter } from "../../src/sync/sync-adapters.ts";
+import { resolveSyncSettings } from "../../src/sync/sync-config.ts";
+import { createSyncOrchestrator } from "../../src/sync/sync-orchestrator.ts";
+import type { SyncAdapter, SyncContext } from "../../src/sync/sync-plan.ts";
+import type { LibraryApi } from "../../ui/src/shared/api.ts";
 import { createFableGet, createFablePost, isFableSignedIn } from "./fable-get.ts";
 import { libbyClient, libbyProblem } from "./libby-session.ts";
 import { shelfHistory } from "./sync-shelf-history.ts";
@@ -41,13 +41,13 @@ const publicCatalog: CatalogReader = new ThunderClient({
   logger: silentLogger,
 });
 
-export type { LibbyTag } from "../../src/libby-tags-cache.ts";
+export type { LibbyTag } from "../../src/libby/libby-tags-cache.ts";
 export {
   cachedTagsForAccount,
   libbyAccountKey,
   parseTagsResponse,
   storeTagsForAccount,
-} from "../../src/libby-tags-cache.ts";
+} from "../../src/libby/libby-tags-cache.ts";
 
 /** Use this function to obtain the current authenticated Libby client and account key. Inputs are none; dependencies are `libbyClient`, `LibbyClient.sync`, and `libbyAccountKey`. */
 async function activeLibbyAccount() {

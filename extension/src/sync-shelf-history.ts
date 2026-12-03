@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { SyncApplyReport, SyncPlan } from "../../src/sync-plan.ts";
+import type { SyncApplyReport, SyncPlan } from "../../src/sync/sync-plan.ts";
 
 const historySchema = z.array(
   z.object({

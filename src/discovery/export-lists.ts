@@ -4,15 +4,15 @@
  * Opens fable.co/library in the saved browser profile and waits for a login. Calls
  * the same cookie-authenticated `fable.co/api` endpoints the Library page uses, so
  * no token is read or stored. Each list is written as `{ "books": [{ title, author, isbn }] }`
- * (see `src/input.ts`).
+ * (see `src/borrow/input.ts`).
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { BrowserContext } from "playwright-core";
-import { HttpError } from "../errors.js";
-import { fetchAllPages, type Page, type Query } from "../pagination.js";
-import { stripUndefined } from "../util.js";
+import { HttpError } from "../shared/errors.js";
+import { fetchAllPages, type Page, type Query } from "../shared/pagination.js";
+import { stripUndefined } from "../shared/util.js";
 import { LOGIN_PROMPT, LOGIN_TIMEOUT_MS, openBrowserSession } from "./browser.js";
 
 const SITE = "https://fable.co";

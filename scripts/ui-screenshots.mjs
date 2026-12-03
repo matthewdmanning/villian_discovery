@@ -75,8 +75,8 @@ try {
       async ([source, value]) => {
         const loaded = performance
           .getEntriesByType("resource")
-          .findLast((entry) => new URL(entry.name).pathname === "/src/lib/api.ts");
-        const api = (await import(loaded?.name ?? "/src/lib/api.ts")).demoApi;
+          .findLast((entry) => new URL(entry.name).pathname === "/src/shared/api.ts");
+        const api = (await import(loaded?.name ?? "/src/shared/api.ts")).demoApi;
         window.originals ??= {};
         new Function("api", "value", "originals", source)(api, value, window.originals);
       },

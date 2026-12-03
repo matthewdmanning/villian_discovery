@@ -7,6 +7,7 @@
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { z } from "zod";
+import { stripUndefined } from "../shared/util.js";
 import type { JsonSchema } from "./schema.js";
 import { type SchemaViolation, validateSchema } from "./validate.js";
 
@@ -203,10 +204,6 @@ export async function checkSite(site: SiteSpec, config: SiteTestConfig, opts: Ru
     durationMs,
     failures,
   };
-}
-
-function stripUndefined<T extends object>(o: T): Partial<T> {
-  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
 }
 
 /** Run all selected checks; results keep config order. */

@@ -1,6 +1,6 @@
-import { LibbyClient } from "../../src/libby-client.ts";
-import { identityFromLibbyStorage, LIBBY_IDENTITY_KEY } from "../../src/libby-storage.ts";
-import { silentLogger } from "../../src/logger.ts";
+import { LibbyClient } from "../../src/libby/libby-client.ts";
+import { identityFromLibbyStorage, LIBBY_IDENTITY_KEY } from "../../src/libby/libby-storage.ts";
+import { silentLogger } from "../../src/shared/logger.ts";
 
 export const LIBBY_URL = "https://libbyapp.com/";
 const TOKEN_KEY = "libbyIdentity";
