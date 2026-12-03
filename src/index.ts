@@ -1,5 +1,8 @@
 export * from "./auth.js";
+export * from "./big-book.js";
 export * from "./book-metadata.js";
+export * from "./book-ratings.js";
+export * from "./book-recommendations.js";
 export * from "./config.js";
 export * from "./errors.js";
 export * from "./input.js";
@@ -7,6 +10,7 @@ export { DEFAULT_SENTRY_BASE_URL, isValidSuspendDays, LibbyClient } from "./libb
 export { createLogger, type Logger, type LogLevel } from "./logger.js";
 export * from "./matcher.js";
 export * from "./planner.js";
+export * from "./recombee.js";
 export * from "./report.js";
 export * from "./runner.js";
 export * from "./sync.js";

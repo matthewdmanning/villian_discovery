@@ -16,9 +16,11 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { readTokenFile } from "./auth.js";
 import { createBookMetadata } from "./book-metadata.js";
+import { bookSourcesFromEnv, createBookRoutes } from "./book-routes.js";
 import { type ConfigInput, configFromEnv, mergeConfig, parseConfig } from "./config.js";
 import { type BrowserSession, openBrowserSession, openSite } from "./discovery/browser.js";
 import { browserGet, type FableGet, LIBRARY_URL, waitForLogin } from "./discovery/export-lists.js";
+import { ProviderError } from "./errors.js";
 import { createClients } from "./index.js";
 import type { BookRequest } from "./input.js";
 import { LibbyClient } from "./libby-client.js";
@@ -52,6 +54,7 @@ const logger = createLogger(config.logLevel);
 const http = { ...config.http, logger };
 const googleApiKey = process.env.GOOGLE_BOOKS_API_KEY?.trim();
 const bookMetadata = createBookMetadata([], googleApiKey ? { googleApiKey } : {});
+const bookRoutes = createBookRoutes(bookSourcesFromEnv(process.env, (message) => logger.warn(message)));
 const publicCatalog = new ThunderClient({
   ...http,
   timeoutMs: Math.min(http.timeoutMs, 8_000),
@@ -171,6 +174,7 @@ const apiRoutes: Record<string, Handler> = {
     if (typeof isbn !== "string") throw new Error("Enter a valid ISBN-10 or ISBN-13.");
     return bookMetadata.byIsbn(isbn);
   },
+  ...bookRoutes,
   "POST /api/search": async (input) => {
     const { book, config: settings } = input as { book: BookRequest; config?: unknown };
     const { runner, cfg, libby } = await liveRunner(settings);
@@ -204,6 +208,8 @@ const routes = withCooldown(
       "POST /api/lists/availability",
       "GET /api/tags",
       "POST /api/isbn",
+      "POST /api/ratings",
+      "POST /api/recommendations",
       "POST /api/search",
       "POST /api/sync/preview",
     ],
@@ -236,7 +242,9 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   try {
     send(200, await route(await body(request)));
   } catch (error) {
-    send(400, { error: error instanceof Error ? error.message : "Request failed" });
+    send(error instanceof ProviderError ? error.status : 400, {
+      error: error instanceof Error ? error.message : "Request failed",
+    });
   }
 }
 
