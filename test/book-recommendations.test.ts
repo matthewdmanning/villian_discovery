@@ -54,6 +54,34 @@ describe("Big Book recommendations", () => {
     const source = createBigBookRecommendationSource({ apiKey: "secret", fetch });
     await expect(source.byIsbn(ISBN)).rejects.toThrow("mismatched ISBN");
     await expect(source.byIsbn(ISBN)).rejects.toThrow("invalid recommendation data");
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("drops cover images that are not HTTPS and rejects counts above 100", async () => {
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(Response.json(search))
+      .mockResolvedValueOnce(
+        Response.json({ similar_books: [{ id: 456, title: "The Martian", image: "http://example.org/cover.jpg" }] }),
+      );
+    const source = createBigBookRecommendationSource({ apiKey: "secret", fetch });
+    const result = await source.byIsbn(ISBN);
+    expect(result?.items).toEqual([{ itemId: "456", title: "The Martian" }]);
+    await expect(source.byIsbn(ISBN, { count: 101 })).rejects.toThrow("count");
+  });
+
+  it("reports quota, rate limit and other HTTP errors", async () => {
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 402 }))
+      .mockResolvedValueOnce(new Response(null, { status: 429 }))
+      .mockResolvedValueOnce(new Response(null, { status: 500 }))
+      .mockRejectedValueOnce(new TypeError("fetch failed"));
+    const source = createBigBookRecommendationSource({ apiKey: "secret", fetch });
+    await expect(source.byIsbn(ISBN)).rejects.toThrow("quota is exhausted");
+    await expect(source.byIsbn(ISBN)).rejects.toThrow("rate limiting");
+    await expect(source.byIsbn(ISBN)).rejects.toThrow("HTTP 500");
+    await expect(source.byIsbn(ISBN)).rejects.toThrow("could not be reached");
   });
 });
 
@@ -103,5 +131,8 @@ describe("book recommendation socket", () => {
       byIsbn: async (isbn) => ({ source: "other", isbn, itemId: "book", items: [] }),
     };
     await expect(createBookRecommendationSocket([mismatched]).byIsbn(ISBN)).rejects.toThrow("mismatched book");
+    await expect(createBookRecommendationSocket([mismatched, working]).byIsbn(ISBN)).resolves.toEqual([
+      { source: "working", isbn: ISBN, itemId: "book", items: [] },
+    ]);
   });
 });
