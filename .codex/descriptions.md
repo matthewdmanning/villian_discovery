@@ -71,11 +71,11 @@ Use this function to get the outcome of a single recorded shell call.
 Inputs: `output` — recorded tool output envelopes.
 Dependencies: None.
 
-## `reviewPageUrl` — src/review-io.ts
+## `libbyIdOf` — src/review-io.ts
 
-Use this function to reject a review key that does not identify a Fable book page.
-Inputs: `pageUrl` — the book's URL.
-Dependencies: `URL`.
+Use this function to turn a synced Libby book ID (`libby:<id>`) into the Libby title ID that keys a review.
+Inputs: `bookId` — the sync book ID.
+Dependencies: None.
 
 ## `parseReviewDraft` — src/review-io.ts
 
@@ -87,7 +87,7 @@ Dependencies: `ReviewDraft`.
 
 Use this function to validate a complete saved review collection.
 Inputs: `value` — the decoded collection.
-Dependencies: `reviewPageUrl`, `parseReviewDraft`.
+Dependencies: `parseReviewDraft`.
 
 ## `createReviewFileStore` — src/review-file-store.ts
 

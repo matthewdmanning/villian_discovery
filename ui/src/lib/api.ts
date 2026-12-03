@@ -5,7 +5,7 @@ import type { ListLibraryAvailability } from "../../../src/libby-list-availabili
 import type { ListsData, PastCheckouts } from "../../../src/libby-lists.ts";
 import { type ShelfData, unavailableShelf } from "../../../src/libby-shelf.ts";
 import { silentLogger } from "../../../src/logger.js";
-import { parseReviewDraft, type ReviewDrafts, type ReviewIO, reviewPageUrl } from "../../../src/review-io.ts";
+import { parseReviewDraft, type ReviewDrafts, type ReviewIO } from "../../../src/review-io.ts";
 import type { BookResult, ResultStatus } from "../../../src/runner.js";
 import { Runner, selectCards } from "../../../src/runner.js";
 import type { SyncSettings } from "../../../src/sync-config.ts";
@@ -138,8 +138,9 @@ export const demoApi: LibraryApi = {
     async read() {
       return structuredClone(demoReviews);
     },
-    async write(pageUrl, draft) {
-      demoReviews[reviewPageUrl(pageUrl)] = parseReviewDraft(draft);
+    async write(draft) {
+      const valid = parseReviewDraft(draft);
+      demoReviews[valid.libbyId] = valid;
     },
   },
   ...demoSyncApi,

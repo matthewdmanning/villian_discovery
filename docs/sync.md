@@ -19,7 +19,7 @@ The **Sync** button compares both apps again; **Apply selected changes** applies
 
 ## Review drafts
 
-The five-step **Reviews** screen records quarter-star rating, Did Not Finish, an emoji reaction, optional multi-select answers, and written review text. It loads saved drafts when the app opens and saves each change through `ReviewIO`. A save failure is shown on the screen and blocks the final handoff. Only the written text is copied or pasted into Fable's review box; the other answers remain local. The user checks and posts the review on Fable.
+The five-step **Reviews** screen records quarter-star rating, Did Not Finish, an emoji reaction, optional multi-select answers, and written review text. Every draft carries the book's Libby title ID, which is its key, so books without a Fable page can be reviewed too; the Fable page link is stored when the book has one. It loads saved drafts when the app opens and saves changes through `ReviewIO` 500 ms after the last edit, when leaving, and before handoff. A book with no Fable page saves the review but has nothing to open. A save failure is shown on the screen and blocks the final handoff. Only the written text is copied or pasted into Fable's review box; the other answers remain local. The user checks and posts the review on Fable.
 
 The live Node app stores validated drafts in `reviews.json` beside its configured Libby token file (by default `~/.config/libby-shelf/reviews.json`). Writes replace the JSON file atomically and use private file permissions. The Chrome extension uses its own `chrome.storage.local` collection because it has no access to the Node server's filesystem. The browser demo keeps drafts in memory. These stores are separate; review drafts do not sync between hosts.
 

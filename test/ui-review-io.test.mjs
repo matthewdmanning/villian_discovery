@@ -6,8 +6,9 @@ import { demoApi } from "../ui/src/lib/api.ts";
 import { StoreProvider, useStore } from "../ui/src/lib/store.tsx";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-const PAGE = "https://fable.co/book/dune";
+const PAGE = "42";
 const saved = {
+  libbyId: PAGE,
   rating: 4.25,
   didNotFinish: false,
   emoji: "😍",
@@ -48,8 +49,8 @@ describe("review I/O in the UI store", () => {
     const files = { [PAGE]: saved };
     const reviews = {
       read: vi.fn(async () => structuredClone(files)),
-      write: vi.fn(async (pageUrl, draft) => {
-        files[pageUrl] = structuredClone(draft);
+      write: vi.fn(async (draft) => {
+        files[draft.libbyId] = structuredClone(draft);
       }),
     };
     const api = { ...demoApi, reviews };
@@ -62,7 +63,7 @@ describe("review I/O in the UI store", () => {
     await act(async () => vi.advanceTimersByTimeAsync(500));
     vi.useRealTimers();
     expect(reviews.write).toHaveBeenCalledTimes(1);
-    expect(reviews.write).toHaveBeenCalledWith(PAGE, { ...saved, text: "Revised" });
+    expect(reviews.write).toHaveBeenCalledWith({ ...saved, text: "Revised" });
     await act(async () => root.unmount());
     root = createRoot(container);
     await act(async () => root.render(createElement(StoreProvider, { api }, createElement(ReviewControls))));
@@ -95,6 +96,6 @@ describe("review draft saving", () => {
     await act(async () => container.querySelector("button").click());
     await act(async () => root.unmount());
     root = createRoot(container);
-    expect(reviews.write).toHaveBeenCalledWith(PAGE, expect.objectContaining({ text: "Revised" }));
+    expect(reviews.write).toHaveBeenCalledWith(expect.objectContaining({ text: "Revised" }));
   });
 });

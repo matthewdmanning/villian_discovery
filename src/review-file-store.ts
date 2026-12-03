@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { chmod, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { parseReviewDraft, parseReviewDrafts, type ReviewIO, reviewPageUrl } from "./review-io.js";
+import { parseReviewDraft, parseReviewDrafts, type ReviewIO } from "./review-io.js";
 
 /** Use this function when the local Node host needs durable review drafts. Inputs: `path` is the private JSON file; dependencies: `ReviewIO`, filesystem promises, and review validators. */
 export function createReviewFileStore(path: string): ReviewIO {
@@ -27,14 +27,13 @@ export function createReviewFileStore(path: string): ReviewIO {
       await writes.catch(() => undefined);
       return parseReviewDrafts(await readDisk());
     },
-    /** Use this method when saving one book without replacing other drafts. Inputs: `pageUrl` is the Fable book key; `draft` is its review; dependencies: review validators and filesystem promises. */
-    async write(pageUrl, draft) {
-      reviewPageUrl(pageUrl);
+    /** Use this method when saving one book without replacing other drafts. Inputs: `draft` is one book's review, keyed by its Libby title ID; dependencies: review validators and filesystem promises. */
+    async write(draft) {
       const valid = parseReviewDraft(draft);
       const save = writes
         .catch(() => undefined)
         .then(async () => {
-          const next = { ...(await readDisk()), [pageUrl]: valid };
+          const next = { ...(await readDisk()), [valid.libbyId]: valid };
           await mkdir(dirname(path), { recursive: true, mode: 0o700 });
           const temp = `${path}.${randomUUID()}.tmp`;
           try {

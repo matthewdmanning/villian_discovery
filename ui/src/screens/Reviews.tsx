@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { isReviewPageUrl } from "../../../src/review-io.ts";
+import { isReviewPageUrl, libbyIdOf } from "../../../src/review-io.ts";
 import { Stars } from "../components/SyncBook.tsx";
 import { copyAndOpen, type PostReview } from "../components/SyncReview.tsx";
 import { Panel, Screen } from "../components/ui.tsx";
@@ -27,8 +27,8 @@ export function Reviews({
 } = {}) {
   const {
     syncResult,
-    reviewPage,
-    setReviewPage,
+    reviewBook,
+    setReviewBook,
     reviewDrafts,
     setReviewDraft,
     reviewReady,
@@ -44,42 +44,49 @@ export function Reviews({
   const [message, setMessage] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const groups = new Map(syncResult?.plan.groups.map((group) => [group.groupId, group]));
-  const books = summarizeBooks(syncResult?.rows ?? [])
-    .map((book) => ({
-      title: book.title,
-      pageUrl: groups.get(book.groupId)?.fable.find((entry) => entry.pageUrl)?.pageUrl,
-      rating: book.rating,
-    }))
-    .filter((book): book is { title: string; pageUrl: string; rating: number | undefined } =>
-      Boolean(book.pageUrl && isReviewPageUrl(book.pageUrl)),
-    );
-  for (const [pageUrl, saved] of Object.entries(reviewDrafts)) {
-    if (!books.some((book) => book.pageUrl === pageUrl))
-      books.push({ title: saved.title ?? pageUrl.split("/").pop() ?? pageUrl, pageUrl, rating: undefined });
+  type BookChoice = { title: string; libbyId: string; pageUrl: string | undefined; rating: number | undefined };
+  const books: BookChoice[] = [];
+  for (const book of summarizeBooks(syncResult?.rows ?? [])) {
+    const group = groups.get(book.groupId);
+    const libbyId = group?.libby.map((entry) => libbyIdOf(entry.bookId)).find(Boolean);
+    if (!libbyId) continue;
+    const pageUrl = group?.fable.map((entry) => entry.pageUrl).find((url) => url && isReviewPageUrl(url));
+    books.push({ title: book.title, libbyId, pageUrl, rating: book.rating });
   }
-  const selected = books.find((book) => book.pageUrl === reviewPage);
-  const draft = selected ? (reviewDrafts[selected.pageUrl] ?? EMPTY) : EMPTY;
-  const selectedPage = selected?.pageUrl;
+  // Books with a saved draft stay listed after a reload, before data is gathered.
+  for (const saved of Object.values(reviewDrafts)) {
+    if (!books.some((book) => book.libbyId === saved.libbyId))
+      books.push({
+        title: saved.title ?? saved.libbyId,
+        libbyId: saved.libbyId,
+        pageUrl: saved.pageUrl,
+        rating: undefined,
+      });
+  }
+  const selected = books.find((book) => book.libbyId === reviewBook);
+  const draft = selected ? (reviewDrafts[selected.libbyId] ?? { libbyId: selected.libbyId, ...EMPTY }) : { ...EMPTY };
+  const selectedPage = selected?.libbyId;
   const focusKey = selectedPage ? `${selectedPage}:${step}` : undefined;
   useEffect(() => {
     if (focusKey) heading.current?.focus();
   }, [focusKey]);
   const change = (patch: Partial<ReviewDraft>) => {
-    if (selected) setReviewDraft(selected.pageUrl, { title: selected.title, ...patch });
+    if (selected)
+      setReviewDraft(selected.libbyId, { title: selected.title, pageUrl: selected.pageUrl ?? draft.pageUrl, ...patch });
   };
   const toggle = (listField: Extract<ReviewStep, { kind: "multi" }>["field"], value: string) => {
     const current = draft[listField] ?? [];
     change({ [listField]: current.includes(value) ? current.filter((item) => item !== value) : [...current, value] });
   };
-  const choose = (pageUrl: string) => {
-    setReviewPage(pageUrl);
+  const choose = (libbyId: string) => {
+    setReviewBook(libbyId);
     setStep(0);
     setMessage("");
   };
   const skip = () => {
     if (currentStep?.field === "text") {
       // Leave without posting; the written text stays saved.
-      setReviewPage(undefined);
+      setReviewBook(undefined);
       setStep(0);
       return;
     }
@@ -103,11 +110,11 @@ export function Reviews({
           {books.length ? (
             <ul className="space-y-2">
               {books.map((book) => (
-                <li key={book.pageUrl}>
+                <li key={book.libbyId}>
                   <button
                     type="button"
                     className="btn btn-outline w-full justify-start text-left"
-                    onClick={() => choose(book.pageUrl)}
+                    onClick={() => choose(book.libbyId)}
                   >
                     {book.title}
                   </button>
@@ -124,7 +131,7 @@ export function Reviews({
             type="button"
             className="btn btn-ghost btn-sm mb-4"
             onClick={() => {
-              setReviewPage(undefined);
+              setReviewBook(undefined);
               setMessage("");
             }}
           >
@@ -181,8 +188,13 @@ export function Reviews({
                 setBusy(false);
                 return;
               }
+              if (!(selected.pageUrl ?? draft.pageUrl)) {
+                setMessage("Saved. This book has no Fable page yet, so there is nothing to open.");
+                setBusy(false);
+                return;
+              }
               try {
-                const result = await postReview(selected.pageUrl, draft.text.trim());
+                const result = await postReview(selected.pageUrl ?? draft.pageUrl ?? "", draft.text.trim());
                 setMessage(
                   {
                     pasted: "Pasted into Fable's review box. Check it, then post it on Fable.",
@@ -420,7 +432,11 @@ export function Reviews({
                 </button>
               )}
               <button type="submit" className="btn btn-primary" disabled={busy}>
-                {step === steps.length - 1 ? "Open review in Fable" : "Next"}
+                {step === steps.length - 1
+                  ? (selected.pageUrl ?? draft.pageUrl)
+                    ? "Open review in Fable"
+                    : "Save review"
+                  : "Next"}
               </button>
             </div>
             <p role="status" className="mt-3 text-sm">

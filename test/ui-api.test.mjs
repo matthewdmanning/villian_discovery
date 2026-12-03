@@ -137,14 +137,14 @@ describe("liveApi reviews", () => {
     vi.stubGlobal("fetch", fetch);
     const { liveApi } = await import("../ui/src/lib/live-api.ts");
     await liveApi.reviews.read();
-    const draft = { didNotFinish: false, highlights: [], audience: [], text: "A review" };
-    await liveApi.reviews.write("https://fable.co/book/dune", draft);
+    const draft = { libbyId: "42", didNotFinish: false, highlights: [], audience: [], text: "A review" };
+    await liveApi.reviews.write(draft);
     expect(fetch.mock.calls[0][0]).toBe("/api/reviews");
     expect(fetch.mock.calls[0][1].method).toBe("GET");
     expect(fetch.mock.calls[1][0]).toBe("/api/reviews");
     expect(fetch.mock.calls[1][1]).toMatchObject({
       method: "PUT",
-      body: JSON.stringify({ pageUrl: "https://fable.co/book/dune", draft }),
+      body: JSON.stringify({ draft }),
     });
   });
 });

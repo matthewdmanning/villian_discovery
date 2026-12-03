@@ -5,9 +5,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createReviewFileStore } from "../src/review-file-store.js";
 import type { ReviewDraft } from "../src/review-io.js";
 
-const PAGE = "https://fable.co/book/dune";
-const OTHER = "https://fable.co/book/piranesi";
+const PAGE = "42";
+const OTHER = "77";
 const draft: ReviewDraft = {
+  libbyId: PAGE,
+  pageUrl: "https://fable.co/book/dune",
   rating: 3.25,
   didNotFinish: true,
   emoji: "😮",
@@ -39,52 +41,52 @@ describe("review file store", () => {
     const path = await filePath();
     const store = createReviewFileStore(path);
     expect(await store.read()).toEqual({});
-    await store.write(PAGE, draft);
+    await store.write(draft);
     expect(await createReviewFileStore(path).read()).toEqual({ [PAGE]: draft });
   });
 
   it("serializes simultaneous writes for different books", async () => {
     const path = await filePath();
     const store = createReviewFileStore(path);
-    await Promise.all([store.write(PAGE, draft), store.write(OTHER, { ...draft, text: "Other" })]);
-    expect(await store.read()).toEqual({ [PAGE]: draft, [OTHER]: { ...draft, text: "Other" } });
+    await Promise.all([store.write(draft), store.write({ ...draft, libbyId: OTHER, text: "Other" })]);
+    expect(await store.read()).toEqual({ [PAGE]: draft, [OTHER]: { ...draft, libbyId: OTHER, text: "Other" } });
   });
 
   it("rejects an invalid rating or URL before changing the saved file", async () => {
     const path = await filePath();
     const store = createReviewFileStore(path);
-    await store.write(PAGE, draft);
+    await store.write(draft);
     const before = await readFile(path, "utf8");
-    await expect(store.write(PAGE, { ...draft, rating: 3.3 })).rejects.toThrow("quarter-star");
-    await expect(store.write("https://example.com/book/dune", draft)).rejects.toThrow("Fable book URL");
+    await expect(store.write({ ...draft, rating: 3.3 })).rejects.toThrow("quarter-star");
+    await expect(store.write({ ...draft, pageUrl: "https://example.com/book/dune" })).rejects.toThrow("Fable book URL");
     expect(await readFile(path, "utf8")).toBe(before);
   });
 
   it("reads valid drafts past an invalid entry and keeps that entry on the next save", async () => {
     const path = await filePath();
     const store = createReviewFileStore(path);
-    await store.write(PAGE, draft);
-    const bad = { rating: 9, didNotFinish: false, highlights: [], audience: [], text: "" };
+    await store.write(draft);
+    const bad = { libbyId: OTHER, rating: 9, didNotFinish: false, highlights: [], audience: [], text: "" };
     const stored = JSON.parse(await readFile(path, "utf8"));
-    await writeFile(path, JSON.stringify({ ...stored, [OTHER]: bad, "https://fable.co/x": draft }));
+    await writeFile(path, JSON.stringify({ ...stored, [OTHER]: bad, "99": draft }));
     expect(await store.read()).toEqual({ [PAGE]: draft });
-    await store.write(PAGE, { ...draft, text: "Revised" });
+    await store.write({ ...draft, text: "Revised" });
     expect(JSON.parse(await readFile(path, "utf8"))[OTHER]).toEqual(bad);
   });
 
   it("reports a corrupt file rather than replacing it", async () => {
     const path = await filePath();
     const store = createReviewFileStore(path);
-    await store.write(PAGE, draft);
+    await store.write(draft);
     await writeFile(path, "not json");
     await expect(store.read()).rejects.toThrow();
-    await expect(store.write(OTHER, draft)).rejects.toThrow();
+    await expect(store.write({ ...draft, libbyId: OTHER })).rejects.toThrow();
     expect(await readFile(path, "utf8")).toBe("not json");
   });
 });
 
 describe("review draft parsing", () => {
-  const base = { didNotFinish: false, highlights: [], audience: [], text: "" };
+  const base = { libbyId: "42", didNotFinish: false, highlights: [], audience: [], text: "" };
   it("rejects a rating of 0", async () => {
     const { parseReviewDraft } = await import("../src/review-io.js");
     expect(() => parseReviewDraft({ ...base, rating: 0 })).toThrow("quarter-star");
@@ -93,5 +95,19 @@ describe("review draft parsing", () => {
   it("keeps the saved book title", async () => {
     const { parseReviewDraft } = await import("../src/review-io.js");
     expect(parseReviewDraft({ ...base, title: "Dune" }).title).toBe("Dune");
+  });
+});
+
+describe("review keys", () => {
+  const base = { libbyId: "42", didNotFinish: false, highlights: [], audience: [], text: "" };
+  it("requires a Libby id and accepts a book without a Fable page", async () => {
+    const { parseReviewDraft } = await import("../src/review-io.js");
+    expect(() => parseReviewDraft({ ...base, libbyId: "" })).toThrow("Libby title ID");
+    expect(parseReviewDraft(base).pageUrl).toBeUndefined();
+  });
+  it("derives the Libby id from a synced book id", async () => {
+    const { libbyIdOf } = await import("../src/review-io.js");
+    expect(libbyIdOf("libby:42")).toBe("42");
+    expect(libbyIdOf("fable:42")).toBeUndefined();
   });
 });

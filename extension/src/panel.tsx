@@ -110,7 +110,7 @@ export function Connections() {
 
 function Panel() {
   useTheme();
-  const { screen, go, setReviewPage } = useStore();
+  const { screen, go, setReviewBook } = useStore();
   const reviewing = screen === "reviews";
   return (
     <>
@@ -134,7 +134,7 @@ function Panel() {
               className="btn btn-ghost btn-sm btn-square"
               aria-label="Back to Sync"
               onClick={() => {
-                setReviewPage(undefined);
+                setReviewBook(undefined);
                 go("sync");
               }}
             >

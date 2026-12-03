@@ -1,7 +1,7 @@
 import { Ban, Check, CircleCheck, CircleX, RefreshCw } from "lucide-react";
 import { useCallback, useState } from "react";
 import { isbn13 } from "../../../src/matcher.ts";
-import { isReviewPageUrl } from "../../../src/review-io.ts";
+import { libbyIdOf } from "../../../src/review-io.ts";
 import type { SyncField, SyncProvider } from "../../../src/sync.ts";
 import { SYNC_FALLBACKS } from "../../../src/sync-config.ts";
 import { syncDecisionKey } from "../../../src/sync-plan.ts";
@@ -88,7 +88,7 @@ export function SyncScreen({
     setError,
   } = useSync();
   const [tab, setTab] = useState<(typeof TABS)[number]>("Shelf");
-  const { cards, cardsLoading, go, setReviewPage } = useStore();
+  const { cards, cardsLoading, go, setReviewBook } = useStore();
   const libbyConnected = Boolean(syncResult?.plan.schemas.libby.length);
   const comparedAt = syncResult?.comparedAt;
   // Past checkouts follow the Shelf: each successful comparison reloads them, and they belong to one Libby account.
@@ -654,13 +654,14 @@ export function SyncScreen({
                   (book.progress === undefined || progressSynced) && typeof progress?.after === "number" ? (
                     <ProgressValue value={progress.after} />
                   ) : undefined;
-                const reviewLink = fablePage && isReviewPageUrl(fablePage) && !retained && (
+                const libbyId = group?.libby.map((entry) => libbyIdOf(entry.bookId)).find(Boolean);
+                const reviewLink = libbyId && !retained && (
                   <li key="review" className="py-1.5">
                     <button
                       type="button"
                       className="btn btn-sm btn-outline"
                       onClick={() => {
-                        setReviewPage(fablePage);
+                        setReviewBook(libbyId);
                         go("reviews");
                       }}
                     >

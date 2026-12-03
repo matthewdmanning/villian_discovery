@@ -94,4 +94,4 @@ export const CATEGORIES = {
   Setting: ["Immersive", "Atmospheric", "Detailed", "Imaginary", "Historical", "Contemporary"],
   "Writing Style": ["Lyrical", "Easy to read", "Descriptive", "Engaging", "Complex", "Humorous"],
 } as const;
-export const EMPTY: ReviewDraft = { didNotFinish: false, highlights: [], audience: [], text: "" };
+export const EMPTY: Omit<ReviewDraft, "libbyId"> = { didNotFinish: false, highlights: [], audience: [], text: "" };

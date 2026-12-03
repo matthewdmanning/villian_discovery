@@ -14,7 +14,7 @@ import {
 } from "../../src/libby-tags-cache.ts";
 import { silentLogger } from "../../src/logger.ts";
 import { cachedRead, clearsCache, createQueryCooldown } from "../../src/query-cooldown.ts";
-import { parseReviewDraft, parseReviewDrafts, reviewPageUrl } from "../../src/review-io.ts";
+import { parseReviewDraft, parseReviewDrafts } from "../../src/review-io.ts";
 import { Runner, selectCards } from "../../src/runner.ts";
 import { disconnectedAdapter, fableAdapter, libbyAdapter } from "../../src/sync-adapters.ts";
 import { resolveSyncSettings } from "../../src/sync-config.ts";
@@ -176,13 +176,12 @@ export const extensionApi: LibraryApi = {
     async read() {
       return parseReviewDrafts((await chrome.storage.local.get(REVIEWS_KEY))[REVIEWS_KEY] ?? {});
     },
-    async write(pageUrl, draft) {
-      reviewPageUrl(pageUrl);
+    async write(draft) {
       const valid = parseReviewDraft(draft);
       await navigator.locks.request(REVIEWS_KEY, async () => {
         // Spread the stored entries as written so an entry that no longer validates is kept, not deleted.
         const stored: object = (await chrome.storage.local.get(REVIEWS_KEY))[REVIEWS_KEY] ?? {};
-        await chrome.storage.local.set({ [REVIEWS_KEY]: { ...stored, [pageUrl]: valid } });
+        await chrome.storage.local.set({ [REVIEWS_KEY]: { ...stored, [valid.libbyId]: valid } });
       });
     },
   },
