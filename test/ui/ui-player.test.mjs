@@ -13,8 +13,10 @@ import {
   MIN_RATE,
   mergeTags,
   normalizeTag,
+  placeMenu,
   playerReducer,
   restoreBookmarks,
+  restorePlayer,
   restoreTagLibrary,
   SKIP_SECONDS,
   sameBookmarkData,
@@ -226,5 +228,57 @@ describe("bookmark drafts (phone sheet)", () => {
     });
     expect(next.bookmarks).toEqual([{ id: 1, position: 5, chapter: 0, createdAt: "", note: "", tags: ["New"] }]);
     expect(next.tagLibrary).toEqual(["New"]);
+  });
+});
+
+describe("saved player state", () => {
+  it("resumes a saved position, speed and bookmarks, paused", () => {
+    const raw = JSON.stringify({
+      position: 450,
+      rate: 1.25,
+      playing: true,
+      bookmarks: [{ id: 1, position: 20, note: "n", tags: ["Quote"] }],
+      tagLibrary: ["Music"],
+    });
+    const state = restorePlayer(book, raw);
+    expect(state).toMatchObject({ position: 450, rate: 1.25, playing: false, tagLibrary: ["Music", "Quote"] });
+    expect(state.bookmarks).toHaveLength(1);
+  });
+
+  it("starts fresh when nothing usable was saved", () => {
+    expect(restorePlayer(book, null)).toEqual(createPlayer(book));
+    expect(restorePlayer(book, "{not json")).toEqual(createPlayer(book));
+  });
+
+  it("keeps the position inside the book and the speed within limits", () => {
+    const state = restorePlayer(book, JSON.stringify({ position: 99999, rate: 9 }));
+    expect(state.position).toBe(book.duration);
+    expect(state.rate).toBe(MAX_RATE);
+  });
+});
+
+describe("tag menu placement", () => {
+  const fit = {
+    anchorTop: 300,
+    anchorBottom: 330,
+    anchorLeft: 20,
+    menuHeight: 200,
+    menuWidth: 240,
+    floor: 600,
+    viewportWidth: 390,
+  };
+
+  it("opens downward when it fits, upward when the dock leaves too little room below", () => {
+    expect(placeMenu(fit).up).toBe(false);
+    expect(placeMenu({ ...fit, floor: 480 }).up).toBe(true);
+  });
+
+  it("opens downward when there is even less room above", () => {
+    expect(placeMenu({ ...fit, anchorTop: 20, anchorBottom: 50, floor: 200 }).up).toBe(false);
+  });
+
+  it("right-aligns when a left-aligned menu would cross the page gutter", () => {
+    expect(placeMenu(fit).alignEnd).toBe(false);
+    expect(placeMenu({ ...fit, anchorLeft: 200 }).alignEnd).toBe(true);
   });
 });

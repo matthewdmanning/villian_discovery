@@ -26,7 +26,6 @@ import {
   type Bookmark,
   chapterAt,
   chapterEnd,
-  clampRate,
   clipTag,
   createPlayer,
   DEMO_AUDIOBOOK,
@@ -39,28 +38,23 @@ import {
   normalizeTag,
   type PlayerAction,
   type PlayerState,
+  placeMenu,
   playerReducer,
-  restoreBookmarks,
-  restoreTagLibrary,
+  restorePlayer,
   sameBookmarkData,
 } from "./player.ts";
+import { useSheetHistory } from "./use-sheet-history.ts";
 
 const KEY = "libby-shelf.player";
 /** Clock step while playing. The demo advances position; no audio element plays. */
 const TICK_MS = 250;
 
-/** Restores position, speed and bookmarks for the demo title; always starts paused. */
+/** Restores the saved state for the demo title; a blocked or empty store gives a fresh player. */
 function load(): PlayerState {
-  const fresh = createPlayer(DEMO_AUDIOBOOK);
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<PlayerState> | null;
-    if (!saved) return fresh;
-    const bookmarks = restoreBookmarks(fresh.book, saved.bookmarks);
-    const tagLibrary = restoreTagLibrary(saved.tagLibrary, bookmarks);
-    const state = { ...fresh, bookmarks, tagLibrary, rate: clampRate(saved.rate) };
-    return playerReducer(state, { type: "seek", position: Number(saved.position) || 0 });
+    return restorePlayer(DEMO_AUDIOBOOK, localStorage.getItem(KEY));
   } catch {
-    return fresh;
+    return createPlayer(DEMO_AUDIOBOOK);
   }
 }
 
@@ -134,12 +128,17 @@ function TagMenu(props: { mark: Bookmark; library: string[]; dispatch(a: PlayerA
     if (!open || !root.current || !menu.current) return;
     const anchor = root.current.getBoundingClientRect();
     const dock = document.querySelector("nav.dock")?.getBoundingClientRect();
-    const floor = dock && dock.height > 0 ? Math.min(dock.top, innerHeight) : innerHeight;
-    const need = menu.current.offsetHeight + 8;
-    const below = floor - anchor.bottom;
-    setUp(below < need && anchor.top > below);
-    // Right-align to the button when a left-aligned menu would cross the 16px page gutter.
-    setAlignEnd(anchor.left + menu.current.offsetWidth > document.documentElement.clientWidth - 16);
+    const placement = placeMenu({
+      anchorTop: anchor.top,
+      anchorBottom: anchor.bottom,
+      anchorLeft: anchor.left,
+      menuHeight: menu.current.offsetHeight,
+      menuWidth: menu.current.offsetWidth,
+      floor: dock && dock.height > 0 ? Math.min(dock.top, innerHeight) : innerHeight,
+      viewportWidth: document.documentElement.clientWidth,
+    });
+    setUp(placement.up);
+    setAlignEnd(placement.alignEnd);
   }, [open, creating, library.length, mark.tags.length]);
 
   const create = () => {
@@ -341,9 +340,6 @@ function BookmarkSheet(props: { live: PlayerState; liveDispatch(a: PlayerAction)
   const { live, liveDispatch, onClose } = props;
   const [draft, draftDispatch] = useReducer(playerReducer, live);
   const dirty = !sameBookmarkData(draft, live);
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
-  const closing = useRef(false);
   const confirm = useRef<HTMLDialogElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -358,38 +354,22 @@ function BookmarkSheet(props: { live: PlayerState; liveDispatch(a: PlayerAction)
     } else draftDispatch(a);
   };
 
-  // The sheet owns one history entry, so the system back gesture comes here instead of leaving the app.
-  useEffect(() => {
-    history.pushState({ playerSheet: true }, "");
-    const onPop = () => {
-      if (closing.current || !dirtyRef.current) {
-        onClose();
-        return;
-      }
-      // Unsaved edits: restore the entry and ask.
-      history.pushState({ playerSheet: true }, "");
+  const leave = useSheetHistory({
+    dirty,
+    onClose,
+    onUnsaved: () => {
       if (!confirm.current?.open) confirm.current?.showModal();
-    };
-    const onUnload = (e: BeforeUnloadEvent) => {
-      if (dirtyRef.current) e.preventDefault();
-    };
-    addEventListener("popstate", onPop);
-    addEventListener("beforeunload", onUnload);
+    },
+  });
+  useEffect(() => {
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     back.current?.focus();
     return () => {
-      removeEventListener("popstate", onPop);
-      removeEventListener("beforeunload", onUnload);
       document.body.style.overflow = overflow;
     };
-  }, [onClose]);
+  }, []);
 
-  /** Leaves through history so the sheet's entry is consumed; `onPop` then closes. */
-  const leave = () => {
-    closing.current = true;
-    history.back();
-  };
   const requestBack = () => {
     if (dirty) confirm.current?.showModal();
     else leave();

@@ -139,6 +139,46 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 export const clampRate = (rate: unknown) =>
   typeof rate === "number" && Number.isFinite(rate) ? round2(clamp(rate, MIN_RATE, MAX_RATE)) : 1;
 
+/**
+ * Restores position, speed and bookmarks from a saved JSON string; always starts paused.
+ * Missing or unreadable saves give a fresh player.
+ */
+export function restorePlayer(book: Audiobook, raw: string | null): PlayerState {
+  const fresh = createPlayer(book);
+  try {
+    const saved = JSON.parse(raw ?? "null") as Partial<PlayerState> | null;
+    if (!saved) return fresh;
+    const bookmarks = restoreBookmarks(fresh.book, saved.bookmarks);
+    const tagLibrary = restoreTagLibrary(saved.tagLibrary, bookmarks);
+    const state = { ...fresh, bookmarks, tagLibrary, rate: clampRate(saved.rate) };
+    return playerReducer(state, { type: "seek", position: Number(saved.position) || 0 });
+  } catch {
+    return fresh;
+  }
+}
+
+/** Page-space measurements, in pixels, used to place a menu next to its button. */
+export type MenuFit = {
+  anchorTop: number;
+  anchorBottom: number;
+  anchorLeft: number;
+  menuHeight: number;
+  menuWidth: number;
+  /** Bottom edge of the space the menu may use: the viewport, or the top of the mobile dock. */
+  floor: number;
+  viewportWidth: number;
+};
+
+/** Opens upward when the space below can't fit the menu and there is more above; right-aligns when it would cross the 16px gutter. */
+export function placeMenu(fit: MenuFit): { up: boolean; alignEnd: boolean } {
+  const need = fit.menuHeight + 8;
+  const below = fit.floor - fit.anchorBottom;
+  return {
+    up: below < need && fit.anchorTop > below,
+    alignEnd: fit.anchorLeft + fit.menuWidth > fit.viewportWidth - 16,
+  };
+}
+
 /** Index of the chapter containing `position`; the book's end belongs to the last chapter. */
 export function chapterAt(book: Audiobook, position: number): number {
   let i = 0;
