@@ -4,19 +4,17 @@ import { useStore } from "../../app/store.tsx";
 import type { BookResult, ResultStatus } from "../../shared/api.ts";
 import { screen } from "../../shared/spec.ts";
 import { ConfirmRun, dash, Empty, Panel, Screen, StatusBadge, sz } from "../../shared/ui.tsx";
+import { countStatus, filterByChip, keyRows, reportFileName, reportJson } from "./results-model.ts";
 
 const parts = screen("results")?.regions.flatMap((r) => r.components) ?? [];
 const STATS = (parts.find((c) => c.type === "stats")?.values ?? []) as ResultStatus[];
 const CHIPS = parts.find((c) => c.type === "chips")?.values ?? ["all"];
 
-/** A chip also shows its dry-run twin: "held" includes "would-hold". */
-const twin: Record<string, ResultStatus> = { borrowed: "would-borrow", held: "would-hold" };
-
 function download(rows: BookResult[], file: string | undefined) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" }));
+  const url = URL.createObjectURL(new Blob([reportJson(rows)], { type: "application/json" }));
   const a = Object.assign(document.createElement("a"), {
     href: url,
-    download: file?.split("/").pop() || "libby-report.json",
+    download: reportFileName(file),
   });
   a.click();
   URL.revokeObjectURL(url);
@@ -56,9 +54,9 @@ export function Results() {
       </Screen>
     );
 
-  const count = (s: ResultStatus) => results.rows.filter((r) => r.status === s).length;
-  const rows = results.rows.filter((r) => chip === "all" || r.status === chip || r.status === twin[chip]);
-  const keyedRows = rows.map((row, index) => ({ row, key: `${row.input}-${row.library ?? "none"}-${index}` }));
+  const count = (s: ResultStatus) => countStatus(results.rows, s);
+  const rows = filterByChip(results.rows, chip);
+  const keyedRows = keyRows(rows);
 
   async function runForReal() {
     if (configError) return;
