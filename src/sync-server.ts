@@ -16,8 +16,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { readTokenFile } from "./auth.js";
 import { createBookMetadata } from "./book-metadata.js";
-import { createBigBookRatingSource, createBookRatingSocket, createOpenLibraryRatingSource } from "./book-ratings.js";
-import { createBigBookRecommendationSource, createBookRecommendationSocket } from "./book-recommendations.js";
+import { bookSourcesFromEnv, createBookRoutes } from "./book-routes.js";
 import { type ConfigInput, configFromEnv, mergeConfig, parseConfig } from "./config.js";
 import { type BrowserSession, openBrowserSession, openSite } from "./discovery/browser.js";
 import { browserGet, type FableGet, LIBRARY_URL, waitForLogin } from "./discovery/export-lists.js";
@@ -29,7 +28,6 @@ import { readLists, readPastCheckouts } from "./libby-lists.js";
 import { listShelf } from "./libby-shelf.js";
 import { createLogger } from "./logger.js";
 import { createQueryCooldown, withCooldown } from "./query-cooldown.js";
-import { createRecombeeClient, createRecombeeRatingSource, createRecombeeRecommendationSource } from "./recombee.js";
 import { createReviewFileStore } from "./review-file-store.js";
 import { createReviewRoutes } from "./review-routes.js";
 import { Runner, selectCards } from "./runner.js";
@@ -55,35 +53,7 @@ const logger = createLogger(config.logLevel);
 const http = { ...config.http, logger };
 const googleApiKey = process.env.GOOGLE_BOOKS_API_KEY?.trim();
 const bookMetadata = createBookMetadata([], googleApiKey ? { googleApiKey } : {});
-const bigBookApiKey = process.env.BIG_BOOK_API_KEY?.trim();
-const recombeeDatabaseId = process.env.RECOMBEE_DATABASE_ID?.trim();
-const recombeePrivateToken = process.env.RECOMBEE_PRIVATE_TOKEN?.trim();
-const recombeeRegion = process.env.RECOMBEE_REGION?.trim();
-const recombeeClient =
-  recombeeDatabaseId || recombeePrivateToken
-    ? createRecombeeClient({
-        databaseId: recombeeDatabaseId ?? "",
-        privateToken: recombeePrivateToken ?? "",
-        ...(recombeeRegion ? { region: recombeeRegion } : {}),
-      })
-    : undefined;
-const recombeeItemIdForIsbn = (isbn: string) => `${process.env.RECOMBEE_ITEM_ID_PREFIX ?? ""}${isbn}`;
-const recombeeOptions = recombeeClient ? { client: recombeeClient, itemIdForIsbn: recombeeItemIdForIsbn } : undefined;
-const recombeeScenario = process.env.RECOMBEE_SCENARIO?.trim();
-const recommendationSources = [
-  ...(bigBookApiKey ? [createBigBookRecommendationSource({ apiKey: bigBookApiKey })] : []),
-  ...(recombeeOptions && recombeeScenario
-    ? [createRecombeeRecommendationSource({ ...recombeeOptions, scenario: recombeeScenario })]
-    : []),
-];
-const bookRecommendations = recommendationSources.length
-  ? createBookRecommendationSocket(recommendationSources)
-  : undefined;
-const bookRatings = createBookRatingSocket([
-  createOpenLibraryRatingSource(),
-  ...(bigBookApiKey ? [createBigBookRatingSource({ apiKey: bigBookApiKey })] : []),
-  ...(recombeeOptions ? [createRecombeeRatingSource(recombeeOptions)] : []),
-]);
+const bookRoutes = createBookRoutes(bookSourcesFromEnv(process.env, (message) => logger.warn(message)));
 const publicCatalog = new ThunderClient({
   ...http,
   timeoutMs: Math.min(http.timeoutMs, 8_000),
@@ -203,28 +173,7 @@ const apiRoutes: Record<string, Handler> = {
     if (typeof isbn !== "string") throw new Error("Enter a valid ISBN-10 or ISBN-13.");
     return bookMetadata.byIsbn(isbn);
   },
-  "POST /api/ratings": async (input) => {
-    const isbn = (input as { isbn?: unknown } | null)?.isbn;
-    if (typeof isbn !== "string") throw new Error("Enter a valid ISBN-10 or ISBN-13.");
-    return bookRatings.byIsbn(isbn);
-  },
-  "POST /api/recommendations": async (input) => {
-    const payload = input as { isbn?: unknown; count?: unknown; userId?: unknown } | null;
-    if (typeof payload?.isbn !== "string") throw new Error("Enter a valid ISBN-10 or ISBN-13.");
-    if (payload.count !== undefined && typeof payload.count !== "number") {
-      throw new Error("Recommendation count must be 1–100.");
-    }
-    if (payload.userId !== undefined && typeof payload.userId !== "string") {
-      throw new Error("Recombee user ID is invalid.");
-    }
-    if (!bookRecommendations) {
-      throw new Error("Set BIG_BOOK_API_KEY or configure a Recombee database, private token, and scenario.");
-    }
-    return bookRecommendations.byIsbn(payload.isbn, {
-      ...(payload.count !== undefined ? { count: payload.count } : {}),
-      ...(payload.userId !== undefined ? { userId: payload.userId } : {}),
-    });
-  },
+  ...bookRoutes,
   "POST /api/search": async (input) => {
     const { book, config: settings } = input as { book: BookRequest; config?: unknown };
     const { runner, cfg, libby } = await liveRunner(settings);
