@@ -1,6 +1,7 @@
 import { Ban, Check, CircleCheck, CircleX, RefreshCw } from "lucide-react";
 import { useCallback, useState } from "react";
 import { isbn13 } from "../../../src/matcher.ts";
+import { libbyIdOf } from "../../../src/review-io.ts";
 import type { SyncField, SyncProvider } from "../../../src/sync.ts";
 import { SYNC_FALLBACKS } from "../../../src/sync-config.ts";
 import { syncDecisionKey } from "../../../src/sync-plan.ts";
@@ -8,7 +9,6 @@ import { LibraryCards } from "../components/LibraryCards.tsx";
 import { PastCheckouts } from "../components/PastCheckouts.tsx";
 import { BookLine, BookSections, ProgressValue, ReadingStatus, Stars } from "../components/SyncBook.tsx";
 import { APP_NAMES, AppValue, SyncChange } from "../components/SyncChange.tsx";
-import { copyAndOpen, FableReview, type PostReview } from "../components/SyncReview.tsx";
 import { SyncSettingsPanel } from "../components/SyncSettings.tsx";
 import { compact, Empty, Panel, RefreshButton, Screen } from "../components/ui.tsx";
 import { labelForAction } from "../lib/spec.ts";
@@ -60,18 +60,16 @@ export function hasExactIsbnMatch(
 /** Use this screen to compare Libby and Fable through the store's API and retain the last successful reconciliation in the store. */
 export function SyncScreen({
   openLoan,
-  postReview = copyAndOpen,
   compactLayout = false,
 }: {
   openLoan?: (url: string) => Promise<void>;
-  /** Take a review to the book's Fable page; outside the extension it is copied and the page opens. */
-  postReview?: PostReview;
   compactLayout?: boolean;
 } = {}) {
   const {
     api,
     syncResult,
     busy,
+    gathering,
     error,
     review,
     settings,
@@ -90,7 +88,7 @@ export function SyncScreen({
     setError,
   } = useSync();
   const [tab, setTab] = useState<(typeof TABS)[number]>("Shelf");
-  const { cards, cardsLoading, reviewDrafts, setReviewDraft } = useStore();
+  const { cards, cardsLoading, go, setReviewBook } = useStore();
   const libbyConnected = Boolean(syncResult?.plan.schemas.libby.length);
   const comparedAt = syncResult?.comparedAt;
   // Past checkouts follow the Shelf: each successful comparison reloads them, and they belong to one Libby account.
@@ -242,7 +240,7 @@ export function SyncScreen({
               ) : (
                 <RefreshCw className={compactLayout ? "size-4" : "size-5"} />
               )}
-              {labelForAction("sync", "sync-preview", "Sync")}
+              {labelForAction("sync", "sync-preview", "Gather data")}
             </RefreshButton>
             <button
               type="button"
@@ -282,7 +280,7 @@ export function SyncScreen({
       </div>
       {busy ? (
         <p role="status" className={`alert alert-info border-2 border-pop ${compactLayout ? "px-2 py-1 text-xs" : ""}`}>
-          Fetching library changes…
+          {gathering ? "Gathering data…" : "Working…"}
         </p>
       ) : error ? (
         <div
@@ -326,9 +324,9 @@ export function SyncScreen({
           <LibraryCards />
         </div>
       ) : busy ? (
-        <Empty icon={<RefreshCw className="size-7" />} title="Fetching library changes">
+        <Empty icon={<RefreshCw className="size-7" />} title={gathering ? "Gathering data…" : "Working…"}>
           <p className="max-w-sm text-center text-sm opacity-70">
-            Your previous comparison will return when fetching finishes.
+            Your previous comparison will return when this finishes.
           </p>
         </Empty>
       ) : syncResult && tab === "Library" ? (
@@ -656,15 +654,20 @@ export function SyncScreen({
                   (book.progress === undefined || progressSynced) && typeof progress?.after === "number" ? (
                     <ProgressValue value={progress.after} />
                   ) : undefined;
-                const reviewBox = fablePage && !retained && (
-                  <FableReview
-                    key="review"
-                    title={book.title}
-                    pageUrl={fablePage}
-                    post={postReview}
-                    draft={reviewDrafts[fablePage] ?? ""}
-                    onDraft={(text) => setReviewDraft(fablePage, text)}
-                  />
+                const libbyId = group?.libby.map((entry) => libbyIdOf(entry.bookId)).find(Boolean);
+                const reviewLink = libbyId && !retained && (
+                  <li key="review" className="py-1.5">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline"
+                      onClick={() => {
+                        setReviewBook(libbyId);
+                        go("reviews");
+                      }}
+                    >
+                      Review {book.title}
+                    </button>
+                  </li>
                 );
                 const links = (openLoan && loan) || fablePage;
                 return (
@@ -733,9 +736,9 @@ export function SyncScreen({
                       </>
                     }
                     details={
-                      detailOperations.length || conflictingFields.length || reviewBox
+                      detailOperations.length || conflictingFields.length || reviewLink
                         ? [
-                            reviewBox,
+                            reviewLink,
                             ...conflictingFields.map(fieldDetail),
                             ...detailOperations.map((operation) => (
                               <SyncChange

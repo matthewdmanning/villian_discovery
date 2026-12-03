@@ -108,8 +108,8 @@ describe("refresh buttons", () => {
   it("lets Sync run again as soon as a preview finishes", async () => {
     const api = await mount(SyncScreen);
     expect(api.previewSync).toHaveBeenCalledTimes(1);
-    expect(plain(button("Sync"))).toEqual({ disabled: false, title: null, describedBy: null });
-    await click(button("Sync"));
+    expect(plain(button("Gather data"))).toEqual({ disabled: false, title: null, describedBy: null });
+    await click(button("Gather data"));
     expect(api.previewSync).toHaveBeenCalledTimes(2);
   });
 });

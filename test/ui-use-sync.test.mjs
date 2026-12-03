@@ -102,12 +102,14 @@ describe("useSync", () => {
     expect(hook.error).toBe("Fable is down");
     expect(hook.syncResult.plan.operations).toHaveLength(1);
     expect(hook.busy).toBe(false);
+    expect(hook.gathering).toBe(false);
   });
 
   it("ignores a second request while one is running", async () => {
     let finish;
     const previewSync = vi.fn(() => new Promise((resolve) => (finish = resolve)));
     await mount({ previewSync });
+    expect(hook.gathering).toBe(true);
     await act(async () => hook.sync());
     expect(previewSync).toHaveBeenCalledTimes(1);
     await act(async () => finish(planOf([])));

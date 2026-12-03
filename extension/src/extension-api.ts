@@ -14,6 +14,7 @@ import {
 } from "../../src/libby-tags-cache.ts";
 import { silentLogger } from "../../src/logger.ts";
 import { cachedRead, clearsCache, createQueryCooldown } from "../../src/query-cooldown.ts";
+import { parseReviewDraft, parseReviewDrafts } from "../../src/review-io.ts";
 import { Runner, selectCards } from "../../src/runner.ts";
 import { disconnectedAdapter, fableAdapter, libbyAdapter } from "../../src/sync-adapters.ts";
 import { resolveSyncSettings } from "../../src/sync-config.ts";
@@ -26,6 +27,7 @@ import { libbyClient, libbyProblem } from "./libby-session.ts";
 import { shelfHistory } from "./sync-shelf-history.ts";
 
 const SETTINGS_KEY = "syncSettings";
+const REVIEWS_KEY = "reviewDrafts";
 export const LIBBY_TAGS_CACHE_KEY = "libbyTags";
 const context: SyncContext = { userId: "local", connectionId: "libby-and-fable" };
 const observedShelf = new WeakMap<SyncAdapter, string>();
@@ -170,6 +172,19 @@ export function forgetCachedReads() {
 }
 
 export const extensionApi: LibraryApi = {
+  reviews: {
+    async read() {
+      return parseReviewDrafts((await chrome.storage.local.get(REVIEWS_KEY))[REVIEWS_KEY] ?? {});
+    },
+    async write(draft) {
+      const valid = parseReviewDraft(draft);
+      await navigator.locks.request(REVIEWS_KEY, async () => {
+        // Spread the stored entries as written so an entry that no longer validates is kept, not deleted.
+        const stored: object = (await chrome.storage.local.get(REVIEWS_KEY))[REVIEWS_KEY] ?? {};
+        await chrome.storage.local.set({ [REVIEWS_KEY]: { ...stored, [valid.libbyId]: valid } });
+      });
+    },
+  },
   tags: cachedRead(reads, "tags", tags),
   lookupIsbn: cachedRead(reads, "lookupIsbn", (isbn: string) => bookMetadata.byIsbn(isbn)),
   listAvailability: cachedRead(reads, "listAvailability", async (titleId: string) => {
