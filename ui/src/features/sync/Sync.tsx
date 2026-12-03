@@ -1,14 +1,12 @@
 import { Ban, Check, CircleCheck, CircleX, RefreshCw } from "lucide-react";
 import { useCallback, useState } from "react";
-import { libbyIdOf } from "../../../../src/reviews/review-io.ts";
 import type { SyncField, SyncProvider } from "../../../../src/sync/sync.ts";
 import { SYNC_FALLBACKS } from "../../../../src/sync/sync-config.ts";
 import { syncDecisionKey } from "../../../../src/sync/sync-plan.ts";
 import { useStore } from "../../app/store.tsx";
-import { EDITION_FORMAT_LABELS } from "../../shared/format.ts";
 import { BookLine, BookSections, ProgressValue, ReadingStatus, Stars } from "../../shared/SyncBook.tsx";
 import { labelForAction } from "../../shared/spec.ts";
-import { type BookSummary, hasValue, LINE_FIELDS, summarizeBooks, toStatusKey } from "../../shared/sync-books.ts";
+import { type BookSummary, hasValue, LINE_FIELDS } from "../../shared/sync-books.ts";
 import { compact, Empty, Panel, RefreshButton, Screen } from "../../shared/ui.tsx";
 import { useResource } from "../../shared/use-resource.ts";
 import { LibraryCards } from "./LibraryCards.tsx";
@@ -16,12 +14,14 @@ import { PastCheckouts } from "./PastCheckouts.tsx";
 import { APP_NAMES, AppValue, SyncChange } from "./SyncChange.tsx";
 import { SyncSettingsPanel } from "./SyncSettings.tsx";
 import {
-  displaySyncValue as displayValue,
-  formatEdition,
-  hasExactIsbnMatch,
-  SYNC_FIELD_LABELS as labels,
-  loanTimeLeft,
-} from "./sync-format.ts";
+  applyMatchChoice,
+  buildShelf,
+  matchHeading,
+  matchPickerBookIds,
+  matchPickerFor,
+  shelfLineModel,
+} from "./shelf-model.ts";
+import { displaySyncValue as displayValue, formatEdition, SYNC_FIELD_LABELS as labels } from "./sync-format.ts";
 import { useSync } from "./use-sync.ts";
 
 const TABS = ["Shelf", "Library", "Settings"] as const;
@@ -135,46 +135,13 @@ export function SyncScreen({
     );
   }
 
-  const pendingGroups = new Set(operations.filter((op) => outcomeOf(op.id) !== "success").map((op) => op.groupId));
-  const bookGroups = new Map(syncResult?.plan.groups.map((group) => [group.groupId, group]));
-  const matchReviewIds = new Set(
-    syncResult?.plan.schemas.fable.length ? syncResult.plan.conflicts.flatMap((conflict) => conflict.libbyBookIds) : [],
+  const { books, shelfBooks, pendingGroups, bookGroups, returnedBooks } = buildShelf(
+    syncResult?.plan,
+    syncResult?.rows ?? [],
+    operations,
+    outcomeOf,
   );
-  const books = summarizeBooks(syncResult?.rows ?? []);
-  for (const book of books) {
-    if (
-      bookGroups.get(book.groupId)?.libby.some((entry) => matchReviewIds.has(entry.bookId)) ||
-      book.rows.some((row) => row.conflict && row.libby && row.fable)
-    )
-      pendingGroups.add(book.groupId);
-  }
-  const shelfBooks = books.filter((book) => book.checkedOut || pendingGroups.has(book.groupId));
-  const returnedBooks = new Map(syncResult?.plan.pendingReturned?.map((book) => [`returned:${book.bookId}`, book]));
-  for (const [groupId, book] of returnedBooks) {
-    shelfBooks.push({
-      groupId,
-      title: book.title,
-      checkedOut: false,
-      progress: book.progress,
-      status: book.progress === 100 ? "finished" : book.progress ? "progress" : "unopened",
-      rows: [],
-    });
-  }
-  const catalogMatches = syncResult?.plan.catalogMatches ?? {};
-  const catalogSelections = syncResult?.plan.options.catalogSelections ?? {};
-  const matchBookIds = syncResult
-    ? [
-        ...new Set([
-          ...syncResult.plan.conflicts.flatMap((conflict) => conflict.libbyBookIds),
-          ...Object.keys(syncResult.plan.options.matches ?? {}),
-          ...Object.keys(catalogSelections),
-          ...Object.keys(catalogMatches).filter((bookId) => {
-            const results = catalogMatches[bookId];
-            return results === null || (results?.length ?? 0) > 0;
-          }),
-        ]),
-      ]
-    : [];
+  const matchBookIds = syncResult ? matchPickerBookIds(syncResult.plan) : [];
 
   return (
     <Screen
@@ -331,105 +298,52 @@ export function SyncScreen({
             <Panel title="Unsynced Checkouts">
               <div className="space-y-3">
                 {matchBookIds.map((bookId) => {
-                  const book = syncResult.plan.snapshots.libby.find((candidate) => candidate.bookId === bookId);
-                  if (!book) return null;
-                  const selectedLibrary = syncResult.plan.options.matches?.[bookId];
-                  const selectedCatalog = catalogSelections[bookId];
-                  const automaticAdd =
-                    !selectedCatalog &&
-                    syncResult.plan.operations.some(
-                      (operation) => operation.bookId === bookId && operation.create?.catalogId,
-                    );
-                  const libraryIds = new Set(
-                    syncResult.plan.conflicts
-                      .filter((conflict) => conflict.libbyBookIds.includes(bookId))
-                      .flatMap((conflict) => conflict.fableBookIds),
-                  );
-                  const libraryCandidates = syncResult.plan.snapshots.fable.filter(
-                    (candidate) => libraryIds.has(candidate.bookId) || candidate.bookId === selectedLibrary,
-                  );
-                  const catalogResult = catalogMatches[bookId];
-                  const catalogCandidates = (catalogResult ?? []).filter(
-                    (candidate) => !syncResult.plan.snapshots.fable.some((saved) => saved.providerId === candidate.id),
-                  );
-                  const selected = selectedLibrary
-                    ? `library:${selectedLibrary}`
-                    : selectedCatalog
-                      ? `catalog:${selectedCatalog}`
-                      : "";
-                  const hasChoice =
-                    libraryCandidates.length > 0 ||
-                    catalogCandidates.length > 0 ||
-                    !!(selectedLibrary || selectedCatalog);
-                  const noCatalogResult =
-                    catalogResult === null
-                      ? "Fable catalog lookup failed. Preview again to retry."
-                      : "No matching Fable editions";
-                  const hasExactIsbn = hasExactIsbnMatch(book, [...libraryCandidates, ...(catalogResult ?? [])]);
-                  if (hasExactIsbn) {
+                  const picker = matchPickerFor(syncResult.plan, bookId);
+                  if (!picker) return null;
+                  const { book } = picker;
+                  if (picker.kind === "exact") {
                     return (
                       <div key={bookId} className="grid grid-cols-[auto_1fr] items-start gap-x-2 text-sm font-semibold">
                         <div className="pt-0.5 text-success">
                           <Check className="size-4" role="img" aria-label="Exact ISBN match" />
                         </div>
                         <div className="min-w-0">
-                          <span>
-                            Match {book.title} by {book.author ?? "Unknown author"}
-                            {book.format && ` · ${EDITION_FORMAT_LABELS[book.format]}`}
-                            {book.isbn && ` · ISBN ${book.isbn}`}
-                          </span>
+                          <span>{matchHeading(book)}</span>
                         </div>
                       </div>
                     );
                   }
                   return (
                     <label key={bookId} className="flex flex-col gap-2 text-sm font-semibold">
-                      <span>
-                        Match {book.title} by {book.author ?? "Unknown author"}
-                        {book.format && ` · ${EDITION_FORMAT_LABELS[book.format]}`}
-                        {book.isbn && ` · ISBN ${book.isbn}`}
-                      </span>
+                      <span>{matchHeading(book)}</span>
                       <select
                         className="select w-full"
                         aria-label={`Match ${book.title}`}
-                        value={selected}
-                        disabled={busy || !saved || !hasChoice}
-                        onChange={(event) => {
-                          const { [bookId]: _previousMatch, ...otherMatches } = syncResult.plan.options.matches ?? {};
-                          const { [bookId]: _previousCatalog, ...otherCatalogSelections } = catalogSelections;
-                          const choice = event.target.value;
-                          void sync({
-                            ...syncResult.plan.options,
-                            matches: otherMatches,
-                            catalogSelections: otherCatalogSelections,
-                            ...(choice.startsWith("library:")
-                              ? { matches: { ...otherMatches, [bookId]: choice.slice("library:".length) } }
-                              : choice.startsWith("catalog:")
-                                ? {
-                                    catalogSelections: {
-                                      ...otherCatalogSelections,
-                                      [bookId]: choice.slice("catalog:".length),
-                                    },
-                                  }
-                                : {}),
-                          });
-                        }}
+                        value={picker.selected}
+                        disabled={busy || !saved || !picker.hasChoice}
+                        onChange={(event) =>
+                          void sync(applyMatchChoice(syncResult.plan.options, bookId, event.target.value))
+                        }
                       >
                         <option value="">
-                          {automaticAdd ? "Use suggested edition" : hasChoice ? "Leave unmatched" : noCatalogResult}
+                          {picker.automaticAdd
+                            ? "Use suggested edition"
+                            : picker.hasChoice
+                              ? "Leave unmatched"
+                              : picker.noCatalogResult}
                         </option>
-                        {libraryCandidates.length > 0 && (
+                        {picker.libraryCandidates.length > 0 && (
                           <optgroup label="Fable library">
-                            {libraryCandidates.map((candidate) => (
+                            {picker.libraryCandidates.map((candidate) => (
                               <option key={`library:${candidate.bookId}`} value={`library:${candidate.bookId}`}>
                                 {formatEdition(candidate)}
                               </option>
                             ))}
                           </optgroup>
                         )}
-                        {catalogCandidates.length > 0 && (
+                        {picker.catalogCandidates.length > 0 && (
                           <optgroup label="Fable catalog">
-                            {catalogCandidates.map((candidate) => (
+                            {picker.catalogCandidates.map((candidate) => (
                               <option key={`catalog:${candidate.id}`} value={`catalog:${candidate.id}`}>
                                 {formatEdition(candidate)}
                               </option>
@@ -437,7 +351,9 @@ export function SyncScreen({
                           </optgroup>
                         )}
                       </select>
-                      {hasChoice && catalogResult === null && <span className="font-normal">{noCatalogResult}</span>}
+                      {picker.hasChoice && picker.catalogLookupFailed && (
+                        <span className="font-normal">{picker.noCatalogResult}</span>
+                      )}
                     </label>
                   );
                 })}
@@ -509,107 +425,46 @@ export function SyncScreen({
               }
               render={(book) => {
                 const retained = returnedBooks.has(book.groupId);
-                const bookOperations = visibleOperations.filter((operation) => operation.groupId === book.groupId);
-                const lineOperations = bookOperations.filter(
-                  (operation) => LINE_FIELDS.has(operation.field) && !operation.removal && !operation.blocked,
+                const group = bookGroups.get(book.groupId);
+                const line = shelfLineModel(
+                  book,
+                  visibleOperations.filter((operation) => operation.groupId === book.groupId),
+                  group,
+                  outcomeOf,
                 );
-                // Progress shows on the line, so its change never repeats in the pulldown.
-                const progress = bookOperations.find(
-                  (operation) => operation.field === "readingProgress" && !operation.removal,
-                );
-                const detailOperations = bookOperations.filter(
-                  (operation) => !lineOperations.includes(operation) && operation !== progress,
-                );
-                const selectable = lineOperations.filter(
-                  (operation) => !operation.blocked && outcomeOf(operation.id) !== "success",
-                );
-                const progressOutcome = progress && outcomeOf(progress.id);
-                const progressSynced = progressOutcome === "success";
+                const { selectable, detailOperations, conflictingFields, loan, fablePage } = line;
                 // The progress row stays out of the pulldown, so its blocked reason or failure shows by the change.
-                const progressNote = progress?.blocked ? (
+                const progressNote = line.progressBlocked ? (
                   <span
                     className="inline-flex items-center gap-0.5 text-xs font-semibold text-warning"
-                    title={`Blocked: ${progress.blocked}`}
+                    title={`Blocked: ${line.progressBlocked}`}
                   >
                     <Ban className="size-3.5 shrink-0" aria-hidden="true" />
-                    Blocked<span className="sr-only">: {progress.blocked}</span>
+                    Blocked<span className="sr-only">: {line.progressBlocked}</span>
                   </span>
-                ) : progressOutcome && progressOutcome !== "success" ? (
+                ) : line.progressFailure ? (
                   <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-error">
                     <CircleX className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span className="capitalize">{progressOutcome}</span>
+                    <span className="capitalize">{line.progressFailure}</span>
                   </span>
                 ) : undefined;
-                const before = progress?.before?.value;
-                const group = bookGroups.get(book.groupId);
-                const loans = book.checkedOut ? (group?.libby ?? []) : [];
-                const loan = loans.find((entry) => entry.loanUrl)?.loanUrl;
-                const fablePage = group?.fable.find((entry) => entry.pageUrl)?.pageUrl;
-                const author = [...(group?.libby ?? []), ...(group?.fable ?? [])].find((entry) => entry.author)?.author;
-                const narrators = [...new Set(loans.flatMap((entry) => entry.narrators ?? []))];
-                const expiresAt = loans
-                  .flatMap((entry) => (entry.expiresAt ? [entry.expiresAt] : []))
-                  .sort()
-                  .at(-1);
-                const byline = [
-                  author,
-                  narrators.length ? `Narrated by ${narrators.join(", ")}` : undefined,
-                  loanTimeLeft(expiresAt),
-                ]
-                  .filter(Boolean)
-                  .join(" · ");
-                const conflictingFields = book.rows.filter(
-                  (row) => row.conflict && row.libby && row.fable && row.field !== "readingProgress",
-                );
-                const ratingOp = bookOperations.find((operation) => operation.field === "rating");
-                const beforeRating = typeof ratingOp?.before?.value === "number" ? ratingOp.before.value : undefined;
-                const afterRating = typeof ratingOp?.after === "number" ? ratingOp.after : undefined;
-                const hasRatingChange =
-                  ratingOp !== undefined && afterRating !== undefined && afterRating !== beforeRating;
-                const ratingCell = hasRatingChange ? (
+                const ratingCell = line.rating ? (
                   <span className="inline-flex items-center gap-1 sm:text-lg">
-                    {beforeRating !== undefined && <Stars value={beforeRating} />}
+                    {line.rating.before !== undefined && <Stars value={line.rating.before} />}
                     <span className="opacity-60 text-xs">→</span>
-                    <Stars value={afterRating} />
+                    <Stars value={line.rating.after} />
                   </span>
                 ) : undefined;
-                const statusOp = bookOperations.find(
-                  (operation) => operation.field === "readingStatus" || operation.field === "finished",
-                );
-                let beforeStatus: "unopened" | "progress" | "dnf" | "finished" | undefined;
-                let afterStatus: "unopened" | "progress" | "dnf" | "finished" | undefined;
-                if (statusOp) {
-                  if (statusOp.field === "readingStatus") {
-                    beforeStatus = toStatusKey(statusOp.before?.value) ?? book.status;
-                    afterStatus = toStatusKey(statusOp.after);
-                  } else if (statusOp.field === "finished") {
-                    if (statusOp.after === true) {
-                      afterStatus = "finished";
-                      beforeStatus =
-                        toStatusKey(statusOp.before?.value) ?? (book.status === "finished" ? "progress" : book.status);
-                    } else if (statusOp.after === false) {
-                      afterStatus = "progress";
-                      beforeStatus = "finished";
-                    }
-                  }
-                }
-                const hasStatusChange = Boolean(
-                  afterStatus !== undefined && beforeStatus !== undefined && afterStatus !== beforeStatus,
-                );
-                const statusCell =
-                  hasStatusChange && beforeStatus && afterStatus ? (
-                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                      <ReadingStatus status={beforeStatus} />
-                      <span className="opacity-60 text-xs">→</span>
-                      <ReadingStatus status={afterStatus} />
-                    </span>
-                  ) : undefined;
-                // After a successful sync the line shows the new progress and no change.
+                const statusCell = line.status ? (
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <ReadingStatus status={line.status.before} />
+                    <span className="opacity-60 text-xs">→</span>
+                    <ReadingStatus status={line.status.after} />
+                  </span>
+                ) : undefined;
                 const progressCell =
-                  (book.progress === undefined || progressSynced) && typeof progress?.after === "number" ? (
-                    <ProgressValue value={progress.after} />
-                  ) : undefined;
-                const libbyId = group?.libby.map((entry) => libbyIdOf(entry.bookId)).find(Boolean);
+                  line.progressCell !== undefined ? <ProgressValue value={line.progressCell} /> : undefined;
+                const libbyId = line.libbyId;
                 const reviewLink = libbyId && !retained && (
                   <li key="review" className="py-1.5">
                     <button
@@ -629,7 +484,7 @@ export function SyncScreen({
                   <BookLine
                     key={book.groupId}
                     book={book}
-                    byline={byline || undefined}
+                    byline={line.byline}
                     pending={retained || pendingGroups.has(book.groupId)}
                     action={
                       retained ? (
@@ -656,11 +511,7 @@ export function SyncScreen({
                       ) : undefined
                     }
                     progressCell={progressCell}
-                    progressChange={
-                      typeof progress?.after === "number" && !progressSynced
-                        ? progress.after - (typeof before === "number" ? before : 0)
-                        : undefined
-                    }
+                    progressChange={line.progressChange}
                     progressNote={progressNote}
                     ratingCell={ratingCell}
                     statusCell={statusCell}
@@ -684,10 +535,9 @@ export function SyncScreen({
                             }
                           />
                         )}
-                        {lineOperations.length > 0 &&
-                          lineOperations.every((operation) => outcomeOf(operation.id) === "success") && (
-                            <CircleCheck className="size-4 shrink-0 text-success" role="img" aria-label="Applied" />
-                          )}
+                        {line.applied && (
+                          <CircleCheck className="size-4 shrink-0 text-success" role="img" aria-label="Applied" />
+                        )}
                       </>
                     }
                     details={
