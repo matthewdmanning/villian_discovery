@@ -1,5 +1,5 @@
 import { errors, requests } from "recombee-api-client";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createBookRatingSocket } from "../src/book-ratings.js";
 import { ProviderError } from "../src/errors.js";
 import {
@@ -32,6 +32,19 @@ describe("Recombee catalog ratings", () => {
     ]);
     expect(sent[0]).toBeInstanceOf(requests.ListItemRatings);
     expect((sent[0] as requests.ListItemRatings).itemId).toBe(`isbn:${ISBN}`);
+  });
+
+  it("warns when one book returns more ratings than the limit, and still answers", async () => {
+    const warn = vi.fn();
+    const ratings = (count: number) => Array.from({ length: count }, () => ({ itemId: ISBN, rating: 1 }));
+    const source = (count: number) =>
+      createRecombeeRatingSource({ client: { send: async () => ratings(count) }, largeRatingCount: 2, warn });
+    await expect(source(2).byIsbn(ISBN)).resolves.toMatchObject({ rating: { count: 2 } });
+    expect(warn).not.toHaveBeenCalled();
+    await expect(source(3).byIsbn(ISBN)).resolves.toMatchObject({ rating: { average: 1, count: 3 } });
+    expect(warn).toHaveBeenCalledWith(
+      `Recombee returned 3 ratings for ${ISBN}; every rating lookup for it downloads them all.`,
+    );
   });
 
   it("returns no result for an empty or missing catalog item", async () => {

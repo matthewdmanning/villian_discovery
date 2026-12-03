@@ -155,6 +155,7 @@ Recombee reads **your own catalog and recorded interactions**. It does not suppl
 
 | Variable                  | Purpose                                                          |
 | ------------------------- | ---------------------------------------------------------------- |
+| `RECOMBEE_ENABLED`        | Set to `true` to turn Recombee on; it is off by default          |
 | `RECOMBEE_DATABASE_ID`    | Your Recombee database ID                                        |
 | `RECOMBEE_PRIVATE_TOKEN`  | Server-side token; never put it in the UI or extension           |
 | `RECOMBEE_REGION`         | Optional database region, such as `us-west`                      |
@@ -163,11 +164,13 @@ Recombee reads **your own catalog and recorded interactions**. It does not suppl
 
 The catalog must already contain books whose item IDs match the ISBN mapping, with rating interactions if you want rating results. The library adapter also accepts `itemIdForIsbn` for catalogs with another ID scheme. Recombee ratings use a −1–1 scale; the adapter maps their average to 0–1 and returns a count without exposing user IDs. It does not create written reviews.
 
+Recombee is behind the `RECOMBEE_ENABLED` flag because its rating endpoint has no paging: each lookup downloads every rating recorded for that book. With popular books this can overload the local server and use up your Recombee plan. When the flag is on, the server logs this risk at startup, and logs any book that returns more than 1,000 ratings.
+
 Create a **Ranked List, Items to Item** scenario in the Recombee Admin UI and set its ID as `RECOMBEE_SCENARIO`. The [product detail recipe](https://docs.recombee.com/recipes/e-commerce/product-detail/alternative-products-and-upsell) shows the related-item setup; choose logic and rules appropriate to your book catalog. The server makes read requests only and does not create the catalog, interactions, or scenario.
 
 ### Book recommendation API socket
 
-`createBookRecommendationSocket` connects Big Book's Similar Books and Recombee's Items to Item recommendations behind one ISBN-based interface. `POST /api/recommendations` accepts `{"isbn":"9780593135204","count":10}` and an optional real `userId` for Recombee personalization. It returns an array of source-attributed results, one per available provider. `BIG_BOOK_API_KEY` enables Big Book recommendations. The server passes one `createBigBookClient` to both Big Book sources, so a book's ratings and recommendations share a single ISBN search, reused for an hour; failed searches are not reused. The Recombee settings above enable its recommendations. At least one provider must be configured. If only one Recombee credential is set, or `RECOMBEE_SCENARIO` is missing, the server logs a warning and starts without that part of Recombee.
+`createBookRecommendationSocket` connects Big Book's Similar Books and Recombee's Items to Item recommendations behind one ISBN-based interface. `POST /api/recommendations` accepts `{"isbn":"9780593135204","count":10}` and an optional real `userId` for Recombee personalization. It returns an array of source-attributed results, one per available provider. `BIG_BOOK_API_KEY` enables Big Book recommendations. The server passes one `createBigBookClient` to both Big Book sources, so a book's ratings and recommendations share a single ISBN search, reused for an hour; failed searches are not reused. The Recombee settings above enable its recommendations. At least one provider must be configured. If Recombee settings are present without `RECOMBEE_ENABLED=true`, only one Recombee credential is set, or `RECOMBEE_SCENARIO` is missing, the server logs a warning and starts without that part of Recombee.
 
 Each result has the input `isbn`, a provider-specific source `itemId`, and related `items`. Big Book returns titles and cover URLs, but its similar-book response does not include ISBNs. Recombee returns catalog item IDs and any available `title` and `isbn` properties. Only Recombee results have a `recommId`; keep it if you later record an interaction from a recommendation. Without `userId`, Recombee receives `null` for a non-personalized request. See the [Big Book Similar Books docs](https://bigbookapi.com/docs/) and [Recombee recommendations docs](https://docs.recombee.com/api/recommendations).
 

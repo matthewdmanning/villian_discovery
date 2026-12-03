@@ -17,6 +17,8 @@ function idsFromEnv(env: Record<string, string | undefined>) {
 }
 
 describe("book providers from the environment", () => {
+  const load = expect.stringContaining("Recombee is on: each rating lookup downloads every rating");
+
   it("rates with Open Library alone when nothing else is configured", () => {
     expect(idsFromEnv({})).toEqual({ ratings: ["open-library"], recommendations: [], warnings: [] });
     expect(idsFromEnv({ BIG_BOOK_API_KEY: "  " })).toEqual({
@@ -26,24 +28,37 @@ describe("book providers from the environment", () => {
     });
   });
 
-  it("adds Big Book and a complete Recombee setup to both features", () => {
-    expect(idsFromEnv({ BIG_BOOK_API_KEY: "key", ...recombee, RECOMBEE_SCENARIO: "related-books" })).toEqual({
-      ratings: ["open-library", "big-book", "recombee"],
-      recommendations: ["big-book", "recombee"],
-      warnings: [],
-    });
+  it("leaves Recombee off, with a warning, until RECOMBEE_ENABLED is true", () => {
+    for (const RECOMBEE_ENABLED of [undefined, "false", "yes"]) {
+      expect(idsFromEnv({ ...recombee, RECOMBEE_SCENARIO: "related-books", RECOMBEE_ENABLED })).toEqual({
+        ratings: ["open-library"],
+        recommendations: [],
+        warnings: ["Recombee is off: set RECOMBEE_ENABLED=true to use its settings."],
+      });
+    }
   });
 
-  it("warns and starts without Recombee when its settings are incomplete", () => {
-    expect(idsFromEnv({ RECOMBEE_DATABASE_ID: "db" })).toEqual({
+  it("adds Big Book and an enabled Recombee to both features and warns of Recombee's load", () => {
+    const env = { BIG_BOOK_API_KEY: "key", ...recombee, RECOMBEE_SCENARIO: "related-books" };
+    for (const RECOMBEE_ENABLED of ["true", "TRUE", "1"]) {
+      expect(idsFromEnv({ ...env, RECOMBEE_ENABLED })).toEqual({
+        ratings: ["open-library", "big-book", "recombee"],
+        recommendations: ["big-book", "recombee"],
+        warnings: [load],
+      });
+    }
+  });
+
+  it("warns and starts without Recombee when enabled settings are incomplete", () => {
+    expect(idsFromEnv({ RECOMBEE_ENABLED: "true", RECOMBEE_DATABASE_ID: "db" })).toEqual({
       ratings: ["open-library"],
       recommendations: [],
       warnings: ["Recombee is off: set both RECOMBEE_DATABASE_ID and RECOMBEE_PRIVATE_TOKEN."],
     });
-    expect(idsFromEnv(recombee)).toEqual({
+    expect(idsFromEnv({ RECOMBEE_ENABLED: "true", ...recombee })).toEqual({
       ratings: ["open-library", "recombee"],
       recommendations: [],
-      warnings: ["Recombee recommendations are off: set RECOMBEE_SCENARIO."],
+      warnings: [load, "Recombee recommendations are off: set RECOMBEE_SCENARIO."],
     });
   });
 });

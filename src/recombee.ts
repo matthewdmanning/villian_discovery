@@ -25,7 +25,14 @@ export interface RecombeeOptions {
   /** Must return the existing catalog item ID for this ISBN; defaults to the ISBN-13 itself. */
   itemIdForIsbn?: (isbn: string) => string;
   timeoutMs?: number;
+  /** Told when one book returns more than `largeRatingCount` ratings, since every lookup downloads them all. */
+  warn?: (message: string) => void;
+  /** Default RECOMBEE_LARGE_RATING_COUNT. */
+  largeRatingCount?: number;
 }
+
+/** Recombee lists every rating of a book in one response; past this many, each lookup is logged as heavy. */
+export const RECOMBEE_LARGE_RATING_COUNT = 1_000;
 
 export interface RecombeeClientConfig {
   databaseId: string;
@@ -84,6 +91,11 @@ export function createRecombeeRatingSource(options: RecombeeOptions): BookRating
         throw new ProviderError("Recombee returned ratings for another item.");
       }
       if (!ratings.data.length) return null;
+      if (ratings.data.length > (options.largeRatingCount ?? RECOMBEE_LARGE_RATING_COUNT)) {
+        options.warn?.(
+          `Recombee returned ${ratings.data.length} ratings for ${itemId}; every rating lookup for it downloads them all.`,
+        );
+      }
       const average = ratings.data.reduce((sum, entry) => sum + entry.rating, 0) / ratings.data.length;
       return { source: "recombee", isbn, rating: { average: (average + 1) / 2, count: ratings.data.length } };
     },

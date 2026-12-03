@@ -12,7 +12,12 @@ import {
   createBigBookRecommendationSource,
   createBookRecommendationSocket,
 } from "./book-recommendations.js";
-import { createRecombeeClient, createRecombeeRatingSource, createRecombeeRecommendationSource } from "./recombee.js";
+import {
+  createRecombeeClient,
+  createRecombeeRatingSource,
+  createRecombeeRecommendationSource,
+  RECOMBEE_LARGE_RATING_COUNT,
+} from "./recombee.js";
 
 export interface BookSources {
   ratings: BookRatingSource[];
@@ -22,9 +27,9 @@ export interface BookSources {
 type Env = Readonly<Record<string, string | undefined>>;
 
 /**
- * Use this function to choose providers from server settings. Open Library always rates; Big Book and
- * Recombee join when configured. Incomplete Recombee settings are reported through `warn` and skipped,
- * so the server still starts.
+ * Use this function to choose providers from server settings. Open Library always rates; Big Book joins
+ * when its key is set. Recombee joins only with RECOMBEE_ENABLED=true, because its rating lookup reads every
+ * rating of a book. Its load and any incomplete settings are reported through `warn`; the server still starts.
  */
 export function bookSourcesFromEnv(env: Env, warn: (message: string) => void): BookSources {
   const value = (name: string) => env[name]?.trim() || undefined;
@@ -38,16 +43,24 @@ export function bookSourcesFromEnv(env: Env, warn: (message: string) => void): B
   }
   const databaseId = value("RECOMBEE_DATABASE_ID");
   const privateToken = value("RECOMBEE_PRIVATE_TOKEN");
-  if (!databaseId && !privateToken) return sources;
+  if (!/^(1|true)$/i.test(value("RECOMBEE_ENABLED") ?? "")) {
+    if (databaseId || privateToken) warn("Recombee is off: set RECOMBEE_ENABLED=true to use its settings.");
+    return sources;
+  }
   if (!databaseId || !privateToken) {
     warn("Recombee is off: set both RECOMBEE_DATABASE_ID and RECOMBEE_PRIVATE_TOKEN.");
     return sources;
   }
   const region = value("RECOMBEE_REGION");
   const prefix = value("RECOMBEE_ITEM_ID_PREFIX") ?? "";
+  warn(
+    `Recombee is on: each rating lookup downloads every rating for that book, which can overload the server ` +
+      `and your Recombee plan for popular books. A book with over ${RECOMBEE_LARGE_RATING_COUNT} ratings is logged.`,
+  );
   const options = {
     client: createRecombeeClient({ databaseId, privateToken, ...(region ? { region } : {}) }),
     itemIdForIsbn: (isbn: string) => `${prefix}${isbn}`,
+    warn,
   };
   sources.ratings.push(createRecombeeRatingSource(options));
   const scenario = value("RECOMBEE_SCENARIO");
