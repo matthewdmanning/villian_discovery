@@ -1,38 +1,38 @@
-/** Ratings and written reviews from independent, interchangeable book services. */
+/** Ratings, and any published written reviews, from independent, interchangeable book services. */
 import { z } from "zod";
 import { canonicalIsbn } from "./book-metadata.js";
 
-export interface BookReview {
+export interface PublishedReview {
   text: string;
   author?: string;
   rating?: number;
   url?: string;
 }
 
-export interface BookReviewResult {
+export interface BookRatingResult {
   source: string;
   isbn: string;
   title?: string;
   /** The provider's average on a 0–1 scale. */
   rating?: { average: number; count?: number };
   /** Omitted when the provider does not offer written reviews. */
-  reviews?: BookReview[];
+  reviews?: PublishedReview[];
 }
 
-export interface BookReviewSource {
+export interface BookRatingSource {
   readonly id: string;
-  byIsbn(isbn: string): Promise<BookReviewResult | null>;
+  byIsbn(isbn: string): Promise<BookRatingResult | null>;
 }
 
-export interface BookReviewSocket {
+export interface BookRatingSocket {
   /** Return source-attributed results; an unknown book has no result from that source. */
-  byIsbn(isbn: string): Promise<BookReviewResult[]>;
+  byIsbn(isbn: string): Promise<BookRatingResult[]>;
 }
 
 /** Connect multiple providers. A failed provider does not hide successful providers. */
-export function createBookReviewSocket(sources: readonly BookReviewSource[]): BookReviewSocket {
+export function createBookRatingSocket(sources: readonly BookRatingSource[]): BookRatingSocket {
   if (new Set(sources.map((source) => source.id)).size !== sources.length) {
-    throw new Error("Book review source IDs must be unique.");
+    throw new Error("Book rating source IDs must be unique.");
   }
   return {
     async byIsbn(value) {
@@ -41,13 +41,13 @@ export function createBookReviewSocket(sources: readonly BookReviewSource[]): Bo
       const settled = await Promise.allSettled(sources.map((source) => source.byIsbn(isbn)));
       if (settled.length && settled.every((result) => result.status === "rejected")) {
         if (settled.length === 1 && settled[0]?.status === "rejected") throw settled[0].reason;
-        throw new Error("Book review sources could not be reached.");
+        throw new Error("Book rating sources could not be reached.");
       }
       return settled.flatMap((result, index) => {
         if (result.status !== "fulfilled" || !result.value) return [];
         const book = result.value;
         if (book.source !== sources[index]!.id || book.isbn !== isbn) {
-          throw new Error("Book review source returned a mismatched book.");
+          throw new Error("Book rating source returned a mismatched book.");
         }
         return [book];
       });
@@ -63,14 +63,14 @@ const bigBook = z.object({
 });
 const bigBookSearch = z.object({ books: z.array(z.array(z.unknown())) });
 
-export interface BigBookReviewOptions {
+export interface BigBookRatingOptions {
   apiKey: string;
   fetch?: typeof fetch;
   timeoutMs?: number;
 }
 
 /** Big Book documents average ratings, but no written-review endpoint or review count. */
-export function createBigBookReviewSource(options: BigBookReviewOptions): BookReviewSource {
+export function createBigBookRatingSource(options: BigBookRatingOptions): BookRatingSource {
   const apiKey = options.apiKey.trim();
   if (!apiKey) throw new Error("BIG_BOOK_API_KEY is required.");
   return {
@@ -127,7 +127,7 @@ const openLibraryRatings = z.object({
   summary: z.object({ average: z.number().min(1).max(5).nullable(), count: z.number().int().nonnegative() }),
 });
 
-export interface OpenLibraryReviewOptions {
+export interface OpenLibraryRatingOptions {
   fetch?: typeof fetch;
   timeoutMs?: number;
   /** Open Library asks unidentified clients to stay at or below one request per second. */
@@ -136,7 +136,7 @@ export interface OpenLibraryReviewOptions {
 }
 
 /** Resolve an ISBN to an Open Library work, then read its public 1–5 rating summary. */
-export function createOpenLibraryReviewSource(options: OpenLibraryReviewOptions = {}): BookReviewSource {
+export function createOpenLibraryRatingSource(options: OpenLibraryRatingOptions = {}): BookRatingSource {
   let nextRequestAt = 0;
   const getJson = async (url: URL): Promise<unknown | null> => {
     const now = Date.now();

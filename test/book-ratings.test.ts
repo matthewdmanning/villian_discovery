@@ -1,19 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  type BookReviewSource,
-  createBigBookReviewSource,
-  createBookReviewSocket,
-  createOpenLibraryReviewSource,
-} from "../src/book-reviews.js";
+  type BookRatingSource,
+  createBigBookRatingSource,
+  createBookRatingSocket,
+  createOpenLibraryRatingSource,
+} from "../src/book-ratings.js";
 
 const ISBN = "9780593135204";
 const ISBN10 = "0593135202";
 const book = { id: 123, title: "Project Hail Mary", rating: { average: 0.87 } };
 
-describe("Big Book review source", () => {
+describe("Big Book rating source", () => {
   it("looks up a canonical ISBN with a header key and returns only the available rating", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({ books: [[book]] }));
-    const result = await createBigBookReviewSource({ apiKey: "secret", fetch }).byIsbn(ISBN10);
+    const result = await createBigBookRatingSource({ apiKey: "secret", fetch }).byIsbn(ISBN10);
     expect(result).toEqual({ source: "big-book", isbn: ISBN, title: book.title, rating: { average: 0.87 } });
     const [input, init] = fetch.mock.calls[0]!;
     const url = new URL(String(input));
@@ -31,7 +31,7 @@ describe("Big Book review source", () => {
       .fn<typeof globalThis.fetch>()
       .mockResolvedValueOnce(Response.json({ books: [] }))
       .mockResolvedValueOnce(Response.json({ books: [[{ id: 123, title: "Unrated" }]] }));
-    const source = createBigBookReviewSource({ apiKey: "secret", fetch });
+    const source = createBigBookRatingSource({ apiKey: "secret", fetch });
     await expect(source.byIsbn(ISBN)).resolves.toBeNull();
     await expect(source.byIsbn(ISBN)).resolves.toBeNull();
   });
@@ -41,7 +41,7 @@ describe("Big Book review source", () => {
       .fn<typeof globalThis.fetch>()
       .mockResolvedValueOnce(Response.json({ books: [[{ ...book, identifiers: { isbn_13: "9780441013593" } }]] }))
       .mockResolvedValueOnce(Response.json({ books: [[{ ...book, rating: { average: 9 } }]] }));
-    const source = createBigBookReviewSource({ apiKey: "secret", fetch });
+    const source = createBigBookRatingSource({ apiKey: "secret", fetch });
     await expect(source.byIsbn("bad isbn")).rejects.toThrow("valid ISBN");
     await expect(source.byIsbn(ISBN)).rejects.toThrow("mismatched ISBN");
     await expect(source.byIsbn(ISBN)).rejects.toThrow("invalid book data");
@@ -53,13 +53,13 @@ describe("Big Book review source", () => {
       .fn<typeof globalThis.fetch>()
       .mockResolvedValueOnce(new Response(null, { status: 402 }))
       .mockResolvedValueOnce(new Response(null, { status: 429 }));
-    const source = createBigBookReviewSource({ apiKey: "secret", fetch });
+    const source = createBigBookRatingSource({ apiKey: "secret", fetch });
     await expect(source.byIsbn(ISBN)).rejects.toThrow("quota is exhausted");
     await expect(source.byIsbn(ISBN)).rejects.toThrow("rate limiting");
   });
 });
 
-describe("Open Library review source", () => {
+describe("Open Library rating source", () => {
   const edition = { title: "Project Hail Mary", isbn_13: [ISBN], works: [{ key: "/works/OL21745884W" }] };
 
   it("resolves an ISBN to a work and normalizes its rating with the count", async () => {
@@ -67,7 +67,7 @@ describe("Open Library review source", () => {
       .fn<typeof globalThis.fetch>()
       .mockResolvedValueOnce(Response.json(edition))
       .mockResolvedValueOnce(Response.json({ summary: { average: 4.5, count: 20 } }));
-    const source = createOpenLibraryReviewSource({
+    const source = createOpenLibraryRatingSource({
       fetch,
       minIntervalMs: 0,
       userAgent: "libby-shelf (test@example.org)",
@@ -96,7 +96,7 @@ describe("Open Library review source", () => {
       .mockResolvedValueOnce(Response.json({ title: "No work", isbn_13: [ISBN] }))
       .mockResolvedValueOnce(Response.json(edition))
       .mockResolvedValueOnce(Response.json({ summary: { average: null, count: 0 } }));
-    const source = createOpenLibraryReviewSource({ fetch, minIntervalMs: 0 });
+    const source = createOpenLibraryRatingSource({ fetch, minIntervalMs: 0 });
     await expect(source.byIsbn(ISBN)).resolves.toBeNull();
     await expect(source.byIsbn(ISBN)).resolves.toBeNull();
     await expect(source.byIsbn(ISBN)).resolves.toBeNull();
@@ -109,41 +109,41 @@ describe("Open Library review source", () => {
       .mockResolvedValueOnce(Response.json({ ...edition, isbn_13: ["9780441013593"] }))
       .mockResolvedValueOnce(Response.json(edition))
       .mockResolvedValueOnce(Response.json({ summary: { average: 6, count: 1 } }));
-    const source = createOpenLibraryReviewSource({ fetch, minIntervalMs: 0 });
+    const source = createOpenLibraryRatingSource({ fetch, minIntervalMs: 0 });
     await expect(source.byIsbn(ISBN)).rejects.toThrow("mismatched ISBN");
     await expect(source.byIsbn(ISBN)).rejects.toThrow("invalid rating data");
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 });
 
-describe("book review socket", () => {
+describe("book rating socket", () => {
   it("accepts more than one provider and keeps their results separate", async () => {
-    const bigBook = createBigBookReviewSource({
+    const bigBook = createBigBookRatingSource({
       apiKey: "secret",
       fetch: vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({ books: [[book]] })),
     });
-    const written: BookReviewSource = {
+    const written: BookRatingSource = {
       id: "written-reviews",
       byIsbn: async (isbn) => ({ source: "written-reviews", isbn, reviews: [{ text: "Enjoyed it" }] }),
     };
-    await expect(createBookReviewSocket([bigBook, written]).byIsbn(ISBN10)).resolves.toEqual([
+    await expect(createBookRatingSocket([bigBook, written]).byIsbn(ISBN10)).resolves.toEqual([
       { source: "big-book", isbn: ISBN, title: book.title, rating: { average: 0.87 } },
       { source: "written-reviews", isbn: ISBN, reviews: [{ text: "Enjoyed it" }] },
     ]);
   });
 
   it("keeps a working provider when another fails, but reports total failure", async () => {
-    const failing: BookReviewSource = {
+    const failing: BookRatingSource = {
       id: "failing",
       byIsbn: async () => {
         throw new Error("offline");
       },
     };
-    const working: BookReviewSource = { id: "working", byIsbn: async (isbn) => ({ source: "working", isbn }) };
-    await expect(createBookReviewSocket([failing, working]).byIsbn(ISBN)).resolves.toEqual([
+    const working: BookRatingSource = { id: "working", byIsbn: async (isbn) => ({ source: "working", isbn }) };
+    await expect(createBookRatingSocket([failing, working]).byIsbn(ISBN)).resolves.toEqual([
       { source: "working", isbn: ISBN },
     ]);
-    await expect(createBookReviewSocket([failing]).byIsbn(ISBN)).rejects.toThrow("offline");
-    expect(() => createBookReviewSocket([working, working])).toThrow("unique");
+    await expect(createBookRatingSocket([failing]).byIsbn(ISBN)).rejects.toThrow("offline");
+    expect(() => createBookRatingSocket([working, working])).toThrow("unique");
   });
 });

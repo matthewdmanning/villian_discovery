@@ -16,8 +16,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { readTokenFile } from "./auth.js";
 import { createBookMetadata } from "./book-metadata.js";
+import { createBigBookRatingSource, createBookRatingSocket, createOpenLibraryRatingSource } from "./book-ratings.js";
 import { createBigBookRecommendationSource, createBookRecommendationSocket } from "./book-recommendations.js";
-import { createBigBookReviewSource, createBookReviewSocket, createOpenLibraryReviewSource } from "./book-reviews.js";
 import { type ConfigInput, configFromEnv, mergeConfig, parseConfig } from "./config.js";
 import { type BrowserSession, openBrowserSession, openSite } from "./discovery/browser.js";
 import { browserGet, type FableGet, LIBRARY_URL, waitForLogin } from "./discovery/export-lists.js";
@@ -29,7 +29,7 @@ import { readLists, readPastCheckouts } from "./libby-lists.js";
 import { listShelf } from "./libby-shelf.js";
 import { createLogger } from "./logger.js";
 import { createQueryCooldown, withCooldown } from "./query-cooldown.js";
-import { createRecombeeClient, createRecombeeRecommendationSource, createRecombeeReviewSource } from "./recombee.js";
+import { createRecombeeClient, createRecombeeRatingSource, createRecombeeRecommendationSource } from "./recombee.js";
 import { Runner, selectCards } from "./runner.js";
 import { disconnectedAdapter, fableAdapter, libbyAdapter } from "./sync-adapters.js";
 import { resolveSyncSettings } from "./sync-config.js";
@@ -77,10 +77,10 @@ const recommendationSources = [
 const bookRecommendations = recommendationSources.length
   ? createBookRecommendationSocket(recommendationSources)
   : undefined;
-const bookReviews = createBookReviewSocket([
-  createOpenLibraryReviewSource(),
-  ...(bigBookApiKey ? [createBigBookReviewSource({ apiKey: bigBookApiKey })] : []),
-  ...(recombeeOptions ? [createRecombeeReviewSource(recombeeOptions)] : []),
+const bookRatings = createBookRatingSocket([
+  createOpenLibraryRatingSource(),
+  ...(bigBookApiKey ? [createBigBookRatingSource({ apiKey: bigBookApiKey })] : []),
+  ...(recombeeOptions ? [createRecombeeRatingSource(recombeeOptions)] : []),
 ]);
 const publicCatalog = new ThunderClient({
   ...http,
@@ -200,10 +200,10 @@ const apiRoutes: Record<string, Handler> = {
     if (typeof isbn !== "string") throw new Error("Enter a valid ISBN-10 or ISBN-13.");
     return bookMetadata.byIsbn(isbn);
   },
-  "POST /api/reviews": async (input) => {
+  "POST /api/ratings": async (input) => {
     const isbn = (input as { isbn?: unknown } | null)?.isbn;
     if (typeof isbn !== "string") throw new Error("Enter a valid ISBN-10 or ISBN-13.");
-    return bookReviews.byIsbn(isbn);
+    return bookRatings.byIsbn(isbn);
   },
   "POST /api/recommendations": async (input) => {
     const payload = input as { isbn?: unknown; count?: unknown; userId?: unknown } | null;
@@ -254,7 +254,7 @@ const routes = withCooldown(
       "POST /api/lists/availability",
       "GET /api/tags",
       "POST /api/isbn",
-      "POST /api/reviews",
+      "POST /api/ratings",
       "POST /api/recommendations",
       "POST /api/search",
       "POST /api/sync/preview",

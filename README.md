@@ -132,26 +132,26 @@ const results = await processBooks(books, { action: "hold", hold: { placement: "
 
 Lower level: `LibbyClient`, `ThunderClient`, `Runner`, `planBook` (pure), `bestMatch`. `fetch` is injectable.
 
-### Book review API socket
+### Book rating API socket
 
-`createBookReviewSocket` accepts any number of `BookReviewSource` providers and returns separate, source-attributed results for an ISBN. The local server exposes `POST /api/reviews` with a JSON body such as `{"isbn":"9780593135204"}`. It uses Open Library by default. Set `BIG_BOOK_API_KEY` in the server environment to add Big Book. The key stays on the server and is sent to Big Book in the `x-api-key` header.
+`createBookRatingSocket` accepts any number of `BookRatingSource` providers and returns separate, source-attributed results for an ISBN. The local server exposes `POST /api/ratings` with a JSON body such as `{"isbn":"9780593135204"}`. It uses Open Library by default. Set `BIG_BOOK_API_KEY` in the server environment to add Big Book. The key stays on the server and is sent to Big Book in the `x-api-key` header.
 
 ```ts
-import { createBigBookReviewSource, createBookReviewSocket, createOpenLibraryReviewSource } from "libby-shelf";
+import { createBigBookRatingSource, createBookRatingSocket, createOpenLibraryRatingSource } from "libby-shelf";
 
-const reviews = createBookReviewSocket([
-  createOpenLibraryReviewSource(),
-  ...(process.env.BIG_BOOK_API_KEY ? [createBigBookReviewSource({ apiKey: process.env.BIG_BOOK_API_KEY })] : []),
-  // Add another BookReviewSource here.
+const ratings = createBookRatingSocket([
+  createOpenLibraryRatingSource(),
+  ...(process.env.BIG_BOOK_API_KEY ? [createBigBookRatingSource({ apiKey: process.env.BIG_BOOK_API_KEY })] : []),
+  // Add another BookRatingSource here.
 ]);
-const results = await reviews.byIsbn("9780593135204");
+const results = await ratings.byIsbn("9780593135204");
 ```
 
 Open Library returns work level ratings, normalized from its 1–5 scale to 0–1, with a rating count. Its adapter spaces requests to respect the default one request per second limit. You can provide a contact-bearing `userAgent` for regular use. Big Book supplies an average rating on a 0–1 scale without a count. Neither documented endpoint supplies written review text, so both omit `reviews`. A book with no rating produces no result. The socket accepts ISBN-10 or ISBN-13, returns `[]` when no provider has data, and continues with working providers if another fails. See the [Open Library API guidelines](https://openlibrary.org/developers/api) and [Big Book API docs](https://bigbookapi.com/docs/) for usage limits.
 
 ### Recombee catalog ratings and related books
 
-Recombee reads **your own catalog and recorded interactions**. It does not supply public ratings or book records. Set these variables in the local server environment to add its ratings to `POST /api/reviews` and enable `POST /api/recommendations`:
+Recombee reads **your own catalog and recorded interactions**. It does not supply public ratings or book records. Set these variables in the local server environment to add its ratings to `POST /api/ratings` and enable `POST /api/recommendations`:
 
 | Variable                  | Purpose                                                          |
 | ------------------------- | ---------------------------------------------------------------- |

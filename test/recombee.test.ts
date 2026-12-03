@@ -1,19 +1,19 @@
 import { errors, requests } from "recombee-api-client";
 import { describe, expect, it } from "vitest";
-import { createBookReviewSocket } from "../src/book-reviews.js";
+import { createBookRatingSocket } from "../src/book-ratings.js";
 import {
   createRecombeeClient,
+  createRecombeeRatingSource,
   createRecombeeRecommendationSource,
-  createRecombeeReviewSource,
 } from "../src/recombee.js";
 
 const ISBN = "9780593135204";
 const ISBN10 = "0593135202";
 
 describe("Recombee catalog ratings", () => {
-  it("joins the review socket with a normalized average and count, without exposing users", async () => {
+  it("joins the rating socket with a normalized average and count, without exposing users", async () => {
     const sent: requests.Request[] = [];
-    const source = createRecombeeReviewSource({
+    const source = createRecombeeRatingSource({
       client: {
         send: async (request) => {
           sent.push(request);
@@ -26,7 +26,7 @@ describe("Recombee catalog ratings", () => {
       },
       itemIdForIsbn: (isbn) => `isbn:${isbn}`,
     });
-    await expect(createBookReviewSocket([source]).byIsbn(ISBN10)).resolves.toEqual([
+    await expect(createBookRatingSocket([source]).byIsbn(ISBN10)).resolves.toEqual([
       { source: "recombee", isbn: ISBN, rating: { average: 0.5, count: 3 } },
     ]);
     expect(sent[0]).toBeInstanceOf(requests.ListItemRatings);
@@ -34,9 +34,9 @@ describe("Recombee catalog ratings", () => {
   });
 
   it("returns no result for an empty or missing catalog item", async () => {
-    const empty = createRecombeeReviewSource({ client: { send: async () => [] } });
+    const empty = createRecombeeRatingSource({ client: { send: async () => [] } });
     await expect(empty.byIsbn(ISBN)).resolves.toBeNull();
-    const missing = createRecombeeReviewSource({
+    const missing = createRecombeeRatingSource({
       client: {
         send: async (request) => {
           throw new errors.ResponseError(request as unknown as Request, 404, "missing");
@@ -47,15 +47,15 @@ describe("Recombee catalog ratings", () => {
   });
 
   it("rejects invalid ratings, mismatched items, and unsafe item IDs", async () => {
-    const invalid = createRecombeeReviewSource({
+    const invalid = createRecombeeRatingSource({
       client: { send: async () => [{ itemId: ISBN, rating: 5 }] },
     });
     await expect(invalid.byIsbn(ISBN)).rejects.toThrow("invalid rating data");
-    const mismatch = createRecombeeReviewSource({
+    const mismatch = createRecombeeRatingSource({
       client: { send: async () => [{ itemId: "other", rating: 0.5 }] },
     });
     await expect(mismatch.byIsbn(ISBN)).rejects.toThrow("invalid rating data");
-    const unsafe = createRecombeeReviewSource({
+    const unsafe = createRecombeeRatingSource({
       client: { send: async () => [] },
       itemIdForIsbn: () => "../other",
     });
