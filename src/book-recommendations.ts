@@ -1,6 +1,7 @@
 /** Similar-book recommendations from independent providers. */
 import { z } from "zod";
 import { canonicalIsbn } from "./book-metadata.js";
+import { createSourceSocket } from "./source-socket.js";
 
 export interface BookRecommendation {
   /** The provider's book or catalog item ID. */
@@ -36,28 +37,8 @@ export interface BookRecommendationSocket {
 
 /** Collect independent results while allowing one provider to fail without hiding the other. */
 export function createBookRecommendationSocket(sources: readonly BookRecommendationSource[]): BookRecommendationSocket {
-  if (new Set(sources.map((source) => source.id)).size !== sources.length) {
-    throw new Error("Book recommendation source IDs must be unique.");
-  }
-  return {
-    async byIsbn(value, input = {}) {
-      const isbn = canonicalIsbn(value);
-      if (!isbn) throw new Error("Enter a valid ISBN-10 or ISBN-13.");
-      const settled = await Promise.allSettled(sources.map((source) => source.byIsbn(isbn, input)));
-      if (settled.length && settled.every((result) => result.status === "rejected")) {
-        if (settled.length === 1 && settled[0]?.status === "rejected") throw settled[0].reason;
-        throw new Error("Book recommendation sources could not be reached.");
-      }
-      return settled.flatMap((result, index) => {
-        if (result.status !== "fulfilled" || !result.value) return [];
-        const book = result.value;
-        if (book.source !== sources[index]!.id || book.isbn !== isbn) {
-          throw new Error("Book recommendation source returned a mismatched book.");
-        }
-        return [book];
-      });
-    },
-  };
+  const byIsbn = createSourceSocket<BookRecommendationInput, BookRecommendationResult>("Book recommendation", sources);
+  return { byIsbn: (isbn, input = {}) => byIsbn(isbn, input) };
 }
 
 const bigBookSearch = z.object({

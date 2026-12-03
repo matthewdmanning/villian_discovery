@@ -77,8 +77,9 @@ export function createRecombeeRatingSource(options: RecombeeOptions): BookRating
         requestError(error);
       }
       const ratings = ratingsSchema.safeParse(data);
-      if (!ratings.success || ratings.data.some((entry) => entry.itemId !== itemId)) {
-        throw new Error("Recombee returned invalid rating data.");
+      if (!ratings.success) throw new Error("Recombee returned invalid rating data.");
+      if (ratings.data.some((entry) => entry.itemId !== itemId)) {
+        throw new Error("Recombee returned ratings for another item.");
       }
       if (!ratings.data.length) return null;
       const average = ratings.data.reduce((sum, entry) => sum + entry.rating, 0) / ratings.data.length;

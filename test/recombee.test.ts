@@ -54,7 +54,7 @@ describe("Recombee catalog ratings", () => {
     const mismatch = createRecombeeRatingSource({
       client: { send: async () => [{ itemId: "other", rating: 0.5 }] },
     });
-    await expect(mismatch.byIsbn(ISBN)).rejects.toThrow("invalid rating data");
+    await expect(mismatch.byIsbn(ISBN)).rejects.toThrow("another item");
     const unsafe = createRecombeeRatingSource({
       client: { send: async () => [] },
       itemIdForIsbn: () => "../other",

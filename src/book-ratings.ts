@@ -1,6 +1,7 @@
 /** Ratings, and any published written reviews, from independent, interchangeable book services. */
 import { z } from "zod";
 import { canonicalIsbn } from "./book-metadata.js";
+import { createSourceSocket } from "./source-socket.js";
 
 export interface PublishedReview {
   text: string;
@@ -31,28 +32,8 @@ export interface BookRatingSocket {
 
 /** Connect multiple providers. A failed provider does not hide successful providers. */
 export function createBookRatingSocket(sources: readonly BookRatingSource[]): BookRatingSocket {
-  if (new Set(sources.map((source) => source.id)).size !== sources.length) {
-    throw new Error("Book rating source IDs must be unique.");
-  }
-  return {
-    async byIsbn(value) {
-      const isbn = canonicalIsbn(value);
-      if (!isbn) throw new Error("Enter a valid ISBN-10 or ISBN-13.");
-      const settled = await Promise.allSettled(sources.map((source) => source.byIsbn(isbn)));
-      if (settled.length && settled.every((result) => result.status === "rejected")) {
-        if (settled.length === 1 && settled[0]?.status === "rejected") throw settled[0].reason;
-        throw new Error("Book rating sources could not be reached.");
-      }
-      return settled.flatMap((result, index) => {
-        if (result.status !== "fulfilled" || !result.value) return [];
-        const book = result.value;
-        if (book.source !== sources[index]!.id || book.isbn !== isbn) {
-          throw new Error("Book rating source returned a mismatched book.");
-        }
-        return [book];
-      });
-    },
-  };
+  const byIsbn = createSourceSocket<undefined, BookRatingResult>("Book rating", sources);
+  return { byIsbn: (isbn) => byIsbn(isbn, undefined) };
 }
 
 const bigBook = z.object({
