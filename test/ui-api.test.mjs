@@ -130,6 +130,25 @@ describe("liveApi lists", () => {
   });
 });
 
+describe("liveApi reviews", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("reads the local collection and writes one book through the review endpoint", async () => {
+    const fetch = vi.fn().mockImplementation(async () => new Response("{}"));
+    vi.stubGlobal("fetch", fetch);
+    const { liveApi } = await import("../ui/src/lib/live-api.ts");
+    await liveApi.reviews.read();
+    const draft = { libbyId: "42", didNotFinish: false, highlights: [], audience: [], text: "A review" };
+    await liveApi.reviews.write(draft);
+    expect(fetch.mock.calls[0][0]).toBe("/api/reviews");
+    expect(fetch.mock.calls[0][1].method).toBe("GET");
+    expect(fetch.mock.calls[1][0]).toBe("/api/reviews");
+    expect(fetch.mock.calls[1][1]).toMatchObject({
+      method: "PUT",
+      body: JSON.stringify({ draft }),
+    });
+  });
+});
+
 describe("demoApi lists", () => {
   it("returns tagged titles whose tags all exist", async () => {
     const { tags, items } = await demoApi.lists();

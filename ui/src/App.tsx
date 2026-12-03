@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Search,
   SlidersHorizontal,
+  Star,
   Sun,
 } from "lucide-react";
 import { type ComponentType, lazy, Suspense } from "react";
@@ -24,6 +25,7 @@ const Results = lazy(() => import("./screens/Results.tsx").then((module) => ({ d
 const SearchScreen = lazy(() => import("./screens/Search.tsx").then((module) => ({ default: module.SearchScreen })));
 const Settings = lazy(() => import("./screens/Settings.tsx").then((module) => ({ default: module.Settings })));
 const SyncScreen = lazy(() => import("./screens/Sync.tsx").then((module) => ({ default: module.SyncScreen })));
+const Reviews = lazy(() => import("./screens/Reviews.tsx").then((module) => ({ default: module.Reviews })));
 
 const VIEWS: Record<ScreenId, { icon: ComponentType<{ className?: string }>; short: string; view: ComponentType }> = {
   books: { icon: BookOpen, short: "Books", view: Books },
@@ -32,6 +34,7 @@ const VIEWS: Record<ScreenId, { icon: ComponentType<{ className?: string }>; sho
   search: { icon: Search, short: "Search", view: SearchScreen },
   results: { icon: ListChecks, short: "Results", view: Results },
   sync: { icon: RefreshCw, short: "Sync", view: SyncScreen },
+  reviews: { icon: Star, short: "Reviews", view: Reviews },
   player: { icon: Headphones, short: "Player", view: Player },
 };
 
@@ -45,9 +48,11 @@ const phone = mobileOnly ? "" : "lg:hidden";
 export function App({
   openLoan,
   postReview,
+  showReviewStepNavigation = true,
 }: {
   openLoan?: (url: string) => Promise<void>;
   postReview?: PostReview;
+  showReviewStepNavigation?: boolean;
 } = {}) {
   const { screen, go, api } = useStore();
   const [theme, toggleTheme] = useTheme();
@@ -138,8 +143,10 @@ export function App({
           className={`flex-1 px-safe ${compact ? "py-5" : "py-6 sm:py-10"} pb-dock ${mobileOnly ? "" : "lg:pb-safe"} ${mobileOnly ? "mx-auto w-full max-w-md" : ""}`}
         >
           <Suspense fallback={<p role="status">Loading…</p>}>
-            {activeScreen === "sync" ? (
-              <SyncScreen {...(openLoan ? { openLoan } : {})} {...(postReview ? { postReview } : {})} />
+            {activeScreen === "reviews" ? (
+              <Reviews {...(postReview ? { postReview } : {})} showStepNavigation={showReviewStepNavigation} />
+            ) : activeScreen === "sync" ? (
+              <SyncScreen {...(openLoan ? { openLoan } : {})} />
             ) : (
               <View />
             )}

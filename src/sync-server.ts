@@ -30,6 +30,8 @@ import { listShelf } from "./libby-shelf.js";
 import { createLogger } from "./logger.js";
 import { createQueryCooldown, withCooldown } from "./query-cooldown.js";
 import { createRecombeeClient, createRecombeeRatingSource, createRecombeeRecommendationSource } from "./recombee.js";
+import { createReviewFileStore } from "./review-file-store.js";
+import { createReviewRoutes } from "./review-routes.js";
 import { Runner, selectCards } from "./runner.js";
 import { disconnectedAdapter, fableAdapter, libbyAdapter } from "./sync-adapters.js";
 import { resolveSyncSettings } from "./sync-config.js";
@@ -89,6 +91,7 @@ const publicCatalog = new ThunderClient({
   ...(config.http.thunderBaseUrl ? { baseUrl: config.http.thunderBaseUrl } : {}),
 });
 const SETTINGS_FILE = join(dirname(config.auth.tokenFile), "sync-settings.json");
+const reviews = createReviewFileStore(join(dirname(config.auth.tokenFile), "reviews.json"));
 const context = { userId: "local", connectionId: "libby-and-fable" };
 let fable: Promise<FableGet> | undefined;
 let browser: Promise<BrowserSession> | undefined;
@@ -232,6 +235,7 @@ const apiRoutes: Record<string, Handler> = {
     return (await liveRunner(settings)).runner.run(books);
   },
   "GET /api/sync/settings": sync.getSettings,
+  ...createReviewRoutes(reviews),
   "PUT /api/sync/settings": sync.saveSettings,
   "POST /api/sync/preview": async (input) => {
     return sync.previewSync((input ?? {}) as Parameters<typeof sync.previewSync>[0]);

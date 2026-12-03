@@ -70,3 +70,51 @@ Dependencies: None.
 Use this function to get the outcome of a single recorded shell call.
 Inputs: `output` — recorded tool output envelopes.
 Dependencies: None.
+
+## `libbyIdOf` — src/review-io.ts
+
+Use this function to turn a synced Libby book ID (`libby:<id>`) into the Libby title ID that keys a review.
+Inputs: `bookId` — the sync book ID.
+Dependencies: None.
+
+## `parseReviewDraft` — src/review-io.ts
+
+Use this function when accepting stored or incoming review data.
+Inputs: `value` — an untrusted draft.
+Dependencies: `ReviewDraft`.
+
+## `parseReviewDrafts` — src/review-io.ts
+
+Use this function to validate a complete saved review collection.
+Inputs: `value` — the decoded collection.
+Dependencies: `parseReviewDraft`.
+
+## `createReviewRoutes` — src/review-routes.ts
+
+Use this function to build the review endpoints for the local server.
+Inputs: `store` — the draft store.
+Dependencies: `parseReviewDraft`.
+
+## `createReviewFileStore` — src/review-file-store.ts
+
+Use this function when the local Node host needs durable review drafts.
+Inputs: `path` — the private JSON file.
+Dependencies: `ReviewIO`, filesystem promises, review validators.
+
+## `readDisk` — src/review-file-store.ts
+
+Use this function to load the current file after queued writes.
+Inputs: None.
+Dependencies: `readFile`, `parseReviewDrafts`, `path`.
+
+## `filePath` — test/review-file-store.test.ts
+
+Use this function to isolate each file-store test.
+Inputs: None.
+Dependencies: `mkdtemp`, `tmpdir`, `dirs`.
+
+## `ReviewControls` — test/ui-review-io.test.mjs
+
+Use this component to exercise review I/O through StoreProvider.
+Inputs: None.
+Dependencies: `useStore`.

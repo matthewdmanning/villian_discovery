@@ -28,7 +28,7 @@
             },
             {
               "type": "button",
-              "label": "Sync",
+              "label": "Gather data",
               "action": "sync-preview",
               "primary": true
             },
@@ -67,6 +67,21 @@
               "label": "Library priority (highest first; unchecked cards last and fixed)",
               "binds": "libraries"
             }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reviews",
+      "title": "Reviews",
+      "cli": "",
+      "enabled": true,
+      "regions": [
+        {
+          "id": "review-flow",
+          "components": [
+            { "type": "list", "label": "Books available to review" },
+            { "type": "form", "label": "Rating, reaction, book highlights, and written review" }
           ]
         }
       ]

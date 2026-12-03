@@ -1,11 +1,12 @@
 import "@fontsource-variable/fredoka";
 import "@fontsource-variable/nunito";
 import "./panel.css";
-import { BookOpen, Sparkles } from "lucide-react";
+import { ArrowLeft, BookOpen, Sparkles } from "lucide-react";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { StoreProvider, useStore } from "../../ui/src/lib/store.tsx";
 import { useTheme } from "../../ui/src/lib/theme.ts";
+import { Reviews } from "../../ui/src/screens/Reviews.tsx";
 import { SyncScreen } from "../../ui/src/screens/Sync.tsx";
 import { connections, extensionApi, forgetCachedReads, openInLibby } from "./extension-api.ts";
 import { FABLE_SIGN_IN_URL } from "./fable-get.ts";
@@ -109,6 +110,8 @@ export function Connections() {
 
 function Panel() {
   useTheme();
+  const { screen, go, setReviewBook } = useStore();
+  const reviewing = screen === "reviews";
   return (
     <>
       <header className="flex items-start justify-between gap-2 px-2 pt-2">
@@ -123,7 +126,31 @@ function Panel() {
         </a>
       </header>
       <main className="p-2">
-        <SyncScreen openLoan={openInLibby} postReview={postToFable} compactLayout />
+        {reviewing ? (
+          <div className="flex items-center gap-1 mb-2">
+            <h1 className="font-semibold">Reviews</h1>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm btn-square"
+              aria-label="Back to Sync"
+              onClick={() => {
+                setReviewBook(undefined);
+                go("sync");
+              }}
+            >
+              <ArrowLeft aria-hidden="true" className="size-4" />
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="btn btn-ghost btn-sm mb-2" onClick={() => go("reviews")}>
+            Reviews
+          </button>
+        )}
+        {reviewing ? (
+          <Reviews postReview={postToFable} showStepNavigation={false} />
+        ) : (
+          <SyncScreen openLoan={openInLibby} compactLayout />
+        )}
       </main>
     </>
   );
