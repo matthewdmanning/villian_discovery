@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { EMPTY_REVIEW_DRAFT, isReviewPageUrl, libbyIdOf } from "../../../../src/reviews/review-io.ts";
 import { errorMessage } from "../../../../src/shared/util.ts";
 import { type ReviewDraft, useStore } from "../../app/store.tsx";
 import { Stars } from "../../shared/SyncBook.tsx";
 import { copyAndOpen, type PostReview } from "../../shared/SyncReview.tsx";
-import { summarizeBooks } from "../../shared/sync-books.ts";
 import { Panel, Screen } from "../../shared/ui.tsx";
+import {
+  draftFor,
+  effectiveRating,
+  jumpTo,
+  NO_PAGE_MESSAGE,
+  POSTED_MESSAGES,
+  reviewChoices,
+  skipPatch,
+  submitOutcome,
+  toggleChoice,
+} from "./review-flow.ts";
 import {
   AUDIENCE,
   CATEGORIES,
@@ -43,30 +52,9 @@ export function Reviews({
   const [hoverRating, setHoverRating] = useState<number>();
   const [message, setMessage] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
-  const groups = new Map(syncResult?.plan.groups.map((group) => [group.groupId, group]));
-  type BookChoice = { title: string; libbyId: string; pageUrl: string | undefined; rating: number | undefined };
-  const books: BookChoice[] = [];
-  for (const book of summarizeBooks(syncResult?.rows ?? [])) {
-    const group = groups.get(book.groupId);
-    const libbyId = group?.libby.map((entry) => libbyIdOf(entry.bookId)).find(Boolean);
-    if (!libbyId) continue;
-    const pageUrl = group?.fable.map((entry) => entry.pageUrl).find((url) => url && isReviewPageUrl(url));
-    books.push({ title: book.title, libbyId, pageUrl, rating: book.rating });
-  }
-  // Books with a saved draft stay listed after a reload, before data is gathered.
-  for (const saved of Object.values(reviewDrafts)) {
-    if (!books.some((book) => book.libbyId === saved.libbyId))
-      books.push({
-        title: saved.title ?? saved.libbyId,
-        libbyId: saved.libbyId,
-        pageUrl: saved.pageUrl,
-        rating: undefined,
-      });
-  }
+  const books = reviewChoices(syncResult, reviewDrafts);
   const selected = books.find((book) => book.libbyId === reviewBook);
-  const draft = selected
-    ? (reviewDrafts[selected.libbyId] ?? { libbyId: selected.libbyId, ...EMPTY_REVIEW_DRAFT })
-    : { ...EMPTY_REVIEW_DRAFT };
+  const draft = draftFor(selected, reviewDrafts);
   const selectedPage = selected?.libbyId;
   const focusKey = selectedPage ? `${selectedPage}:${step}` : undefined;
   useEffect(() => {
@@ -77,8 +65,7 @@ export function Reviews({
       setReviewDraft(selected.libbyId, { title: selected.title, pageUrl: selected.pageUrl ?? draft.pageUrl, ...patch });
   };
   const toggle = (listField: Extract<ReviewStep, { kind: "multi" }>["field"], value: string) => {
-    const current = draft[listField] ?? [];
-    change({ [listField]: current.includes(value) ? current.filter((item) => item !== value) : [...current, value] });
+    change(toggleChoice(draft, listField, value));
   };
   const choose = (libbyId: string) => {
     setReviewBook(libbyId);
@@ -92,8 +79,7 @@ export function Reviews({
       setStep(0);
       return;
     }
-    if (currentStep && "kind" in currentStep)
-      change({ [currentStep.field]: currentStep.kind === "multi" ? [] : undefined });
+    if (currentStep && "kind" in currentStep) change(skipPatch(currentStep));
     setMessage("");
     setStep(step + 1);
   };
@@ -149,13 +135,9 @@ export function Reviews({
                       type="button"
                       className={`btn btn-sm ${index === step ? "btn-primary" : "btn-ghost"}`}
                       onClick={() => {
-                        if (index > 0 && !(draft.rating ?? selected.rating ?? 0)) {
-                          setStep(0);
-                          setMessage("Choose a star rating to continue.");
-                          return;
-                        }
-                        setMessage("");
-                        setStep(index);
+                        const target = jumpTo(index, Boolean(effectiveRating(draft, selected)));
+                        setStep(target.step);
+                        setMessage(target.message);
                       }}
                     >
                       {index + 1}. {label}
@@ -168,17 +150,19 @@ export function Reviews({
           <form
             onSubmit={async (event) => {
               event.preventDefault();
-              if (step === 0 && !(draft.rating ?? selected.rating ?? 0)) {
-                setMessage("Choose a star rating to continue.");
+              const outcome = submitOutcome({
+                step,
+                stepCount: steps.length,
+                hasRating: Boolean(effectiveRating(draft, selected)),
+                text: draft.text,
+              });
+              if (outcome.kind === "message") {
+                setMessage(outcome.message);
                 return;
               }
               setMessage("");
-              if (step < steps.length - 1) {
+              if (outcome.kind === "next") {
                 setStep(step + 1);
-                return;
-              }
-              if (!draft.text.trim()) {
-                setMessage("Write a review before opening Fable.");
                 return;
               }
               setBusy(true);
@@ -191,19 +175,13 @@ export function Reviews({
                 return;
               }
               if (!(selected.pageUrl ?? draft.pageUrl)) {
-                setMessage("Saved. This book has no Fable page yet, so there is nothing to open.");
+                setMessage(NO_PAGE_MESSAGE);
                 setBusy(false);
                 return;
               }
               try {
                 const result = await postReview(selected.pageUrl ?? draft.pageUrl ?? "", draft.text.trim());
-                setMessage(
-                  {
-                    pasted: "Pasted into Fable's review box. Check it, then post it on Fable.",
-                    copied: "Copied. Paste it into Fable's review box.",
-                    manual: "Could not copy. Copy your review by hand, then paste it into Fable's review box.",
-                  }[result],
-                );
+                setMessage(POSTED_MESSAGES[result]);
               } catch (error) {
                 setMessage(`Could not open Fable: ${errorMessage(error)}`);
               } finally {
@@ -219,10 +197,10 @@ export function Reviews({
                 {showStepNavigation ? (
                   <div>
                     <label htmlFor="review-rating" className="block font-semibold mb-2">
-                      Rating: {draft.rating ?? selected.rating ?? 0} of 5 stars
+                      Rating: {effectiveRating(draft, selected)} of 5 stars
                     </label>
                     <div className="text-4xl mb-3">
-                      <Stars value={draft.rating ?? selected.rating ?? 0} />
+                      <Stars value={effectiveRating(draft, selected)} />
                     </div>
                     <input
                       id="review-rating"
@@ -231,7 +209,7 @@ export function Reviews({
                       min="0"
                       max="5"
                       step="0.25"
-                      value={draft.rating ?? selected.rating ?? 0}
+                      value={effectiveRating(draft, selected)}
                       className="range range-primary w-full"
                       onChange={(event) => change({ rating: Number(event.target.value) })}
                     />
@@ -241,7 +219,7 @@ export function Reviews({
                   <fieldset>
                     <legend className="font-semibold mb-2">Choose a rating</legend>
                     <div className="relative inline-block text-4xl">
-                      <Stars value={hoverRating ?? draft.rating ?? selected.rating ?? 0} />
+                      <Stars value={hoverRating ?? effectiveRating(draft, selected)} />
                       <span className="absolute inset-0 flex">
                         {Array.from({ length: 20 }, (_, index) => {
                           const value = (index + 1) / 4;
@@ -269,7 +247,7 @@ export function Reviews({
                         aria-hidden="true"
                         className="pointer-events-none absolute right-0 bottom-0 rounded bg-base-100 px-1 text-xs font-bold"
                       >
-                        {hoverRating ?? draft.rating ?? selected.rating ?? 0}
+                        {hoverRating ?? effectiveRating(draft, selected)}
                       </span>
                     </div>
                     <p className="text-sm opacity-75">Choose in quarter-star steps.</p>
