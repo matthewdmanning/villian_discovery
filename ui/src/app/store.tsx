@@ -1,9 +1,9 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import type { InputFormat } from "../../../src/borrow/input.ts";
-import { EMPTY_REVIEW_DRAFT, type ReviewDraft, type ReviewDrafts } from "../../../src/reviews/review-io.ts";
-import { errorMessage } from "../../../src/shared/util.ts";
+import type { ReviewDraft } from "../../../src/reviews/review-io.ts";
 import type { SyncField } from "../../../src/sync/sync.ts";
 import type { SyncApplyReport, SyncApprovals, SyncPlan } from "../../../src/sync/sync-plan.ts";
+import { useReviewDrafts } from "../features/reviews/use-review-drafts.ts";
 import { type BookRequest, type BookResult, demoApi, type LibbyCard, type LibraryApi } from "../shared/api.ts";
 import { type Config, type ConfigInput, resolve, setPath } from "../shared/config.ts";
 import { options, type ScreenId, screens } from "../shared/spec.ts";
@@ -20,9 +20,8 @@ export type BookDraft = {
   format: "auto" | InputFormat;
   edits: Record<number, BookDraftEdit>;
 };
-/** How long to wait after the last review edit before saving. */
-export const REVIEW_SAVE_DELAY_MS = 500;
 export type { ReviewDraft } from "../../../src/reviews/review-io.ts";
+export { REVIEW_SAVE_DELAY_MS } from "../features/reviews/use-review-drafts.ts";
 
 interface Store {
   api: LibraryApi;
@@ -95,81 +94,8 @@ export function StoreProvider({ children, api = demoApi }: { children: ReactNode
   const [syncResult, setSyncResult] = useState<Store["syncResult"]>();
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncError, setSyncError] = useState<string>();
-  const [reviewDrafts, setReviewDrafts] = useState<ReviewDrafts>({});
-  const reviewDraftsRef = useRef<ReviewDrafts>({});
-  const reviewWrites = useRef<Promise<void>>(Promise.resolve());
-  const reviewFailure = useRef<string | undefined>(undefined);
-  const [reviewReady, setReviewReady] = useState(false);
-  const [reviewError, setReviewError] = useState<string>();
+  const { reviewDrafts, setReviewDraft, reviewReady, reviewError, flushReviews } = useReviewDrafts(api);
   const [reviewBook, setReviewBook] = useState<string>();
-  const pendingReviews = useRef(new Set<string>());
-  const reviewTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  /** Queue a write for every draft changed since the last save. */
-  const saveReviews = useCallback(() => {
-    clearTimeout(reviewTimer.current);
-    reviewTimer.current = undefined;
-    for (const libbyId of pendingReviews.current) {
-      const draft = reviewDraftsRef.current[libbyId];
-      if (!draft) continue;
-      reviewWrites.current = reviewWrites.current
-        .then(() => api.reviews.write(draft))
-        .then(
-          () => {
-            reviewFailure.current = undefined;
-            setReviewError(undefined);
-          },
-          (error: unknown) => {
-            reviewFailure.current = errorMessage(error);
-            setReviewError(`Could not save review: ${reviewFailure.current}`);
-          },
-        );
-    }
-    pendingReviews.current.clear();
-  }, [api]);
-  const setReviewDraft = useCallback(
-    (libbyId: string, patch: Partial<ReviewDraft>) => {
-      const next: ReviewDraft = {
-        ...EMPTY_REVIEW_DRAFT,
-        ...reviewDraftsRef.current[libbyId],
-        ...patch,
-        libbyId,
-      };
-      reviewDraftsRef.current = { ...reviewDraftsRef.current, [libbyId]: next };
-      setReviewDrafts(reviewDraftsRef.current);
-      // Wait for a pause in typing so one burst of edits is one save.
-      pendingReviews.current.add(libbyId);
-      clearTimeout(reviewTimer.current);
-      reviewTimer.current = setTimeout(saveReviews, REVIEW_SAVE_DELAY_MS);
-    },
-    [saveReviews],
-  );
-  const flushReviews = useCallback(async () => {
-    saveReviews();
-    await reviewWrites.current;
-    if (reviewFailure.current) throw new Error(reviewFailure.current);
-  }, [saveReviews]);
-  // Save pending edits when the store goes away.
-  useEffect(() => saveReviews, [saveReviews]);
-
-  useEffect(() => {
-    let active = true;
-    void api.reviews.read().then(
-      (saved) => {
-        if (!active) return;
-        reviewDraftsRef.current = { ...saved, ...reviewDraftsRef.current };
-        setReviewDrafts(reviewDraftsRef.current);
-        setReviewReady(true);
-      },
-      (error: unknown) => {
-        if (!active) return;
-        setReviewError(`Could not load reviews: ${errorMessage(error)}`);
-        setReviewReady(true);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [api]);
 
   useEffect(() => {
     try {
