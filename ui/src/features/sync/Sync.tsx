@@ -3,10 +3,9 @@ import { useCallback, useState } from "react";
 import { libbyIdOf } from "../../../../src/reviews/review-io.ts";
 import type { SyncField, SyncProvider } from "../../../../src/sync/sync.ts";
 import { SYNC_FALLBACKS } from "../../../../src/sync/sync-config.ts";
-import { editionIsbn } from "../../../../src/sync/sync-editions.ts";
 import { syncDecisionKey } from "../../../../src/sync/sync-plan.ts";
 import { useStore } from "../../app/store.tsx";
-import { DAY_MS, EDITION_FORMAT_LABELS } from "../../shared/format.ts";
+import { EDITION_FORMAT_LABELS } from "../../shared/format.ts";
 import { BookLine, BookSections, ProgressValue, ReadingStatus, Stars } from "../../shared/SyncBook.tsx";
 import { labelForAction } from "../../shared/spec.ts";
 import { type BookSummary, hasValue, LINE_FIELDS, summarizeBooks, toStatusKey } from "../../shared/sync-books.ts";
@@ -16,41 +15,20 @@ import { LibraryCards } from "./LibraryCards.tsx";
 import { PastCheckouts } from "./PastCheckouts.tsx";
 import { APP_NAMES, AppValue, SyncChange } from "./SyncChange.tsx";
 import { SyncSettingsPanel } from "./SyncSettings.tsx";
-import { displaySyncValue as displayValue, SYNC_FIELD_LABELS as labels } from "./sync-format.ts";
+import {
+  displaySyncValue as displayValue,
+  formatEdition,
+  hasExactIsbnMatch,
+  SYNC_FIELD_LABELS as labels,
+  loanTimeLeft,
+} from "./sync-format.ts";
 import { useSync } from "./use-sync.ts";
 
 const TABS = ["Shelf", "Library", "Settings"] as const;
 
 export { toStatusKey } from "../../shared/sync-books.ts";
+export { extractIsbn, hasExactIsbnMatch, loanTimeLeft } from "./sync-format.ts";
 export { summarizeSyncResult } from "./sync-state.ts";
-
-/** Use this function to say how long a loan ending at `expiresAt` has left, counting whole days from `now`. */
-export function loanTimeLeft(expiresAt: string | undefined, now = Date.now()): string | undefined {
-  const end = expiresAt ? Date.parse(expiresAt) : Number.NaN;
-  if (!Number.isFinite(end)) return undefined;
-  const days = Math.ceil((end - now) / DAY_MS);
-  return days <= 0 ? "Due today" : days === 1 ? "1 day left" : `${days} days left`;
-}
-/** Use this function to extract an ISBN from a book snapshot or its provider identifier. Inputs: `book` — snapshot identifiers. Dependencies: None. */
-export function extractIsbn(book: {
-  isbn?: string | undefined;
-  bookId?: string | undefined;
-  workId?: string | undefined;
-}): string | undefined {
-  if (book.isbn) return book.isbn;
-  if (book.bookId?.toLowerCase().startsWith("isbn:")) return book.bookId.slice(5);
-  if (book.workId?.toLowerCase().startsWith("isbn:")) return book.workId.slice(5);
-  return undefined;
-}
-
-/** Use this function to identify an exact ISBN match among candidate editions. Inputs: `book` — source snapshot; `candidates` — possible editions. Dependencies: `extractIsbn`, `editionIsbn`. */
-export function hasExactIsbnMatch(
-  book: { isbn?: string | undefined; bookId?: string | undefined; workId?: string | undefined },
-  candidates: Array<{ isbn?: string | undefined; bookId?: string | undefined; workId?: string | undefined }>,
-): boolean {
-  const bookIsbn = editionIsbn(extractIsbn(book));
-  return Boolean(bookIsbn && candidates.some((candidate) => editionIsbn(extractIsbn(candidate)) === bookIsbn));
-}
 
 /** Use this screen to compare Libby and Fable through the store's API and retain the last successful reconciliation in the store. */
 export function SyncScreen({
@@ -182,23 +160,6 @@ export function SyncScreen({
       rows: [],
     });
   }
-  /** Use this function to label a match-picker `edition` with its title, format, and any author and ISBN. Inputs: `edition` — candidate edition metadata. Dependencies: `EDITION_FORMAT_LABELS`. */
-  const formatEdition = (edition: {
-    title: string;
-    subtitle?: string | undefined;
-    author?: string | undefined;
-    isbn?: string | undefined;
-    format?: keyof typeof EDITION_FORMAT_LABELS | undefined;
-  }) =>
-    [
-      edition.title,
-      edition.subtitle,
-      edition.author && `by ${edition.author}`,
-      edition.format ? EDITION_FORMAT_LABELS[edition.format] : "Format unknown",
-      edition.isbn && `ISBN ${edition.isbn}`,
-    ]
-      .filter(Boolean)
-      .join(" · ");
   const catalogMatches = syncResult?.plan.catalogMatches ?? {};
   const catalogSelections = syncResult?.plan.options.catalogSelections ?? {};
   const matchBookIds = syncResult
