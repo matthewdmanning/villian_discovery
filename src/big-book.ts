@@ -1,5 +1,7 @@
 /** One Big Book API connection shared by its rating and recommendation sources. */
+
 import { z } from "zod";
+import { ProviderError } from "./errors.js";
 
 const book = z.object({
   id: z.number().int().positive(),
@@ -56,15 +58,18 @@ export function createBigBookClient(options: BigBookOptions): BigBookClient {
         signal: AbortSignal.timeout(options.timeoutMs ?? 5_000),
       });
     } catch {
-      throw new Error("Big Book API could not be reached.");
+      throw new ProviderError("Big Book API could not be reached.");
     }
-    if (response.status === 402) throw new Error("Big Book API daily quota is exhausted.");
-    if (response.status === 429) throw new Error("Big Book API is rate limiting requests; try again later.");
-    if (!response.ok) throw new Error(`Big Book API returned HTTP ${response.status}.`);
+    if (response.status === 401 || response.status === 403) {
+      throw new ProviderError("Big Book API rejected the key; check BIG_BOOK_API_KEY.");
+    }
+    if (response.status === 402) throw new ProviderError("Big Book API daily quota is exhausted.");
+    if (response.status === 429) throw new ProviderError("Big Book API is rate limiting requests; try again later.");
+    if (!response.ok) throw new ProviderError(`Big Book API returned HTTP ${response.status}.`);
     try {
       return await response.json();
     } catch {
-      throw new Error(invalid);
+      throw new ProviderError(invalid);
     }
   };
 
@@ -75,13 +80,13 @@ export function createBigBookClient(options: BigBookOptions): BigBookClient {
     url.searchParams.set("group-results", "false");
     const invalid = "Big Book API returned invalid book data.";
     const results = search.safeParse(await getJson(url, invalid));
-    if (!results.success) throw new Error(invalid);
+    if (!results.success) throw new ProviderError(invalid);
     const first = results.data.books[0]?.[0];
     if (!first) return null;
     const parsed = book.safeParse(first);
-    if (!parsed.success) throw new Error(invalid);
+    if (!parsed.success) throw new ProviderError(invalid);
     if (parsed.data.identifiers?.isbn_13 && parsed.data.identifiers.isbn_13 !== isbn) {
-      throw new Error("Big Book API returned a mismatched ISBN.");
+      throw new ProviderError("Big Book API returned a mismatched ISBN.");
     }
     return parsed.data;
   };
@@ -103,7 +108,7 @@ export function createBigBookClient(options: BigBookOptions): BigBookClient {
       url.searchParams.set("number", String(count));
       const invalid = "Big Book API returned invalid recommendation data.";
       const parsed = similar.safeParse(await getJson(url, invalid));
-      if (!parsed.success) throw new Error(invalid);
+      if (!parsed.success) throw new ProviderError(invalid);
       return parsed.data.similar_books;
     },
   };

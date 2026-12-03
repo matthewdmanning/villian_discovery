@@ -1,5 +1,7 @@
 /** Ask several independent providers about one ISBN and keep each provider's answer separate. */
+
 import { canonicalIsbn } from "./book-metadata.js";
+import { ProviderError } from "./errors.js";
 
 export interface IsbnResult {
   source: string;
@@ -13,7 +15,8 @@ export interface IsbnSource<I, R extends IsbnResult> {
 
 /**
  * Query every source with the canonical ISBN-13. A source that fails, or answers for another source or
- * book, is left out without hiding the others. When no source succeeds, the error names every reason.
+ * book, is left out without hiding the others. When no source succeeds, the error names every reason and is
+ * a ProviderError, unless every source rejected the input for the same reason.
  */
 export function createSourceSocket<I, R extends IsbnResult>(
   label: string,
@@ -36,12 +39,14 @@ export function createSourceSocket<I, R extends IsbnResult>(
       const result = outcome.value;
       if (!result) continue;
       if (result.source === sources[index]!.id && result.isbn === isbn) results.push(result);
-      else failures.push(new Error(`${label} source ${sources[index]!.id} returned a mismatched book.`));
+      else failures.push(new ProviderError(`${label} source ${sources[index]!.id} returned a mismatched book.`));
     }
     if (failures.length && failures.length === sources.length) {
       if (failures.length === 1) throw failures[0];
       const reasons = [...new Set(failures.map((error) => (error instanceof Error ? error.message : String(error))))];
-      throw new Error(`${label} sources could not be reached: ${reasons.join(" ")}`);
+      // Every source rejected the same input, such as a bad count: report it once, as the caller's mistake.
+      if (reasons.length === 1 && !failures.some((error) => error instanceof ProviderError)) throw failures[0];
+      throw new ProviderError(`${label} sources could not be reached: ${reasons.join(" ")}`);
     }
     return results;
   };

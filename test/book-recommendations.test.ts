@@ -4,6 +4,7 @@ import {
   createBigBookRecommendationSource,
   createBookRecommendationSocket,
 } from "../src/book-recommendations.js";
+import { ProviderError } from "../src/errors.js";
 import { createRecombeeRecommendationSource } from "../src/recombee.js";
 
 const ISBN = "9780593135204";
@@ -86,6 +87,16 @@ describe("Big Book recommendations", () => {
 });
 
 describe("book recommendation socket", () => {
+  it("reports a bad count once, as an input error, when every provider rejects it", async () => {
+    const bigBook = createBigBookRecommendationSource({ apiKey: "secret", fetch: vi.fn() });
+    const recombee = createRecombeeRecommendationSource({ client: { send: vi.fn() }, scenario: "related-books" });
+    const error = await createBookRecommendationSocket([bigBook, recombee])
+      .byIsbn(ISBN, { count: 0 })
+      .catch((caught: unknown) => caught);
+    expect(error).not.toBeInstanceOf(ProviderError);
+    expect(error).toHaveProperty("message", "Recommendation count must be 1–100.");
+  });
+
   it("collects Big Book and Recombee results through one interface", async () => {
     const bigBook = createBigBookRecommendationSource({
       apiKey: "secret",

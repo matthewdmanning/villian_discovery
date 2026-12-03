@@ -1,9 +1,11 @@
 /** Read ratings and related books from a user's own Recombee catalog. */
+
 import { ApiClient, errors, requests } from "recombee-api-client";
 import { z } from "zod";
 import { canonicalIsbn } from "./book-metadata.js";
 import type { BookRatingSource } from "./book-ratings.js";
 import type { BookRecommendationSource } from "./book-recommendations.js";
+import { ProviderError } from "./errors.js";
 
 const itemIdPattern = /^[A-Za-z0-9_:@.-]+$/;
 const ratingsSchema = z.array(z.object({ itemId: z.string(), rating: z.number().min(-1).max(1) }));
@@ -53,12 +55,12 @@ function itemForIsbn(value: string, options: RecombeeOptions): { isbn: string; i
 
 function requestError(error: unknown): never {
   if (error instanceof errors.ResponseError && (error.statusCode === 401 || error.statusCode === 403)) {
-    throw new Error("Recombee denied the request; check the database token and scenario.");
+    throw new ProviderError("Recombee denied the request; check the database token and scenario.");
   }
   if (error instanceof errors.ResponseError && error.statusCode === 429) {
-    throw new Error("Recombee is rate limiting requests; try again later.");
+    throw new ProviderError("Recombee is rate limiting requests; try again later.");
   }
-  throw new Error("Recombee could not be reached.");
+  throw new ProviderError("Recombee could not be reached.");
 }
 
 /** Average recorded item ratings; Recombee's -1–1 scores become the socket's 0–1 scale. */
@@ -77,9 +79,9 @@ export function createRecombeeRatingSource(options: RecombeeOptions): BookRating
         requestError(error);
       }
       const ratings = ratingsSchema.safeParse(data);
-      if (!ratings.success) throw new Error("Recombee returned invalid rating data.");
+      if (!ratings.success) throw new ProviderError("Recombee returned invalid rating data.");
       if (ratings.data.some((entry) => entry.itemId !== itemId)) {
-        throw new Error("Recombee returned ratings for another item.");
+        throw new ProviderError("Recombee returned ratings for another item.");
       }
       if (!ratings.data.length) return null;
       const average = ratings.data.reduce((sum, entry) => sum + entry.rating, 0) / ratings.data.length;
@@ -122,7 +124,7 @@ export function createRecombeeRecommendationSource(options: RecombeeRecommendati
         requestError(error);
       }
       const parsed = recommendationsSchema.safeParse(data);
-      if (!parsed.success) throw new Error("Recombee returned invalid recommendations.");
+      if (!parsed.success) throw new ProviderError("Recombee returned invalid recommendations.");
       const items = parsed.data.recomms.map(({ id, values }) => {
         const title = typeof values?.title === "string" ? values.title.trim() : "";
         const itemIsbn =

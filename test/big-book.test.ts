@@ -42,6 +42,14 @@ describe("shared Big Book client", () => {
     expect(searches(fetch)).toBe(2);
   });
 
+  it("explains a rejected key without exposing it", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response(null, { status: 401 }));
+    const error = await createBigBookClient({ apiKey: "secret", fetch })
+      .bookByIsbn(ISBN)
+      .catch((caught: unknown) => caught);
+    expect(error).toHaveProperty("message", "Big Book API rejected the key; check BIG_BOOK_API_KEY.");
+  });
+
   it("does not reuse a failed lookup", async () => {
     const fetch = vi
       .fn<typeof globalThis.fetch>()

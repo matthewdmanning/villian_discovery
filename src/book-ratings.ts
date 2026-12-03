@@ -1,7 +1,9 @@
 /** Ratings, and any published written reviews, from independent, interchangeable book services. */
+
 import { z } from "zod";
 import { type BigBookSourceOptions, bigBookClientFrom } from "./big-book.js";
 import { canonicalIsbn } from "./book-metadata.js";
+import { ProviderError } from "./errors.js";
 import { createSourceSocket } from "./source-socket.js";
 
 export interface PublishedReview {
@@ -84,7 +86,7 @@ export function createOpenLibraryRatingSource(options: OpenLibraryRatingOptions 
   const getJson = async (url: URL): Promise<unknown | null> => {
     const now = Date.now();
     const delay = Math.max(0, nextRequestAt - now);
-    if (delay > (options.maxWaitMs ?? 10_000)) throw new Error("Open Library is busy; try again shortly.");
+    if (delay > (options.maxWaitMs ?? 10_000)) throw new ProviderError("Open Library is busy; try again shortly.");
     nextRequestAt = now + delay + (options.minIntervalMs ?? 1_100);
     if (delay) await new Promise<void>((resolve) => setTimeout(resolve, delay));
     let response: Response;
@@ -96,15 +98,15 @@ export function createOpenLibraryRatingSource(options: OpenLibraryRatingOptions 
         signal: AbortSignal.timeout(options.timeoutMs ?? 5_000),
       });
     } catch {
-      throw new Error("Open Library could not be reached.");
+      throw new ProviderError("Open Library could not be reached.");
     }
     if (response.status === 404) return null;
-    if (response.status === 429) throw new Error("Open Library is rate limiting requests; try again later.");
-    if (!response.ok) throw new Error(`Open Library returned HTTP ${response.status}.`);
+    if (response.status === 429) throw new ProviderError("Open Library is rate limiting requests; try again later.");
+    if (!response.ok) throw new ProviderError(`Open Library returned HTTP ${response.status}.`);
     try {
       return await response.json();
     } catch {
-      throw new Error("Open Library returned invalid rating data.");
+      throw new ProviderError("Open Library returned invalid rating data.");
     }
   };
   return {
@@ -115,19 +117,19 @@ export function createOpenLibraryRatingSource(options: OpenLibraryRatingOptions 
       const editionData = await getJson(new URL(`https://openlibrary.org/isbn/${isbn}.json`));
       if (editionData === null) return null;
       const edition = openLibraryEdition.safeParse(editionData);
-      if (!edition.success) throw new Error("Open Library returned invalid edition data.");
+      if (!edition.success) throw new ProviderError("Open Library returned invalid edition data.");
       if (edition.data.isbn_13 && !edition.data.isbn_13.includes(isbn)) {
-        throw new Error("Open Library returned a mismatched ISBN.");
+        throw new ProviderError("Open Library returned a mismatched ISBN.");
       }
       const work = edition.data.works?.[0]?.key;
       if (!work) return null;
       const ratingData = await getJson(new URL(`https://openlibrary.org${work}/ratings.json`));
       if (ratingData === null) return null;
       const parsed = openLibraryRatings.safeParse(ratingData);
-      if (!parsed.success) throw new Error("Open Library returned invalid rating data.");
+      if (!parsed.success) throw new ProviderError("Open Library returned invalid rating data.");
       const { average, count } = parsed.data.summary;
       if (!count) return null;
-      if (average === null) throw new Error("Open Library returned invalid rating data.");
+      if (average === null) throw new ProviderError("Open Library returned invalid rating data.");
       return { source: "open-library", isbn, title: edition.data.title, rating: { average: average / 5, count } };
     },
   };

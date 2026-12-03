@@ -20,6 +20,7 @@ import { bookSourcesFromEnv, createBookRoutes } from "./book-routes.js";
 import { type ConfigInput, configFromEnv, mergeConfig, parseConfig } from "./config.js";
 import { type BrowserSession, openBrowserSession, openSite } from "./discovery/browser.js";
 import { browserGet, type FableGet, LIBRARY_URL, waitForLogin } from "./discovery/export-lists.js";
+import { ProviderError } from "./errors.js";
 import { createClients } from "./index.js";
 import type { BookRequest } from "./input.js";
 import { LibbyClient } from "./libby-client.js";
@@ -241,7 +242,9 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   try {
     send(200, await route(await body(request)));
   } catch (error) {
-    send(400, { error: error instanceof Error ? error.message : "Request failed" });
+    send(error instanceof ProviderError ? error.status : 400, {
+      error: error instanceof Error ? error.message : "Request failed",
+    });
   }
 }
 

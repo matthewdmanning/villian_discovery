@@ -5,6 +5,7 @@ import {
   createBookRatingSocket,
   createOpenLibraryRatingSource,
 } from "../src/book-ratings.js";
+import { ProviderError } from "../src/errors.js";
 
 const ISBN = "9780593135204";
 const ISBN10 = "0593135202";
@@ -72,6 +73,17 @@ describe("Big Book rating source", () => {
     await expect(source.byIsbn(ISBN)).rejects.toThrow("invalid book data");
     await expect(source.byIsbn(ISBN)).rejects.toThrow("invalid book data");
     expect(() => createBigBookRatingSource({ apiKey: "  " })).toThrow("BIG_BOOK_API_KEY");
+    expect(fetch).toHaveBeenCalledTimes(4);
+  });
+
+  it("reports outside failures as ProviderError and bad input as a plain error", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response(null, { status: 503 }));
+    const bigBook = createBigBookRatingSource({ apiKey: "secret", fetch });
+    const openLibrary = createOpenLibraryRatingSource({ fetch, minIntervalMs: 0 });
+    await expect(bigBook.byIsbn(ISBN)).rejects.toBeInstanceOf(ProviderError);
+    await expect(openLibrary.byIsbn(ISBN)).rejects.toBeInstanceOf(ProviderError);
+    const error = await bigBook.byIsbn("bad isbn").catch((caught: unknown) => caught);
+    expect(error).not.toBeInstanceOf(ProviderError);
   });
 });
 
@@ -243,6 +255,29 @@ describe("book rating socket", () => {
       { source: "working", isbn: ISBN },
     ]);
     await expect(createBookRatingSocket([wrongBook]).byIsbn(ISBN)).rejects.toThrow("mismatched book");
+  });
+
+  it("marks provider failures as ProviderError and keeps input errors as they are", async () => {
+    const failing = (id: string, error: Error): BookRatingSource => ({
+      id,
+      byIsbn: async () => {
+        throw error;
+      },
+    });
+    const outage = createBookRatingSocket([
+      failing("a", new ProviderError("A is down.")),
+      failing("b", new ProviderError("B is down.")),
+    ]);
+    await expect(outage.byIsbn(ISBN)).rejects.toBeInstanceOf(ProviderError);
+    const badInput = createBookRatingSocket([
+      failing("a", new Error("Bad input.")),
+      failing("b", new Error("Bad input.")),
+    ]);
+    const error = await badInput.byIsbn(ISBN).catch((caught: unknown) => caught);
+    expect(error).not.toBeInstanceOf(ProviderError);
+    expect(error).toHaveProperty("message", "Bad input.");
+    const mixed = createBookRatingSocket([failing("a", new Error("Bad input.")), failing("b", new Error("Offline."))]);
+    await expect(mixed.byIsbn(ISBN)).rejects.toBeInstanceOf(ProviderError);
   });
 
   it("rejects an invalid ISBN before asking any provider", async () => {

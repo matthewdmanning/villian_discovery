@@ -1,6 +1,7 @@
 import { errors, requests } from "recombee-api-client";
 import { describe, expect, it } from "vitest";
 import { createBookRatingSocket } from "../src/book-ratings.js";
+import { ProviderError } from "../src/errors.js";
 import {
   createRecombeeClient,
   createRecombeeRatingSource,
@@ -80,6 +81,7 @@ describe("Recombee requests", () => {
     await expect(failingWith(status(429)).byIsbn(ISBN)).rejects.toThrow("rate limiting");
     await expect(failingWith(status(500)).byIsbn(ISBN)).rejects.toThrow("could not be reached");
     await expect(failingWith(() => new Error("socket hang up")).byIsbn(ISBN)).rejects.toThrow("could not be reached");
+    await expect(failingWith(status(500)).byIsbn(ISBN)).rejects.toBeInstanceOf(ProviderError);
   });
 
   it("uses the ISBN-13 as the default item ID and applies the timeout", async () => {

@@ -23,6 +23,12 @@ export class HttpError extends LibbyError {
   }
 }
 
+/** An outside book service failed or answered with unusable data; the local server answers 502. */
+export class ProviderError extends LibbyError {
+  override name = "ProviderError";
+  readonly status = 502;
+}
+
 export class ConfigError extends LibbyError {
   override name = "ConfigError";
 }
