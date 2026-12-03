@@ -459,7 +459,7 @@ Use this component below the checkouts: past loans not on the Shelf now, each wi
 Inputs: `data`, `error`, `loading`, `reload`, `checkedOut` - current Libby title IDs; `fable` - Fable snapshots.
 Dependencies: `normalizeTitle`, `normalizeName`, `toStatusKey`.
 
-## `FableReview`, `copyAndOpen` - ui/src/features/reviews/SyncReview.tsx
+## `FableReview`, `copyAndOpen` - ui/src/shared/SyncReview.tsx
 
 Use this component in a book's pulldown: a one-row, growing review box and **Post to Fable**, which calls `post(pageUrl, text)` and says whether the text was pasted, only copied, or must be copied by hand. The parent keeps the draft (store `reviewDrafts`, by page URL), so it survives the Shelf unmounting. `copyAndOpen` is the default outside the extension.
 Inputs: `title`, `pageUrl`, `post`, `draft`, `onDraft`.

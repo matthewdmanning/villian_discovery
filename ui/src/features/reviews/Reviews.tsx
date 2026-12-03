@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { isReviewPageUrl, libbyIdOf } from "../../../../src/reviews/review-io.ts";
 import { type ReviewDraft, useStore } from "../../app/store.tsx";
 import { Stars } from "../../shared/SyncBook.tsx";
+import { copyAndOpen, type PostReview } from "../../shared/SyncReview.tsx";
 import { summarizeBooks } from "../../shared/sync-books.ts";
 import { Panel, Screen } from "../../shared/ui.tsx";
 import {
@@ -15,7 +16,6 @@ import {
   SPICE,
   STEPS,
 } from "./reviews-config.ts";
-import { copyAndOpen, type PostReview } from "./SyncReview.tsx";
 
 /** Compose a review for a matched Fable book. */
 export function Reviews({

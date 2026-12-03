@@ -12,8 +12,8 @@ import {
   Sun,
 } from "lucide-react";
 import { type ComponentType, lazy, Suspense } from "react";
-import type { PostReview } from "../features/reviews/SyncReview.tsx";
 import { Shelf } from "../features/shelf/Shelf.tsx";
+import type { PostReview } from "../shared/SyncReview.tsx";
 import { options, type ScreenId, screens } from "../shared/spec.ts";
 import { compact } from "../shared/ui.tsx";
 import { useStore } from "./store.tsx";
