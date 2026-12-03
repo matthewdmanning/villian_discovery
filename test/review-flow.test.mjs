@@ -164,3 +164,108 @@ describe("skipping and failed saves", () => {
     for (const step of [...STEPS, ...EXTENSION_STEPS]) expect(step.title).toBeTruthy();
   });
 });
+
+describe("review screen details", () => {
+  const pageDraft = (extra = {}) => saved("77", { pageUrl: "https://fable.co/book/piranesi", rating: 4, ...extra });
+  const toLastStep = async () => {
+    await click(button("Piranesi"));
+    for (let i = 0; i < 4; i++) await click(button("Next"));
+  };
+
+  it("unticks a choice that is clicked twice", async () => {
+    await mountReviews(reviewApi({ 77: pageDraft() }));
+    await click(button("Piranesi"));
+    await click(button("Next"));
+    await click(button("Next"));
+    const box = container.querySelector('input[value="Writing"]');
+    await click(box);
+    expect(container.querySelector('input[value="Writing"]').checked).toBe(true);
+    await click(container.querySelector('input[value="Writing"]'));
+    expect(container.querySelector('input[value="Writing"]').checked).toBe(false);
+  });
+
+  it("returns to the book list", async () => {
+    await mountReviews(reviewApi({ 77: pageDraft() }));
+    await click(button("Piranesi"));
+    await click(button("← All books"));
+    expect(button("Piranesi")).toBeTruthy();
+  });
+
+  it("sends the reader back to Rating when a later step is chosen without one", async () => {
+    await mountReviews(reviewApi({ 77: saved("77") }));
+    await click(button("Piranesi"));
+    await click(button("3. Highlights"));
+    expect(container.textContent).toContain("Choose a star rating to continue.");
+    expect(container.textContent).toContain("How would you rate it?");
+  });
+
+  it("asks for text before opening Fable", async () => {
+    const postReview = vi.fn(async () => "pasted");
+    await mountReviews(reviewApi({ 77: pageDraft() }), { postReview });
+    await toLastStep();
+    await click(button("Open review in Fable"));
+    expect(container.textContent).toContain("Write a review before opening Fable.");
+    expect(postReview).not.toHaveBeenCalled();
+  });
+
+  it("shows the reason when Fable cannot be opened", async () => {
+    const postReview = vi.fn(async () => {
+      throw new Error("No tab");
+    });
+    await mountReviews(reviewApi({ 77: pageDraft() }), { postReview });
+    await toLastStep();
+    await typeReview("Fine.");
+    await click(button("Open review in Fable"));
+    expect(container.textContent).toContain("Could not open Fable: No tab");
+  });
+
+  it("previews the star under the pointer in the extension rating", async () => {
+    await mountReviews(reviewApi({ 77: pageDraft() }), { showStepNavigation: false });
+    await click(button("Piranesi"));
+    const label = container.querySelector('input[name="rating"]').closest("label");
+    await act(async () => label.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
+    await act(async () => label.dispatchEvent(new MouseEvent("mouseout", { bubbles: true })));
+    expect(container.querySelector('input[name="rating"]:checked').value).toBe("4");
+  });
+
+  it("leaves a book out of the list when it has no Libby id", async () => {
+    const previewSync = vi.fn(async (options) => {
+      const plan = await demoApi.previewSync(options);
+      return {
+        ...plan,
+        groups: plan.groups.map((group) => ({
+          ...group,
+          libby: group.libby.map((book) => ({ ...book, bookId: "other:1" })),
+        })),
+      };
+    });
+    await mount({ ...reviewApi(), previewSync });
+    await until(() => container.textContent.includes("Dune"));
+    expect(container.textContent).toContain("Dune");
+    expect([...container.querySelectorAll("button")].some((el) => el.textContent.startsWith("Review "))).toBe(false);
+  });
+});
+
+describe("review loading and navigation", () => {
+  it("shows why saved reviews could not be loaded and still lets the reader start", async () => {
+    const api = {
+      ...demoApi,
+      reviews: {
+        read: async () => {
+          throw new Error("Unreadable");
+        },
+        write: async () => {},
+      },
+    };
+    await mountReviews(api);
+    expect(container.textContent).toContain("Could not load reviews: Unreadable");
+    expect(container.textContent).toContain("Choose a book");
+  });
+
+  it("jumps to a chosen step once a rating exists", async () => {
+    await mountReviews(reviewApi({ 77: saved("77", { rating: 4 }) }));
+    await click(button("Piranesi"));
+    await click(button("3. Highlights"));
+    expect(container.textContent).toContain("What stood out?");
+  });
+});

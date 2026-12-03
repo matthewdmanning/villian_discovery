@@ -1,6 +1,6 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createReviewFileStore } from "../src/review-file-store.js";
 import type { ReviewDraft } from "../src/review-io.js";
@@ -129,5 +129,51 @@ describe("review draft rules", () => {
     const { parseReviewDraft } = await import("../src/review-io.js");
     expect(parseReviewDraft(draft)).toEqual(draft);
     expect(parseReviewDraft(JSON.parse(JSON.stringify(parseReviewDraft(draft))))).toEqual(draft);
+  });
+});
+
+describe("review input checks", () => {
+  const base = { libbyId: "42", didNotFinish: false, highlights: [], audience: [], text: "" };
+  it("rejects each malformed field with a clear error", async () => {
+    const { parseReviewDraft, parseReviewDrafts } = await import("../src/review-io.js");
+    expect(() => parseReviewDraft({ ...base, pageUrl: "https://example.com/book/x" })).toThrow("Fable book URL");
+    expect(() => parseReviewDraft({ ...base, pageUrl: "not a url" })).toThrow("Fable book URL");
+    expect(() => parseReviewDraft({ ...base, title: 5 })).toThrow("Invalid review draft");
+    expect(() => parseReviewDraft({ ...base, spice: 5 })).toThrow("Invalid review draft");
+    expect(() => parseReviewDraft({ ...base, plot: "Twists" })).toThrow("Invalid review draft");
+    expect(() => parseReviewDraft({ ...base, plot: [1] })).toThrow("Invalid review draft");
+    expect(() => parseReviewDraft({ ...base, text: 3 })).toThrow("Invalid review draft");
+    expect(() => parseReviewDraft(null)).toThrow("Invalid review draft");
+    expect(() => parseReviewDraft([])).toThrow("Invalid review draft");
+    expect(() => parseReviewDrafts([])).toThrow("Invalid review collection");
+  });
+
+  it("leaves out a draft stored under a different Libby id", async () => {
+    const { parseReviewDrafts } = await import("../src/review-io.js");
+    expect(parseReviewDrafts({ 7: base, 42: base })).toEqual({ 42: base });
+  });
+});
+
+describe("review file errors", () => {
+  it("reports a read error that is not a missing file", async () => {
+    const path = await filePath();
+    await mkdir(path, { recursive: true });
+    await expect(createReviewFileStore(path).read()).rejects.toThrow();
+  });
+
+  it("removes its temporary file and reports the error when the save fails", async () => {
+    const path = await filePath();
+    await mkdir(path, { recursive: true });
+    await expect(createReviewFileStore(path).write(draft)).rejects.toThrow();
+    expect((await readdir(dirname(path))).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+  });
+});
+
+describe("review file shape", () => {
+  it("reports a stored file that is not a collection", async () => {
+    const path = await filePath();
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, "[]");
+    await expect(createReviewFileStore(path).read()).rejects.toThrow("Invalid review collection");
   });
 });
