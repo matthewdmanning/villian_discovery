@@ -168,6 +168,20 @@ describe("Open Library rating source", () => {
       expect(fetch).toHaveBeenCalledTimes(3);
       await expect(lookups).resolves.toEqual([null, null, null]);
     });
+
+    it("fails at once instead of queueing past the longest wait", async () => {
+      vi.useFakeTimers();
+      const fetch = vi
+        .fn<typeof globalThis.fetch>()
+        .mockImplementation(async () => new Response(null, { status: 404 }));
+      const source = createOpenLibraryRatingSource({ fetch, minIntervalMs: 1_000, maxWaitMs: 1_000 });
+      const first = source.byIsbn(ISBN);
+      const second = source.byIsbn(ISBN);
+      await expect(source.byIsbn(ISBN)).rejects.toThrow("Open Library is busy");
+      await vi.advanceTimersByTimeAsync(1_000);
+      await expect(Promise.all([first, second])).resolves.toEqual([null, null]);
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
   });
 });
 

@@ -73,6 +73,8 @@ export interface OpenLibraryRatingOptions {
   timeoutMs?: number;
   /** Open Library asks unidentified clients to stay at or below one request per second. */
   minIntervalMs?: number;
+  /** A request that would wait longer than this for its turn fails at once instead. Default 10 seconds. */
+  maxWaitMs?: number;
   userAgent?: string;
 }
 
@@ -82,6 +84,7 @@ export function createOpenLibraryRatingSource(options: OpenLibraryRatingOptions 
   const getJson = async (url: URL): Promise<unknown | null> => {
     const now = Date.now();
     const delay = Math.max(0, nextRequestAt - now);
+    if (delay > (options.maxWaitMs ?? 10_000)) throw new Error("Open Library is busy; try again shortly.");
     nextRequestAt = now + delay + (options.minIntervalMs ?? 1_100);
     if (delay) await new Promise<void>((resolve) => setTimeout(resolve, delay));
     let response: Response;
