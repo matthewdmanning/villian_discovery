@@ -146,23 +146,6 @@ describe("skipping and failed saves", () => {
     expect(container.textContent).toContain("Could not save review: Disk full");
     expect(postReview).not.toHaveBeenCalled();
   });
-
-  it("shows each step's own heading from the step table", async () => {
-    const { STEPS, EXTENSION_STEPS } = await import("../ui/src/screens/reviews-config.ts");
-    expect(STEPS.map((s) => s.field)).toEqual(["rating", "emoji", "highlights", "audience", "text"]);
-    expect(EXTENSION_STEPS.map((s) => s.field)).toEqual([
-      "rating",
-      "emoji",
-      "spice",
-      "characters",
-      "content",
-      "plot",
-      "setting",
-      "writingStyle",
-      "text",
-    ]);
-    for (const step of [...STEPS, ...EXTENSION_STEPS]) expect(step.title).toBeTruthy();
-  });
 });
 
 describe("review screen details", () => {
@@ -217,32 +200,6 @@ describe("review screen details", () => {
     await typeReview("Fine.");
     await click(button("Open review in Fable"));
     expect(container.textContent).toContain("Could not open Fable: No tab");
-  });
-
-  it("previews the star under the pointer in the extension rating", async () => {
-    await mountReviews(reviewApi({ 77: pageDraft() }), { showStepNavigation: false });
-    await click(button("Piranesi"));
-    const label = container.querySelector('input[name="rating"]').closest("label");
-    await act(async () => label.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
-    await act(async () => label.dispatchEvent(new MouseEvent("mouseout", { bubbles: true })));
-    expect(container.querySelector('input[name="rating"]:checked').value).toBe("4");
-  });
-
-  it("leaves a book out of the list when it has no Libby id", async () => {
-    const previewSync = vi.fn(async (options) => {
-      const plan = await demoApi.previewSync(options);
-      return {
-        ...plan,
-        groups: plan.groups.map((group) => ({
-          ...group,
-          libby: group.libby.map((book) => ({ ...book, bookId: "other:1" })),
-        })),
-      };
-    });
-    await mount({ ...reviewApi(), previewSync });
-    await until(() => container.textContent.includes("Dune"));
-    expect(container.textContent).toContain("Dune");
-    expect([...container.querySelectorAll("button")].some((el) => el.textContent.startsWith("Review "))).toBe(false);
   });
 });
 

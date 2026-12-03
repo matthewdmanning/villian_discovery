@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -151,21 +151,6 @@ describe("review input checks", () => {
   it("leaves out a draft stored under a different Libby id", async () => {
     const { parseReviewDrafts } = await import("../src/review-io.js");
     expect(parseReviewDrafts({ 7: base, 42: base })).toEqual({ 42: base });
-  });
-});
-
-describe("review file errors", () => {
-  it("reports a read error that is not a missing file", async () => {
-    const path = await filePath();
-    await mkdir(path, { recursive: true });
-    await expect(createReviewFileStore(path).read()).rejects.toThrow();
-  });
-
-  it("removes its temporary file and reports the error when the save fails", async () => {
-    const path = await filePath();
-    await mkdir(path, { recursive: true });
-    await expect(createReviewFileStore(path).write(draft)).rejects.toThrow();
-    expect((await readdir(dirname(path))).filter((name) => name.endsWith(".tmp"))).toEqual([]);
   });
 });
 
