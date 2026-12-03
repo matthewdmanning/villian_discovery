@@ -1,4 +1,32 @@
-import type { SyncApplyReport, SyncPlan } from "../../../../src/sync/sync-plan.ts";
+import type { SyncApplyReport, SyncApprovals, SyncOperation, SyncPlan } from "../../../../src/sync/sync-plan.ts";
+import { isAppConflict } from "./sync-format.ts";
+
+/** Use this function to list the selected operations that have not yet been applied successfully. */
+export function remainingOperations(
+  operations: SyncOperation[],
+  review: SyncApprovals,
+  report?: Pick<SyncApplyReport, "outcomes">,
+): SyncOperation[] {
+  return operations.filter(
+    (operation) =>
+      review.selected.includes(operation.id) &&
+      !report?.outcomes.some((outcome) => outcome.operationId === operation.id && outcome.status === "success"),
+  );
+}
+
+/** Use this function to choose which operations the Shelf shows: conflicts and additions, or everything when the user asks, with removals first. */
+export function visibleSyncOperations(operations: SyncOperation[], showNonConflicting: boolean): SyncOperation[] {
+  return operations
+    .filter((operation) => showNonConflicting || isAppConflict(operation) || operation.create)
+    .sort((left, right) => Number(right.removal) - Number(left.removal));
+}
+
+/** Use this function to tell whether a selected operation is blocked or removes data without explicit removal approval. */
+export function lacksApproval(remaining: SyncOperation[], review: SyncApprovals): boolean {
+  return remaining.some(
+    (operation) => operation.blocked || (operation.removal && !review.removals.includes(operation.id)),
+  );
+}
 
 /** Use plan counts, not provider payloads, to describe a completed preview or apply in plain language. */
 export function summarizeSyncResult(

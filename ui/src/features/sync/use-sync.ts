@@ -3,8 +3,7 @@ import { errorMessage } from "../../../../src/shared/util.ts";
 import { SYNC_FALLBACKS, type SyncSettings } from "../../../../src/sync/sync-config.ts";
 import type { SyncApprovals, SyncPreviewOptions } from "../../../../src/sync/sync-plan.ts";
 import { useStore } from "../../app/store.tsx";
-import { isAppConflict } from "./sync-format.ts";
-import { summarizeSyncResult } from "./sync-state.ts";
+import { lacksApproval, remainingOperations, summarizeSyncResult, visibleSyncOperations } from "./sync-state.ts";
 
 export function useSync() {
   const {
@@ -117,21 +116,10 @@ export function useSync() {
     }
   }
 
-  const remaining =
-    syncResult?.plan.operations.filter(
-      (operation) =>
-        review.selected.includes(operation.id) &&
-        !syncResult.report?.outcomes.some(
-          (outcome) => outcome.operationId === operation.id && outcome.status === "success",
-        ),
-    ) ?? [];
   const operations = syncResult?.plan.operations ?? [];
-  const visibleOperations = operations
-    .filter((operation) => settings?.showNonConflicting === "yes" || isAppConflict(operation) || operation.create)
-    .sort((left, right) => Number(right.removal) - Number(left.removal));
-  const missingApproval = remaining.some(
-    (operation) => operation.blocked || (operation.removal && !review.removals.includes(operation.id)),
-  );
+  const remaining = remainingOperations(operations, review, syncResult?.report);
+  const visibleOperations = visibleSyncOperations(operations, settings?.showNonConflicting === "yes");
+  const missingApproval = lacksApproval(remaining, review);
 
   /** Use this function to select or clear several operations at once, such as every line change for one book. */
   function selectOperations(ids: string[], checked: boolean) {
