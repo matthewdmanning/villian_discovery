@@ -2,7 +2,15 @@ import { Tag, X } from "lucide-react";
 import { type MouseEvent, useEffect, useId, useRef, useState } from "react";
 import type { ListQuery, TagGroups } from "../../../../src/libby/libby-lists.ts";
 import type { LibbyTag } from "../../../../src/libby/libby-tags-cache.ts";
-import { toggleTag, unionTags } from "./list-query.ts";
+import { unionTags } from "./list-query.ts";
+import {
+  addEmptyGroup,
+  addTag,
+  displayGroups,
+  removeGroup,
+  removeSimpleTag,
+  removeTagFromGroup,
+} from "./tag-groups.ts";
 
 type QueryFieldsProps = {
   tags: LibbyTag[];
@@ -34,7 +42,7 @@ export function QueryFields({ tags, query, boolean, onChange }: QueryFieldsProps
         ] as const
       ).map(([label, key]) => {
         const groups = query[key];
-        const displayGroups = groups.length ? groups : [[]];
+
         const setGroups = (next: TagGroups) => onChange({ ...query, [key]: next });
         const selected = unionTags(groups);
 
@@ -44,7 +52,7 @@ export function QueryFields({ tags, query, boolean, onChange }: QueryFieldsProps
             {!tags.length && <p className="text-sm opacity-70">No tags</p>}
             {boolean ? (
               <>
-                {displayGroups.map((group, index) => (
+                {displayGroups(groups).map((group, index) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: groups have no independent component state.
                   <div key={index} className="space-y-2 rounded-field bg-base-200 p-2">
                     {index > 0 && <p className="text-sm font-semibold">OR</p>}
@@ -52,9 +60,7 @@ export function QueryFields({ tags, query, boolean, onChange }: QueryFieldsProps
                     <SelectedTags
                       tags={tags}
                       selected={group}
-                      onRemove={(id) =>
-                        setGroups(groups.map((value, i) => (i === index ? toggleTag(value, id) : value)))
-                      }
+                      onRemove={(id) => setGroups(removeTagFromGroup(groups, index, id))}
                     />
                     <PickerButton
                       label={label}
@@ -68,18 +74,14 @@ export function QueryFields({ tags, query, boolean, onChange }: QueryFieldsProps
                       <button
                         type="button"
                         className="btn btn-ghost btn-sm min-h-11"
-                        onClick={() => setGroups(groups.filter((_, i) => i !== index))}
+                        onClick={() => setGroups(removeGroup(groups, index))}
                       >
                         Remove group
                       </button>
                     )}
                   </div>
                 ))}
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => setGroups([...displayGroups, []])}
-                >
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setGroups(addEmptyGroup(groups))}>
                   Add OR group
                 </button>
               </>
@@ -88,10 +90,7 @@ export function QueryFields({ tags, query, boolean, onChange }: QueryFieldsProps
                 <SelectedTags
                   tags={tags}
                   selected={selected}
-                  onRemove={(id) => {
-                    const next = toggleTag(selected, id);
-                    setGroups(key === "includes" ? [next] : next.length ? next.map((tag) => [tag]) : [[]]);
-                  }}
+                  onRemove={(id) => setGroups(removeSimpleTag(key, groups, id))}
                 />
                 <PickerButton
                   label={label}
@@ -111,17 +110,9 @@ export function QueryFields({ tags, query, boolean, onChange }: QueryFieldsProps
           id={pickerId}
           label={picker.key === "includes" ? "Includes" : "Exclude"}
           tags={tags.filter((tag) => !used.has(tag.uuid))}
-          onSelect={(id) => {
-            const groups = query[picker.key];
-            const index = boolean ? picker.group : 0;
-            const next =
-              !boolean && picker.key === "excludes"
-                ? [...groups.filter((group) => group.length), [id]]
-                : groups.length
-                  ? groups.map((group, i) => (i === index ? [...group, id] : group))
-                  : [[id]];
-            onChange({ ...query, [picker.key]: next });
-          }}
+          onSelect={(id) =>
+            onChange({ ...query, [picker.key]: addTag(picker.key, query[picker.key], id, boolean, picker.group) })
+          }
           onClose={closePicker}
         />
       )}
