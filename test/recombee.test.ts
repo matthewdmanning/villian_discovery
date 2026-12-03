@@ -54,12 +54,55 @@ describe("Recombee catalog ratings", () => {
     const mismatch = createRecombeeRatingSource({
       client: { send: async () => [{ itemId: "other", rating: 0.5 }] },
     });
-    await expect(mismatch.byIsbn(ISBN)).rejects.toThrow("invalid rating data");
+    await expect(mismatch.byIsbn(ISBN)).rejects.toThrow("another item");
     const unsafe = createRecombeeRatingSource({
       client: { send: async () => [] },
       itemIdForIsbn: () => "../other",
     });
     await expect(unsafe.byIsbn(ISBN)).rejects.toThrow("item ID is invalid");
+  });
+});
+
+describe("Recombee requests", () => {
+  const failingWith = (error: (request: requests.Request) => unknown) =>
+    createRecombeeRatingSource({
+      client: {
+        send: async (request) => {
+          throw error(request);
+        },
+      },
+    });
+
+  it("maps auth, rate limit and other failures to clear messages", async () => {
+    const status = (code: number) => (request: requests.Request) =>
+      new errors.ResponseError(request as unknown as Request, code, "error");
+    await expect(failingWith(status(401)).byIsbn(ISBN)).rejects.toThrow("check the database token");
+    await expect(failingWith(status(429)).byIsbn(ISBN)).rejects.toThrow("rate limiting");
+    await expect(failingWith(status(500)).byIsbn(ISBN)).rejects.toThrow("could not be reached");
+    await expect(failingWith(() => new Error("socket hang up")).byIsbn(ISBN)).rejects.toThrow("could not be reached");
+  });
+
+  it("uses the ISBN-13 as the default item ID and applies the timeout", async () => {
+    const sent: requests.Request[] = [];
+    const source = createRecombeeRatingSource({
+      client: {
+        send: async (request) => {
+          sent.push(request);
+          return [];
+        },
+      },
+      timeoutMs: 1_234,
+    });
+    await source.byIsbn(ISBN10);
+    expect((sent[0] as requests.ListItemRatings).itemId).toBe(ISBN);
+    expect(sent[0]!.timeout).toBe(1_234);
+  });
+
+  it("creates a client from trimmed settings without contacting Recombee", () => {
+    expect(createRecombeeClient({ databaseId: " db ", privateToken: " token ", region: "us-west" })).toHaveProperty(
+      "send",
+    );
+    expect(() => createRecombeeClient({ databaseId: " ", privateToken: "token" })).toThrow("database ID");
   });
 });
 
