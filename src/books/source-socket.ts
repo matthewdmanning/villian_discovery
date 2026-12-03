@@ -1,6 +1,7 @@
 /** Ask several independent providers about one ISBN and keep each provider's answer separate. */
 
 import { ProviderError } from "../shared/errors.js";
+import { errorMessage } from "../shared/util.js";
 import { canonicalIsbn } from "./book-metadata.js";
 
 export interface IsbnResult {
@@ -43,7 +44,7 @@ export function createSourceSocket<I, R extends IsbnResult>(
     }
     if (failures.length && failures.length === sources.length) {
       if (failures.length === 1) throw failures[0];
-      const reasons = [...new Set(failures.map((error) => (error instanceof Error ? error.message : String(error))))];
+      const reasons = [...new Set(failures.map((error) => errorMessage(error)))];
       // Every source rejected the same input, such as a bad count: report it once, as the caller's mistake.
       if (reasons.length === 1 && !failures.some((error) => error instanceof ProviderError)) throw failures[0];
       throw new ProviderError(`${label} sources could not be reached: ${reasons.join(" ")}`);

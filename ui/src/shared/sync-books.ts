@@ -39,12 +39,13 @@ function summarize(rows: SyncField[]): BookSummary {
   const rating = current("rating");
   const started = typeof progress === "number" && progress > 0;
   const statusValue = current("readingStatus");
+  const statusKey = toStatusKey(statusValue);
   const status: StatusKey =
-    statusValue === "finished" || current("finished") === true
+    statusKey === "finished" || current("finished") === true
       ? "finished"
-      : statusValue === "currently-reading" || (statusValue === undefined && current("checkedOut") === true && started)
+      : statusKey === "progress" || (statusValue === undefined && current("checkedOut") === true && started)
         ? "progress"
-        : statusValue === "dnf" || statusValue === "did-not-finish" || started
+        : statusKey === "dnf" || started
           ? "dnf"
           : "unopened";
   return {

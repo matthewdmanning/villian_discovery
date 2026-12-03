@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { extractIsbn, hasExactIsbnMatch, normalizeIsbn, toStatusKey } from "../../ui/src/features/sync/Sync.tsx";
+import { editionIsbn } from "../../src/sync/sync-editions.ts";
+import { extractIsbn, hasExactIsbnMatch, toStatusKey } from "../../ui/src/features/sync/Sync.tsx";
 
 describe("book matcher exact ISBN match", () => {
   it("normalizes ISBN-10 to ISBN-13 and matches candidate", () => {
     // 0593135202 -> 9780593135204
-    expect(normalizeIsbn("0593135202")).toBe("9780593135204");
-    expect(normalizeIsbn("978-0-593-13520-4")).toBe("9780593135204");
+    expect(editionIsbn("0593135202")).toBe("9780593135204");
+    expect(editionIsbn("978-0-593-13520-4")).toBe("9780593135204");
 
     const book = { title: "Project Hail Mary", isbn: "0593135202" };
     const candidates = [{ title: "Project Hail Mary", isbn: "978-0-593-13520-4" }];

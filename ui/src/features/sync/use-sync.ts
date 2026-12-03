@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { errorMessage } from "../../../../src/shared/util.ts";
 import { SYNC_FALLBACKS, type SyncSettings } from "../../../../src/sync/sync-config.ts";
 import type { SyncApprovals, SyncPreviewOptions } from "../../../../src/sync/sync-plan.ts";
 import { useStore } from "../../app/store.tsx";
@@ -75,7 +76,7 @@ export function useSync() {
         },
       });
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
+      setError(errorMessage(failure));
     } finally {
       setGathering(false);
       setBusy(false);
@@ -110,7 +111,7 @@ export function useSync() {
       const report = await api.applySync(syncResult.plan.id, review);
       setSyncResult({ ...syncResult, report });
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
+      setError(errorMessage(failure));
     } finally {
       setBusy(false);
     }

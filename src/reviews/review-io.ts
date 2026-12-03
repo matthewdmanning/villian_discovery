@@ -23,6 +23,14 @@ export interface ReviewDraft {
 /** Draft fields that hold a list of chosen labels, in one place so callers do not repeat them. */
 export const REVIEW_LIST_FIELDS = ["characters", "content", "plot", "setting", "writingStyle"] as const;
 
+/** The fields of a draft that has no answers yet; add `libbyId` to make a draft. */
+export const EMPTY_REVIEW_DRAFT: Omit<ReviewDraft, "libbyId"> = {
+  didNotFinish: false,
+  highlights: [],
+  audience: [],
+  text: "",
+};
+
 export type ReviewDrafts = Record<string, ReviewDraft>;
 
 /** Read every saved draft and replace one book's draft without disturbing other books. */

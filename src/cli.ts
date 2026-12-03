@@ -22,6 +22,7 @@ import {
 import { LibbyClient } from "./libby/libby-client.js";
 import { LibbyError } from "./shared/errors.js";
 import { createLogger } from "./shared/logger.js";
+import { errorMessage } from "./shared/util.js";
 
 const DEFAULT_CONFIG = "libby.config.json";
 
@@ -269,6 +270,6 @@ async function writeReport(path: string, results: BookResult[]) {
 }
 
 program.parseAsync(process.argv).catch((e: unknown) => {
-  process.stderr.write(`error: ${e instanceof Error ? e.message : String(e)}\n`);
+  process.stderr.write(`error: ${errorMessage(e)}\n`);
   process.exitCode = 2;
 });

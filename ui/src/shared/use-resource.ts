@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { errorMessage as messageOf } from "../../../src/shared/util.ts";
 
 export type ResourceOptions = {
   /** Keep the last loaded value while reloading and after a failed reload. Default: clear it. */
@@ -25,8 +26,7 @@ type State<T> = Pick<Resource<T>, "data" | "error" | "loading">;
 
 /** Turn a rejection reason into a non-empty message. */
 export function errorMessage(reason: unknown): string {
-  const message = reason instanceof Error ? reason.message : String(reason);
-  return message || "Unknown error";
+  return messageOf(reason) || "Unknown error";
 }
 
 /**

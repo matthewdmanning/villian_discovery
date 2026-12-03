@@ -1,11 +1,12 @@
 import { Ban, Check, CircleCheck, CircleX, RefreshCw } from "lucide-react";
 import { useCallback, useState } from "react";
-import { isbn13 } from "../../../../src/borrow/matcher.ts";
 import { libbyIdOf } from "../../../../src/reviews/review-io.ts";
 import type { SyncField, SyncProvider } from "../../../../src/sync/sync.ts";
 import { SYNC_FALLBACKS } from "../../../../src/sync/sync-config.ts";
+import { editionIsbn } from "../../../../src/sync/sync-editions.ts";
 import { syncDecisionKey } from "../../../../src/sync/sync-plan.ts";
 import { useStore } from "../../app/store.tsx";
+import { DAY_MS, EDITION_FORMAT_LABELS } from "../../shared/format.ts";
 import { BookLine, BookSections, ProgressValue, ReadingStatus, Stars } from "../../shared/SyncBook.tsx";
 import { labelForAction } from "../../shared/spec.ts";
 import { type BookSummary, hasValue, LINE_FIELDS, summarizeBooks, toStatusKey } from "../../shared/sync-books.ts";
@@ -19,7 +20,6 @@ import { displaySyncValue as displayValue, SYNC_FIELD_LABELS as labels } from ".
 import { useSync } from "./use-sync.ts";
 
 const TABS = ["Shelf", "Library", "Settings"] as const;
-const DAY_MS = 86_400_000;
 
 export { toStatusKey } from "../../shared/sync-books.ts";
 export { summarizeSyncResult } from "./sync-state.ts";
@@ -43,18 +43,13 @@ export function extractIsbn(book: {
   return undefined;
 }
 
-/** Use this function to normalize ISBN-10 or ISBN-13 values before exact edition matching. Inputs: `isbn` — raw ISBN text. Dependencies: `isbn13`. */
-export function normalizeIsbn(isbn?: string): string | undefined {
-  return isbn ? isbn13(isbn) : undefined;
-}
-
-/** Use this function to identify an exact ISBN match among candidate editions. Inputs: `book` — source snapshot; `candidates` — possible editions. Dependencies: `extractIsbn`, `normalizeIsbn`. */
+/** Use this function to identify an exact ISBN match among candidate editions. Inputs: `book` — source snapshot; `candidates` — possible editions. Dependencies: `extractIsbn`, `editionIsbn`. */
 export function hasExactIsbnMatch(
   book: { isbn?: string | undefined; bookId?: string | undefined; workId?: string | undefined },
   candidates: Array<{ isbn?: string | undefined; bookId?: string | undefined; workId?: string | undefined }>,
 ): boolean {
-  const bookIsbn = normalizeIsbn(extractIsbn(book));
-  return Boolean(bookIsbn && candidates.some((candidate) => normalizeIsbn(extractIsbn(candidate)) === bookIsbn));
+  const bookIsbn = editionIsbn(extractIsbn(book));
+  return Boolean(bookIsbn && candidates.some((candidate) => editionIsbn(extractIsbn(candidate)) === bookIsbn));
 }
 
 /** Use this screen to compare Libby and Fable through the store's API and retain the last successful reconciliation in the store. */
@@ -187,20 +182,19 @@ export function SyncScreen({
       rows: [],
     });
   }
-  const formatLabels = { audiobook: "Audiobook", ebook: "Ebook", print: "Physical book", magazine: "Magazine" };
-  /** Use this function to label a match-picker `edition` with its title, format, and any author and ISBN. Inputs: `edition` — candidate edition metadata. Dependencies: `formatLabels`. */
+  /** Use this function to label a match-picker `edition` with its title, format, and any author and ISBN. Inputs: `edition` — candidate edition metadata. Dependencies: `EDITION_FORMAT_LABELS`. */
   const formatEdition = (edition: {
     title: string;
     subtitle?: string | undefined;
     author?: string | undefined;
     isbn?: string | undefined;
-    format?: keyof typeof formatLabels | undefined;
+    format?: keyof typeof EDITION_FORMAT_LABELS | undefined;
   }) =>
     [
       edition.title,
       edition.subtitle,
       edition.author && `by ${edition.author}`,
-      edition.format ? formatLabels[edition.format] : "Format unknown",
+      edition.format ? EDITION_FORMAT_LABELS[edition.format] : "Format unknown",
       edition.isbn && `ISBN ${edition.isbn}`,
     ]
       .filter(Boolean)
@@ -420,7 +414,7 @@ export function SyncScreen({
                         <div className="min-w-0">
                           <span>
                             Match {book.title} by {book.author ?? "Unknown author"}
-                            {book.format && ` · ${formatLabels[book.format]}`}
+                            {book.format && ` · ${EDITION_FORMAT_LABELS[book.format]}`}
                             {book.isbn && ` · ISBN ${book.isbn}`}
                           </span>
                         </div>
@@ -431,7 +425,7 @@ export function SyncScreen({
                     <label key={bookId} className="flex flex-col gap-2 text-sm font-semibold">
                       <span>
                         Match {book.title} by {book.author ?? "Unknown author"}
-                        {book.format && ` · ${formatLabels[book.format]}`}
+                        {book.format && ` · ${EDITION_FORMAT_LABELS[book.format]}`}
                         {book.isbn && ` · ISBN ${book.isbn}`}
                       </span>
                       <select

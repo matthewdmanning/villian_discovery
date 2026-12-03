@@ -13,6 +13,7 @@ import {
   type SyncPlan,
   type SyncPreviewOptions,
 } from "../../../src/sync/sync-plan.ts";
+import { DAY_MS } from "./format.ts";
 import { DEMO_SYNC_SNAPSHOTS } from "./sync-demo-data.ts";
 import { loadUserSyncSettings, saveUserSyncSettings } from "./sync-settings.ts";
 
@@ -43,8 +44,7 @@ function demoAdapter(provider: "libby" | "fable"): SyncAdapter {
       // Demo loans always have nine days left.
       if (provider === "libby")
         for (const book of books)
-          if (book.fields.checkedOut?.value === true)
-            book.expiresAt = new Date(Date.now() + 9 * 86_400_000).toISOString();
+          if (book.fields.checkedOut?.value === true) book.expiresAt = new Date(Date.now() + 9 * DAY_MS).toISOString();
       return books;
     },
     async write(owner, operation, assertCurrent) {

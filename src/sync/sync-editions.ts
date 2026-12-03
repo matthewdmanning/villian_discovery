@@ -3,6 +3,11 @@ import { isbn13 } from "../borrow/matcher.js";
 import { LOOKUP_CONCURRENCY, mapLimit } from "../shared/map-limit.js";
 import { type BookSnapshot, formatsCompatible } from "./sync.js";
 
+/** Use this function to normalize an edition ISBN-10 or ISBN-13 to ISBN-13 before exact edition matching; unlike `normalizeIsbn` in `borrow/input`, it does not keep ISBN-10 form. */
+export function editionIsbn(isbn?: string): string | undefined {
+  return isbn ? isbn13(isbn) : undefined;
+}
+
 /** Work IDs set by `linkEditions` start with this, so checks can tell them from provider data. */
 export const EDITION_WORK_PREFIX = "editions:";
 

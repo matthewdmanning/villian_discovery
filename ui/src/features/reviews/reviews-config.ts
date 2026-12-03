@@ -1,5 +1,4 @@
 import type { REVIEW_LIST_FIELDS } from "../../../../src/reviews/review-io.ts";
-import type { ReviewDraft } from "../../app/store.tsx";
 
 export const EMOJIS = [
   ["😍", "Loved it"],
@@ -94,4 +93,3 @@ export const CATEGORIES = {
   Setting: ["Immersive", "Atmospheric", "Detailed", "Imaginary", "Historical", "Contemporary"],
   "Writing Style": ["Lyrical", "Easy to read", "Descriptive", "Engaging", "Complex", "Humorous"],
 } as const;
-export const EMPTY: Omit<ReviewDraft, "libbyId"> = { didNotFinish: false, highlights: [], audience: [], text: "" };

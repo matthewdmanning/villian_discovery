@@ -9,3 +9,8 @@ export type StripUndefined<T> = {
 export function stripUndefined<T extends object>(o: T): StripUndefined<T> {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as StripUndefined<T>;
 }
+
+/** Message of a thrown value: `Error#message`, else its string form. */
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

@@ -1,4 +1,5 @@
 import type { SyncOperation } from "../../../../src/sync/sync-plan.ts";
+import { hasValue } from "../../shared/sync-books.ts";
 
 export const SYNC_FIELD_LABELS: Record<string, string> = {
   readingProgress: "Progress",
@@ -20,6 +21,5 @@ export function displaySyncValue(value: unknown, field: string): string {
 
 /** Use this function to tell whether a change overwrites a different value the destination app already holds. */
 export function isAppConflict({ before }: SyncOperation): boolean {
-  const value = before?.value;
-  return value !== undefined && value !== null && value !== "" && !(Array.isArray(value) && !value.length);
+  return hasValue(before?.value);
 }

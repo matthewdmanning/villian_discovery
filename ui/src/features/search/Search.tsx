@@ -4,6 +4,7 @@ import type { BookRequest } from "../../../../src/borrow/input.ts";
 import { mediaNarrators } from "../../../../src/borrow/matcher.ts";
 import { useStore } from "../../app/store.tsx";
 import type { Match } from "../../shared/api.ts";
+import { FORMAT_LABELS, formatLabel } from "../../shared/format.ts";
 import { screen } from "../../shared/spec.ts";
 import { dash, Empty, Panel, Screen } from "../../shared/ui.tsx";
 import { errorMessage, useResource } from "../../shared/use-resource.ts";
@@ -169,8 +170,6 @@ function CatalogResults({ matches }: { matches: Match[] }) {
   const formats = [
     ...new Set(matches.map((m) => m.media.type?.id?.toLowerCase()).filter((type): type is string => Boolean(type))),
   ];
-  const formatLabel = (type: string) =>
-    type === "ebook" ? "Ebook" : type === "audiobook" ? "Audiobook" : type === "magazine" ? "Magazine" : type;
   const updateFilter = (patch: Partial<SearchFilters>) => setFilters((current) => ({ ...current, ...patch }));
 
   return matches.length ? (
@@ -258,11 +257,9 @@ function CatalogResults({ matches }: { matches: Match[] }) {
                   const type = m.media.type?.id?.toLowerCase();
                   const narrators = type === "audiobook" ? mediaNarrators(m.media) : [];
                   const format =
-                    type === "ebook"
-                      ? "Ebook"
-                      : type === "audiobook"
-                        ? "Audiobook"
-                        : (m.media.type?.name ?? m.media.type?.id ?? "Unknown format");
+                    type === "ebook" || type === "audiobook"
+                      ? FORMAT_LABELS[type]
+                      : (m.media.type?.name ?? m.media.type?.id ?? "Unknown format");
                   const color =
                     type === "ebook"
                       ? "border-format-ebook bg-format-ebook/15"

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { isReviewPageUrl, libbyIdOf } from "../../../../src/reviews/review-io.ts";
+import { EMPTY_REVIEW_DRAFT, isReviewPageUrl, libbyIdOf } from "../../../../src/reviews/review-io.ts";
+import { errorMessage } from "../../../../src/shared/util.ts";
 import { type ReviewDraft, useStore } from "../../app/store.tsx";
 import { Stars } from "../../shared/SyncBook.tsx";
 import { copyAndOpen, type PostReview } from "../../shared/SyncReview.tsx";
@@ -9,7 +10,6 @@ import {
   AUDIENCE,
   CATEGORIES,
   EMOJIS,
-  EMPTY,
   EXTENSION_STEPS,
   HIGHLIGHTS,
   type ReviewStep,
@@ -64,7 +64,9 @@ export function Reviews({
       });
   }
   const selected = books.find((book) => book.libbyId === reviewBook);
-  const draft = selected ? (reviewDrafts[selected.libbyId] ?? { libbyId: selected.libbyId, ...EMPTY }) : { ...EMPTY };
+  const draft = selected
+    ? (reviewDrafts[selected.libbyId] ?? { libbyId: selected.libbyId, ...EMPTY_REVIEW_DRAFT })
+    : { ...EMPTY_REVIEW_DRAFT };
   const selectedPage = selected?.libbyId;
   const focusKey = selectedPage ? `${selectedPage}:${step}` : undefined;
   useEffect(() => {
@@ -184,7 +186,7 @@ export function Reviews({
               try {
                 await flushReviews();
               } catch (error) {
-                setMessage(`Could not save review: ${error instanceof Error ? error.message : String(error)}`);
+                setMessage(`Could not save review: ${errorMessage(error)}`);
                 setBusy(false);
                 return;
               }
@@ -203,7 +205,7 @@ export function Reviews({
                   }[result],
                 );
               } catch (error) {
-                setMessage(`Could not open Fable: ${error instanceof Error ? error.message : String(error)}`);
+                setMessage(`Could not open Fable: ${errorMessage(error)}`);
               } finally {
                 setBusy(false);
               }

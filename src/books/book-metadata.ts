@@ -6,7 +6,7 @@
  */
 import { z } from "zod";
 import { normalizeIsbn } from "../borrow/input.js";
-import { stripUndefined } from "../shared/util.js";
+import { errorMessage, stripUndefined } from "../shared/util.js";
 
 export type BookMetadataSourceId = "open-library" | "google-books";
 
@@ -318,7 +318,7 @@ export function createBookMetadata(
             if (book?.authors.length) return book;
             incomplete ??= book;
           } catch (error) {
-            errors.push(error instanceof Error ? error.message : String(error));
+            errors.push(errorMessage(error));
           }
         }
         if (incomplete) return incomplete;
@@ -334,7 +334,7 @@ export function createBookMetadata(
           try {
             return await source.editions(canonical);
           } catch (error) {
-            errors.push(error instanceof Error ? error.message : String(error));
+            errors.push(errorMessage(error));
           }
         }
         throw new Error(errors.join(" "));

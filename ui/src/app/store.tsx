@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { InputFormat } from "../../../src/borrow/input.ts";
-import type { ReviewDraft, ReviewDrafts } from "../../../src/reviews/review-io.ts";
+import { EMPTY_REVIEW_DRAFT, type ReviewDraft, type ReviewDrafts } from "../../../src/reviews/review-io.ts";
+import { errorMessage } from "../../../src/shared/util.ts";
 import type { SyncField } from "../../../src/sync/sync.ts";
 import type { SyncApplyReport, SyncApprovals, SyncPlan } from "../../../src/sync/sync-plan.ts";
 import { type BookRequest, type BookResult, demoApi, type LibbyCard, type LibraryApi } from "../shared/api.ts";
@@ -118,7 +119,7 @@ export function StoreProvider({ children, api = demoApi }: { children: ReactNode
             setReviewError(undefined);
           },
           (error: unknown) => {
-            reviewFailure.current = error instanceof Error ? error.message : String(error);
+            reviewFailure.current = errorMessage(error);
             setReviewError(`Could not save review: ${reviewFailure.current}`);
           },
         );
@@ -128,10 +129,7 @@ export function StoreProvider({ children, api = demoApi }: { children: ReactNode
   const setReviewDraft = useCallback(
     (libbyId: string, patch: Partial<ReviewDraft>) => {
       const next: ReviewDraft = {
-        didNotFinish: false,
-        highlights: [],
-        audience: [],
-        text: "",
+        ...EMPTY_REVIEW_DRAFT,
         ...reviewDraftsRef.current[libbyId],
         ...patch,
         libbyId,
@@ -164,7 +162,7 @@ export function StoreProvider({ children, api = demoApi }: { children: ReactNode
       },
       (error: unknown) => {
         if (!active) return;
-        setReviewError(`Could not load reviews: ${error instanceof Error ? error.message : String(error)}`);
+        setReviewError(`Could not load reviews: ${errorMessage(error)}`);
         setReviewReady(true);
       },
     );

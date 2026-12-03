@@ -14,6 +14,7 @@ import { LOOKUP_CONCURRENCY, mapLimit } from "../shared/map-limit.js";
 import { fetchAllPages } from "../shared/pagination.js";
 import type { MediaFormat, ShelfItem, SyncResponse, ThunderMedia } from "../shared/types.js";
 import { type BookSnapshot, type SnapshotField, syncEditionScore } from "./sync.js";
+import { editionIsbn } from "./sync-editions.js";
 import type { FableCatalogMatch, SyncAdapter } from "./sync-plan.js";
 
 /** One Fable list entry: the book with the user's reading data, plus the entry's note. */
@@ -227,8 +228,7 @@ async function searchFableBooks(
 ): Promise<FableCatalogMatch[]> {
   const search = async (q: string) =>
     (await get<{ books?: FableSearchBook[] }>("/api/search", { q, type: "book" })).books ?? [];
-  const normalizeIsbn = (value: string | undefined) => value && isbn13(value);
-  const isbn = normalizeIsbn(book.isbn);
+  const isbn = editionIsbn(book.isbn);
   const fullTitle = normalizeTitle(book.title, false);
   const author = book.author && normalizeName(book.author, true);
   const [byIsbn, byTitle] = await Promise.all([
@@ -250,7 +250,7 @@ async function searchFableBooks(
     const format = fableBookFormat(candidate);
     const subtitle =
       typeof candidate.subtitle === "string" && candidate.subtitle.trim() ? candidate.subtitle : undefined;
-    const sameIsbn = isbn && isbn === normalizeIsbn(candidateIsbn);
+    const sameIsbn = isbn && isbn === editionIsbn(candidateIsbn);
     const score = syncEditionScore(book, {
       title: candidate.title,
       format,
