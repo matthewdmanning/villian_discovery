@@ -2,8 +2,8 @@
 import { ApiClient, errors, requests } from "recombee-api-client";
 import { z } from "zod";
 import { canonicalIsbn } from "./book-metadata.js";
+import type { BookRatingSource } from "./book-ratings.js";
 import type { BookRecommendationSource } from "./book-recommendations.js";
-import type { BookReviewSource } from "./book-reviews.js";
 
 const itemIdPattern = /^[A-Za-z0-9_:@.-]+$/;
 const ratingsSchema = z.array(z.object({ itemId: z.string(), rating: z.number().min(-1).max(1) }));
@@ -62,7 +62,7 @@ function requestError(error: unknown): never {
 }
 
 /** Average recorded item ratings; Recombee's -1–1 scores become the socket's 0–1 scale. */
-export function createRecombeeReviewSource(options: RecombeeOptions): BookReviewSource {
+export function createRecombeeRatingSource(options: RecombeeOptions): BookRatingSource {
   return {
     id: "recombee",
     async byIsbn(value) {
