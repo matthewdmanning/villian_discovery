@@ -2,12 +2,11 @@ import { BookOpen, FileUp, Play, Sparkles } from "lucide-react";
 import { type DragEvent, useMemo, useRef, useState } from "react";
 import type { InputFormat } from "../../../../src/borrow/input.ts";
 import { ActionSchema, MediaTypeSchema } from "../../../../src/libby/config.ts";
-import { stripUndefined } from "../../../../src/shared/util.ts";
 import { type BookDraftEdit, useStore } from "../../app/store.tsx";
 import type { BookRequest } from "../../shared/api.ts";
 import { screen } from "../../shared/spec.ts";
 import { ConfirmRun, dash, Empty, Panel, Screen, sz } from "../../shared/ui.tsx";
-import { parseBookDraft } from "./books.ts";
+import { applyEdits, editRow, parseBookDraft } from "./books.ts";
 
 const parts = screen("books")?.regions.flatMap((r) => r.components) ?? [];
 const textareaLabel = parts.find((c) => c.type === "textarea")?.label ?? "One book per line";
@@ -30,14 +29,9 @@ export function Books() {
     () => parseBookDraft(draft.text, draft.format, draft.fileName),
     [draft.text, draft.format, draft.fileName],
   );
-  const bookRows = parsed.books.map((b, index) => ({
-    book: stripUndefined({ ...b, ...draft.edits[index] }) as BookRequest,
-    index,
-    key: `${b.raw}-${index}`,
-  }));
-  const books = bookRows.map(({ book }) => book);
-  const edit = (index: number, patch: BookDraftEdit) =>
-    setDraft({ edits: { ...draft.edits, [index]: { ...draft.edits[index], ...patch } } });
+  const books = applyEdits(parsed.books, draft.edits);
+  const bookRows = parsed.books.map((b, index) => ({ book: books[index]!, index, key: `${b.raw}-${index}` }));
+  const edit = (index: number, patch: BookDraftEdit) => setDraft({ edits: editRow(draft.edits, index, patch) });
 
   async function readFile(f: File) {
     setDraft({ fileName: f.name, text: await f.text() });
