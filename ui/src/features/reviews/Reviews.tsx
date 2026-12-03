@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { errorMessage } from "../../../../src/shared/util.ts";
 import { type ReviewDraft, useStore } from "../../app/store.tsx";
 import { Stars } from "../../shared/SyncBook.tsx";
 import { copyAndOpen, type PostReview } from "../../shared/SyncReview.tsx";
@@ -8,8 +7,6 @@ import {
   draftFor,
   effectiveRating,
   jumpTo,
-  NO_PAGE_MESSAGE,
-  POSTED_MESSAGES,
   reviewChoices,
   skipPatch,
   submitOutcome,
@@ -25,6 +22,7 @@ import {
   SPICE,
   STEPS,
 } from "./reviews-config.ts";
+import { useReviewSubmit } from "./use-review-submit.ts";
 
 /** Compose a review for a matched Fable book. */
 export function Reviews({
@@ -48,9 +46,9 @@ export function Reviews({
   const steps = showStepNavigation ? STEPS : EXTENSION_STEPS;
   const currentStep = steps[step];
   const field = currentStep?.field;
-  const [busy, setBusy] = useState(false);
   const [hoverRating, setHoverRating] = useState<number>();
   const [message, setMessage] = useState("");
+  const { busy, send } = useReviewSubmit({ flushReviews, postReview, setMessage });
   const heading = useRef<HTMLHeadingElement>(null);
   const books = reviewChoices(syncResult, reviewDrafts);
   const selected = books.find((book) => book.libbyId === reviewBook);
@@ -165,28 +163,7 @@ export function Reviews({
                 setStep(step + 1);
                 return;
               }
-              setBusy(true);
-              setMessage("");
-              try {
-                await flushReviews();
-              } catch (error) {
-                setMessage(`Could not save review: ${errorMessage(error)}`);
-                setBusy(false);
-                return;
-              }
-              if (!(selected.pageUrl ?? draft.pageUrl)) {
-                setMessage(NO_PAGE_MESSAGE);
-                setBusy(false);
-                return;
-              }
-              try {
-                const result = await postReview(selected.pageUrl ?? draft.pageUrl ?? "", draft.text.trim());
-                setMessage(POSTED_MESSAGES[result]);
-              } catch (error) {
-                setMessage(`Could not open Fable: ${errorMessage(error)}`);
-              } finally {
-                setBusy(false);
-              }
+              await send(selected, draft);
             }}
           >
             <h2 ref={heading} tabIndex={-1} className="font-display text-2xl font-bold mb-4">
