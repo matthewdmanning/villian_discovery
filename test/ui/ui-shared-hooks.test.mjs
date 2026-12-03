@@ -4,6 +4,7 @@ import { act, createElement } from "../../ui/node_modules/react/index.js";
 import { createRoot } from "../../ui/node_modules/react-dom/client.js";
 import { moveItem, useReorder } from "../../ui/src/shared/use-reorder.ts";
 import { errorMessage, useResource } from "../../ui/src/shared/use-resource.ts";
+import { useRun } from "../../ui/src/shared/use-run.ts";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -176,5 +177,41 @@ describe("useResource", () => {
   it("never reports an empty error message", () => {
     expect(errorMessage(new Error(""))).toBe("Unknown error");
     expect(errorMessage("plain")).toBe("plain");
+  });
+});
+
+describe("useRun", () => {
+  function Probe() {
+    hook = useRun();
+    return null;
+  }
+
+  it("is busy while the request runs and clear afterwards", async () => {
+    await act(async () => root.render(createElement(Probe)));
+    const request = deferred();
+    let finished;
+    await act(async () => {
+      finished = hook.run(() => request.promise);
+    });
+    expect(hook.busy).toBe(true);
+    await act(async () => {
+      request.resolve();
+      await finished;
+    });
+    expect(hook.busy).toBe(false);
+    expect(hook.error).toBeUndefined();
+  });
+
+  it("reports a failed request, then clears the message when the next run starts", async () => {
+    await act(async () => root.render(createElement(Probe)));
+    await act(async () => hook.run(() => Promise.reject(new Error("Libby is unreachable"))));
+    expect(hook.error).toBe("Libby is unreachable");
+    expect(hook.busy).toBe(false);
+    const retry = deferred();
+    await act(async () => {
+      void hook.run(() => retry.promise);
+    });
+    expect(hook.error).toBeUndefined();
+    await act(async () => retry.resolve());
   });
 });

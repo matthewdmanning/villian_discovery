@@ -4,6 +4,7 @@ import { useStore } from "../../app/store.tsx";
 import type { BookResult, ResultStatus } from "../../shared/api.ts";
 import { screen } from "../../shared/spec.ts";
 import { ConfirmRun, dash, Empty, Panel, Screen, StatusBadge, sz } from "../../shared/ui.tsx";
+import { useRun } from "../../shared/use-run.ts";
 import { countStatus, filterByChip, keyRows, reportFileName, reportJson } from "./results-model.ts";
 
 const parts = screen("results")?.regions.flatMap((r) => r.components) ?? [];
@@ -23,8 +24,7 @@ function download(rows: BookResult[], file: string | undefined) {
 export function Results() {
   const { results, setResults, books, api, config, configError, go, refreshCards } = useStore();
   const [chip, setChip] = useState("all");
-  const [busy, setBusy] = useState(false);
-  const [runError, setRunError] = useState<string>();
+  const { busy, error: runError, run } = useRun();
   const confirm = useRef<HTMLDialogElement>(null);
 
   if (!results)
@@ -60,16 +60,10 @@ export function Results() {
 
   async function runForReal() {
     if (configError) return;
-    setBusy(true);
-    setRunError(undefined);
-    try {
+    await run(async () => {
       setResults({ rows: await api.run(books, { ...config, dryRun: false }), dryRun: false });
       refreshCards();
-    } catch (err) {
-      setRunError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   return (

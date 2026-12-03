@@ -6,6 +6,7 @@ import { type BookDraftEdit, useStore } from "../../app/store.tsx";
 import type { BookRequest } from "../../shared/api.ts";
 import { screen } from "../../shared/spec.ts";
 import { ConfirmRun, dash, Empty, Panel, Screen, sz } from "../../shared/ui.tsx";
+import { useRun } from "../../shared/use-run.ts";
 import { applyEdits, editRow, parseBookDraft } from "./books.ts";
 
 const parts = screen("books")?.regions.flatMap((r) => r.components) ?? [];
@@ -21,8 +22,7 @@ const SAMPLE = "Piranesi by Susanna Clarke\nProject Hail Mary by Andy Weir\nisbn
 export function Books() {
   const { config, configError, set, cards, api, go, setBooks, setResults, draft, setDraft, refreshCards } = useStore();
   const [over, setOver] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [runError, setRunError] = useState<string>();
+  const { busy, error: runError, run } = useRun();
   const confirm = useRef<HTMLDialogElement>(null);
 
   const parsed = useMemo(
@@ -45,20 +45,14 @@ export function Books() {
 
   async function go_() {
     if (configError) return;
-    setBusy(true);
-    setRunError(undefined);
     setResults(undefined);
-    try {
+    await run(async () => {
       const rows = await api.run(books, config);
       refreshCards();
       setBooks(books);
       setResults({ rows, dryRun: config.dryRun });
       go("results");
-    } catch (err) {
-      setRunError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   const cellSelect = (
