@@ -21,6 +21,8 @@ A read-only check on 2026-11-16 found:
 
 The tagged list in Search reads `GET /tags` and each tag's `GET /tag/{uuid}/{base64-name}?enc=1` using the Libby session. It combines the returned taggings by title ID. With no included tags, the list covers titles in at least one tag. Included tags must all match and excluded tags must all be absent by default. With the Boolean option enabled, each column can contain OR groups whose selected tags are combined with AND. A title must match an include group (unless none is selected) and must not match an exclude group.
 
+The **Returned** tab on the Shelf screen reads the same endpoints, but only for Libby's Borrowed tag (any case, with or without emoji). It lists the tag's titles that are not checked out now. Taggings carry no card, so returned rows show no library. If the tag is missing or cannot be read, the tab says why, and loans and holds still load. It is not possible to test whether this tab works without a live Libby account: the tests fake Libby's tag responses, and the demo has no Shelf data. Whether every returned title keeps its Borrowed tag, and whether `sortTitle` and `sortAuthor` read well as a display title and author, are unverified.
+
 A live check on 2026-11-19 (a signed-in Chrome profile, with the user adding books by hand) found:
 
 - Libby `GET /card/{cardId}/{type}/data/{titleId}` returns `position.percentageOfBook`, a fraction from 0 to 1. It matched the reader for two audiobooks. Ebooks are unchecked. `chip/sync` loans carry no progress. The `/tags` response lists tags, not progress.

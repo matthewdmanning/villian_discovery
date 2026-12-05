@@ -23,7 +23,7 @@ function ShelfRows({ items, kind }: { items: ShelfEntry[]; kind: "checkedOut" | 
     <ul className="divide-y-2 divide-base-200">
       {items.map((item) => (
         <li
-          key={`${item.cardId}:${item.id}`}
+          key={`${item.cardId ?? "returned"}:${item.id}`}
           className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-4"
         >
           <div className="min-w-0">
@@ -34,7 +34,7 @@ function ShelfRows({ items, kind }: { items: ShelfEntry[]; kind: "checkedOut" | 
             ) : null}
           </div>
           <div className="flex shrink-0 gap-3 text-sm opacity-70">
-            <span>{item.cardName ?? item.cardId}</span>
+            {(item.cardName ?? item.cardId) && <span>{item.cardName ?? item.cardId}</span>}
             {item.mediaType && <span>{item.mediaType}</span>}
             {item.holdListPosition !== undefined && <span>#{item.holdListPosition} in line</span>}
           </div>
@@ -58,7 +58,7 @@ function TabContent({ tab, kind }: { tab: ShelfTab; kind: "checkedOut" | "holds"
   return <ShelfRows items={tab.items} kind={kind} />;
 }
 
-/** Show Libby's verified current loans and holds; returned history is labeled unavailable until its source is verified. */
+/** Show Libby's current loans and holds, and returned titles from Libby's Borrowed tag. */
 export function Shelf() {
   const { api } = useStore();
   const [active, setActive] = useState<(typeof TABS)[number][0]>("checkedOut");
