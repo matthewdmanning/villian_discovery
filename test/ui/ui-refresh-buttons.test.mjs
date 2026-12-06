@@ -70,6 +70,24 @@ const plain = (el) => ({
 });
 
 describe("refresh buttons", () => {
+  it("shows verified format and narrator on returned rows while keeping rows without metadata", async () => {
+    await mount(Shelf, {
+      shelf: async () => ({
+        ...shelf,
+        returned: {
+          status: "available",
+          items: [
+            { id: "audio", title: "Audio", mediaType: "audiobook", narrators: ["Actual Voice"] },
+            { id: "unknown", title: "Unknown" },
+          ],
+        },
+      }),
+    });
+    await click(button("Returned"));
+    expect(container.textContent).toContain("AudioNarrated by Actual Voiceaudiobook");
+    expect(container.textContent).toContain("Unknown");
+  });
+
   it("lets Refresh cards ask again as soon as a load finishes", async () => {
     const api = await mount(Cards);
     expect(plain(button("Refresh cards"))).toEqual({ disabled: false, title: null, describedBy: null });

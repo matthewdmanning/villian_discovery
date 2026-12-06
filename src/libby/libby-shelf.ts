@@ -1,5 +1,6 @@
-import { mediaAuthors } from "../borrow/matcher.js";
+import { mediaAuthors, mediaNarrators } from "../borrow/matcher.js";
 import { type Logger, silentLogger } from "../shared/logger.js";
+import { LOOKUP_CONCURRENCY, mapLimit } from "../shared/map-limit.js";
 import type { ShelfItem } from "../shared/types.js";
 import { errorMessage } from "../shared/util.js";
 import { type CatalogReader, narratorsForItem } from "./libby-audiobooks.js";
@@ -35,6 +36,7 @@ const returnedUnavailable = "Returned history is not connected yet.";
 async function returnedTab(
   client: Pick<LibbyClient, "tags" | "taggings">,
   loans: ShelfItem[] | undefined,
+  catalog?: CatalogReader,
 ): Promise<ShelfTab> {
   if (!Array.isArray(loans))
     return { status: "unavailable", reason: "Libby did not provide checked-out data to identify returned titles." };
@@ -42,11 +44,30 @@ async function returnedTab(
     const past = await readPastCheckouts(client);
     if (past.status === "unavailable") return past;
     const onLoan = new Set(loans.map((item) => item.id));
+    const metadataSignal = AbortSignal.timeout(8_000);
     return {
       status: "available",
-      items: past.items
-        .filter((item) => !onLoan.has(item.id))
-        .map((item) => ({ id: item.id, title: item.title, ...(item.author ? { author: item.author } : {}) })),
+      items: await mapLimit(
+        past.items.filter((item) => !onLoan.has(item.id)),
+        LOOKUP_CONCURRENCY,
+        async (item) => {
+          const row: ShelfEntry = { id: item.id, title: item.title, ...(item.author ? { author: item.author } : {}) };
+          if (!catalog?.getMedia || metadataSignal.aborted) return row;
+          try {
+            const media = await catalog.getMedia(item.id, metadataSignal);
+            if (String(media.id) !== item.id) return row;
+            const mediaType = typeof media.type?.id === "string" ? media.type.id : undefined;
+            if (mediaType) row.mediaType = mediaType;
+            if (mediaType === "audiobook") {
+              const narrators = mediaNarrators(media);
+              if (narrators.length) row.narrators = narrators;
+            }
+          } catch {
+            // Public metadata is optional; the Borrowed tag still supplies the row.
+          }
+          return row;
+        },
+      ),
     };
   } catch (error) {
     return { status: "unavailable", reason: `Could not read Libby's Borrowed tag: ${errorMessage(error)}` };
@@ -139,7 +160,7 @@ export async function listShelf(
     shelfTab(state.loans, "checked-out", cards, catalog, logger),
     shelfTab(state.holds, "holds", cards, catalog, logger),
   ]);
-  return { checkedOut, holds, returned: await returnedTab(client, state.loans) };
+  return { checkedOut, holds, returned: await returnedTab(client, state.loans, catalog) };
 }
 
 /** Use this response for demo mode; it intentionally contains no fabricated shelf rows. */

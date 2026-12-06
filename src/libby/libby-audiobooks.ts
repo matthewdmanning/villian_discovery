@@ -3,7 +3,7 @@ import type { LibbyCard, ShelfItem } from "../shared/types.js";
 import type { LibbyClient } from "./libby-client.js";
 import type { ThunderClient } from "./thunder-client.js";
 
-export type CatalogReader = Pick<ThunderClient, "getLibraryMedia">;
+export type CatalogReader = Pick<ThunderClient, "getLibraryMedia"> & Partial<Pick<ThunderClient, "getMedia">>;
 
 export type AudiobookStatus = "not started" | "reading" | "finished" | "progress unavailable" | "card missing";
 
