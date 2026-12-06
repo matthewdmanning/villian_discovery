@@ -38,7 +38,10 @@ const SAMPLE_SHELF = {
       },
     ],
   },
-  returned: { status: "unavailable", reason: "Returned history is not connected yet." },
+  returned: {
+    status: "unavailable",
+    reason: "Libby has no Borrowed tag. Turn on tagging borrowed titles in Libby's settings.",
+  },
 };
 
 const browser = await chromium.launch({

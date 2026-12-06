@@ -12,6 +12,7 @@ describe("listShelf", () => {
         loans: [{ id: "loan-1", cardId: "card-1", title: "Loan", type: { id: "audiobook" } }],
         holds: [{ id: "hold-1", cardId: "card-1", title: "Hold", holdListPosition: 3 }],
       }),
+      tags: async () => ({ tags: [{ uuid: "fav", name: "Favorites" }] }),
     } as never);
 
     expect(shelf.checkedOut).toEqual({
@@ -22,7 +23,60 @@ describe("listShelf", () => {
       status: "available",
       items: [{ id: "hold-1", cardId: "card-1", title: "Hold", cardName: "Main", holdListPosition: 3 }],
     });
-    expect(shelf.returned.status).toBe("unavailable");
+    expect(shelf.returned).toEqual({
+      status: "unavailable",
+      reason: "Libby has no Borrowed tag. Turn on tagging borrowed titles in Libby's settings.",
+    });
+  });
+
+  it("lists returned titles from the Borrowed tag, leaving out current loans", async () => {
+    const shelf = await listShelf({
+      sync: async () => ({
+        cards: [{ cardId: "card-1", advantageKey: "library" }],
+        loans: [
+          { id: "111", cardId: "card-1", title: "Still Reading" },
+          { id: "333", cardId: "card-1" },
+        ],
+        holds: [],
+      }),
+      tags: async () => ({
+        tags: [
+          { uuid: "fav", name: "Favorites" },
+          { uuid: "borrowed", name: "🏷️ Borrowed" },
+        ],
+      }),
+      taggings: async (tag: { uuid: string }) => {
+        expect(tag.uuid).toBe("borrowed");
+        return {
+          tag: {
+            taggings: [
+              { titleId: "111", sortTitle: "Still Reading", sortAuthor: "Writer, Ann" },
+              { titleId: 222, sortTitle: "Piranesi", sortAuthor: "Clarke, Susanna" },
+              { titleId: "333", sortTitle: "Current loan without a title" },
+            ],
+          },
+        };
+      },
+    } as never);
+
+    expect(shelf.returned).toEqual({
+      status: "available",
+      items: [{ id: "222", title: "Piranesi", author: "Clarke, Susanna" }],
+    });
+  });
+
+  it("keeps loans and holds when the Borrowed tag cannot be read", async () => {
+    const shelf = await listShelf({
+      sync: async () => ({ loans: [{ id: "a", cardId: "c", title: "A" }], holds: [] }),
+      tags: async () => ({ tags: [{ uuid: "borrowed", name: "Borrowed" }] }),
+      taggings: async () => Promise.reject(new Error("HTTP 503")),
+    } as never);
+
+    expect(itemsOf(shelf.checkedOut)).toHaveLength(1);
+    expect(shelf.returned).toEqual({
+      status: "unavailable",
+      reason: "Could not read Libby's Borrowed tag: HTTP 503",
+    });
   });
 
   it("keeps one row per card and title, and warns about Libby's repeats", async () => {
@@ -65,6 +119,10 @@ describe("listShelf", () => {
     const malformed = await listShelf({ sync: async () => ({ loans: {}, holds: "not-a-list" }) } as never);
 
     expect(shelf.checkedOut).toEqual({ status: "unavailable", reason: "Libby did not provide checked-out data." });
+    expect(shelf.returned).toEqual({
+      status: "unavailable",
+      reason: "Libby did not provide checked-out data to identify returned titles.",
+    });
     expect(shelf.holds).toEqual({ status: "unavailable", reason: "Libby did not provide holds data." });
     expect(malformed.checkedOut.status).toBe("unavailable");
     expect(malformed.holds.status).toBe("unavailable");
