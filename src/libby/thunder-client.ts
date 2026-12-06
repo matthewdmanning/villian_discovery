@@ -41,10 +41,10 @@ export class ThunderClient {
   }
 
   /** One title with availability at the given library. */
-  getLibraryMedia(libraryKey: string, titleId: string): Promise<ThunderMedia> {
+  getLibraryMedia(libraryKey: string, titleId: string, signal?: AbortSignal): Promise<ThunderMedia> {
     return this.http.request<ThunderMedia>(
       `libraries/${encodeURIComponent(libraryKey)}/media/${encodeURIComponent(titleId)}`,
-      { query: { "x-client-id": "dewey" } },
+      { query: { "x-client-id": "dewey" }, signal },
     );
   }
 

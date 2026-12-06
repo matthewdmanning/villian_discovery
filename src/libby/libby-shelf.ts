@@ -36,6 +36,7 @@ const returnedUnavailable = "Returned history is not connected yet.";
 async function returnedTab(
   client: Pick<LibbyClient, "tags" | "taggings">,
   loans: ShelfItem[] | undefined,
+  metadataSignal: AbortSignal,
   catalog?: CatalogReader,
 ): Promise<ShelfTab> {
   if (!Array.isArray(loans))
@@ -44,7 +45,6 @@ async function returnedTab(
     const past = await readPastCheckouts(client);
     if (past.status === "unavailable") return past;
     const onLoan = new Set(loans.map((item) => item.id));
-    const metadataSignal = AbortSignal.timeout(8_000);
     return {
       status: "available",
       items: await mapLimit(
@@ -77,34 +77,54 @@ async function returnedTab(
 async function entries(
   items: ShelfItem[],
   cards: ReadonlyMap<string, { name: string; advantageKey: string }>,
+  metadataSignal: AbortSignal,
   catalog?: CatalogReader,
 ): Promise<ShelfEntry[]> {
   return (
-    await Promise.all(
-      items.map(async (item) => {
-        if (!item.title) return [];
-        const author = mediaAuthors({
-          ...(Array.isArray(item.creators) ? { creators: item.creators } : {}),
-          ...(typeof item.firstCreatorName === "string" ? { firstCreatorName: item.firstCreatorName } : {}),
-        })[0];
-        const card = cards.get(item.cardId);
-        const narrators = await narratorsForItem(item, card, catalog);
-        const mediaType = typeof item.type?.id === "string" ? item.type.id : undefined;
-        const position = typeof item.holdListPosition === "number" ? item.holdListPosition : undefined;
-        return [
-          {
-            id: item.id,
-            cardId: item.cardId,
-            title: item.title,
-            ...(author ? { author } : {}),
-            ...(narrators.length ? { narrators } : {}),
-            ...(card?.name ? { cardName: card.name } : {}),
-            ...(mediaType ? { mediaType } : {}),
-            ...(position === undefined ? {} : { holdListPosition: position }),
-          },
-        ];
-      }),
-    )
+    await mapLimit(items, LOOKUP_CONCURRENCY, async (item) => {
+      if (!item.title) return [];
+      const author = mediaAuthors({
+        ...(Array.isArray(item.creators) ? { creators: item.creators } : {}),
+        ...(typeof item.firstCreatorName === "string" ? { firstCreatorName: item.firstCreatorName } : {}),
+      })[0];
+      const card = cards.get(item.cardId);
+      let mediaType = typeof item.type?.id === "string" ? item.type.id : undefined;
+      let narrators = mediaType === "audiobook" ? mediaNarrators(item) : [];
+      let conflictingType = false;
+      if (
+        (!mediaType || (mediaType === "audiobook" && !narrators.length)) &&
+        catalog?.getMedia &&
+        !metadataSignal.aborted
+      ) {
+        try {
+          const media = await catalog.getMedia(item.id, metadataSignal);
+          if (String(media.id) === item.id) {
+            const catalogType = typeof media.type?.id === "string" ? media.type.id : undefined;
+            conflictingType = !!(mediaType && catalogType && mediaType !== catalogType);
+            mediaType ??= catalogType;
+            if (mediaType === "audiobook" && (!catalogType || catalogType === "audiobook"))
+              narrators = mediaNarrators(media);
+          }
+        } catch {
+          // Current loans and holds remain useful when public metadata is unavailable.
+        }
+      }
+      if (mediaType === "audiobook" && !narrators.length && !conflictingType && !metadataSignal.aborted)
+        narrators = await narratorsForItem({ ...item, type: { id: "audiobook" } }, card, catalog, metadataSignal);
+      const position = typeof item.holdListPosition === "number" ? item.holdListPosition : undefined;
+      return [
+        {
+          id: item.id,
+          cardId: item.cardId,
+          title: item.title,
+          ...(author ? { author } : {}),
+          ...(narrators.length ? { narrators } : {}),
+          ...(card?.name ? { cardName: card.name } : {}),
+          ...(mediaType ? { mediaType } : {}),
+          ...(position === undefined ? {} : { holdListPosition: position }),
+        },
+      ];
+    })
   ).flat();
 }
 
@@ -132,13 +152,14 @@ async function shelfTab(
   value: unknown,
   label: string,
   cards: ReadonlyMap<string, { name: string; advantageKey: string }>,
+  metadataSignal: AbortSignal,
   catalog: CatalogReader | undefined,
   logger: Pick<Logger, "warn">,
 ): Promise<ShelfTab> {
   return Array.isArray(value)
     ? {
         status: "available",
-        items: await entries(uniqueShelfItems(value as ShelfItem[], label, logger), cards, catalog),
+        items: await entries(uniqueShelfItems(value as ShelfItem[], label, logger), cards, metadataSignal, catalog),
       }
     : { status: "unavailable", reason: `Libby did not provide ${label} data.` };
 }
@@ -156,11 +177,13 @@ export async function listShelf(
       { name: card.cardName ?? card.cardId, advantageKey: card.advantageKey },
     ]),
   );
-  const [checkedOut, holds] = await Promise.all([
-    shelfTab(state.loans, "checked-out", cards, catalog, logger),
-    shelfTab(state.holds, "holds", cards, catalog, logger),
+  const metadataSignal = AbortSignal.timeout(8_000);
+  const [checkedOut, holds, returned] = await Promise.all([
+    shelfTab(state.loans, "checked-out", cards, metadataSignal, catalog, logger),
+    shelfTab(state.holds, "holds", cards, metadataSignal, catalog, logger),
+    returnedTab(client, state.loans, metadataSignal, catalog),
   ]);
-  return { checkedOut, holds, returned: await returnedTab(client, state.loans, catalog) };
+  return { checkedOut, holds, returned };
 }
 
 /** Use this response for demo mode; it intentionally contains no fabricated shelf rows. */

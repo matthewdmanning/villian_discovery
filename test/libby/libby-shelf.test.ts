@@ -205,6 +205,117 @@ describe("listShelf", () => {
     ]);
   });
 
+  it("resolves missing loan and hold formats and audiobook credits by verified title ID", async () => {
+    const lookedUp: string[] = [];
+    const shelf = await listShelf(
+      {
+        sync: async () => ({
+          cards: [{ cardId: "card", cardName: "Main", advantageKey: "library" }],
+          loans: [
+            { id: "audio", cardId: "card", title: "Audio" },
+            { id: "ebook", cardId: "card", title: "Ebook" },
+            { id: "failed", cardId: "card", title: "Failed" },
+            { id: "mismatch", cardId: "card", title: "Mismatch" },
+          ],
+          holds: [{ id: "hold", cardId: "card", title: "Hold", type: { id: "audiobook" } }],
+        }),
+        tags: async () => ({ tags: [] }),
+      } as never,
+      {
+        getMedia: async (id: string) => {
+          lookedUp.push(id);
+          if (id === "failed") throw new Error("catalog down");
+          if (id === "mismatch") return { id: "other", type: { id: "audiobook" } };
+          return {
+            id,
+            type: { id: id === "ebook" ? "ebook" : "audiobook" },
+            creators: [{ name: "Verified Voice", role: "Narrator" }],
+          };
+        },
+      } as never,
+    );
+
+    expect(lookedUp).toEqual(["audio", "ebook", "failed", "mismatch", "hold"]);
+    expect(itemsOf(shelf.checkedOut)).toEqual([
+      {
+        id: "audio",
+        cardId: "card",
+        title: "Audio",
+        cardName: "Main",
+        mediaType: "audiobook",
+        narrators: ["Verified Voice"],
+      },
+      { id: "ebook", cardId: "card", title: "Ebook", cardName: "Main", mediaType: "ebook" },
+      { id: "failed", cardId: "card", title: "Failed", cardName: "Main" },
+      { id: "mismatch", cardId: "card", title: "Mismatch", cardName: "Main" },
+    ]);
+    expect(itemsOf(shelf.holds)).toEqual([
+      {
+        id: "hold",
+        cardId: "card",
+        title: "Hold",
+        cardName: "Main",
+        mediaType: "audiobook",
+        narrators: ["Verified Voice"],
+      },
+    ]);
+  });
+
+  it("keeps the card catalog narrator fallback when global metadata fails", async () => {
+    const calls: string[] = [];
+    const shelf = await listShelf(
+      {
+        sync: async () => ({
+          cards: [{ cardId: "card", advantageKey: "library" }],
+          loans: [{ id: "audio", cardId: "card", title: "Audio", type: { id: "audiobook" } }],
+          holds: [],
+        }),
+        tags: async () => ({ tags: [] }),
+      } as never,
+      {
+        getMedia: async () => {
+          calls.push("global");
+          throw new Error("global unavailable");
+        },
+        getLibraryMedia: async (library: string, id: string) => {
+          calls.push(`${library}:${id}`);
+          return { id, creators: [{ name: "Library Voice", role: "Narrator" }] };
+        },
+      } as never,
+    );
+    expect(calls).toEqual(["global", "library:audio"]);
+    expect(itemsOf(shelf.checkedOut)[0]).toMatchObject({ mediaType: "audiobook", narrators: ["Library Voice"] });
+  });
+
+  it("does not attach a narrator from conflicting ebook metadata", async () => {
+    const libraryCalls: string[] = [];
+    const shelf = await listShelf(
+      {
+        sync: async () => ({
+          cards: [{ cardId: "card", advantageKey: "library" }],
+          loans: [
+            { id: "global-conflict", cardId: "card", title: "One", type: { id: "audiobook" } },
+            { id: "library-conflict", cardId: "card", title: "Two", type: { id: "audiobook" } },
+          ],
+          holds: [],
+        }),
+        tags: async () => ({ tags: [] }),
+      } as never,
+      {
+        getMedia: async (id: string) => {
+          if (id === "library-conflict") throw new Error("global unavailable");
+          return { id, type: { id: "ebook" }, creators: [{ name: "Wrong Voice", role: "Narrator" }] };
+        },
+        getLibraryMedia: async (_library: string, id: string) => {
+          libraryCalls.push(id);
+          return { id, type: { id: "ebook" }, creators: [{ name: "Wrong Voice", role: "Narrator" }] };
+        },
+      } as never,
+    );
+    expect(libraryCalls).toEqual(["library-conflict"]);
+    expect(itemsOf(shelf.checkedOut).every((item) => !item.narrators)).toBe(true);
+  });
+
   it("resolves returned metadata by title ID and keeps tag rows when metadata is absent or fails", async () => {
     const lookedUp: string[] = [];
     const shelf = await listShelf(

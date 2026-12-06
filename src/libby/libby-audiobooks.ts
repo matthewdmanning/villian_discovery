@@ -40,11 +40,21 @@ export async function narratorsForItem(
   item: Pick<ShelfItem, "id" | "type" | "creators">,
   card?: Pick<LibbyCard, "advantageKey">,
   catalog?: CatalogReader,
+  signal?: AbortSignal,
 ): Promise<string[]> {
   if (item.type?.id !== "audiobook") return [];
   const direct = mediaNarrators(item);
   const library = card?.advantageKey;
   if (direct.length || !catalog || !library) return direct;
+  if (signal) {
+    if (signal.aborted) return [];
+    return Promise.resolve()
+      .then(() => catalog.getLibraryMedia(library, item.id, signal))
+      .then((media) =>
+        String(media.id) === item.id && (!media.type?.id || media.type.id === "audiobook") ? mediaNarrators(media) : [],
+      )
+      .catch(() => []);
+  }
   const key = JSON.stringify([library, item.id]);
   let cache = narratorCaches.get(catalog);
   if (!cache) {
@@ -59,7 +69,9 @@ export async function narratorsForItem(
     }
     pending = Promise.resolve()
       .then(() => catalog.getLibraryMedia(library, item.id))
-      .then(mediaNarrators)
+      .then((media) =>
+        String(media.id) === item.id && (!media.type?.id || media.type.id === "audiobook") ? mediaNarrators(media) : [],
+      )
       .catch(() => []);
     cache.set(key, pending);
   }

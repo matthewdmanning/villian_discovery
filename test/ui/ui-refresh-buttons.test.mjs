@@ -70,10 +70,18 @@ const plain = (el) => ({
 });
 
 describe("refresh buttons", () => {
-  it("shows verified format and narrator on returned rows while keeping rows without metadata", async () => {
+  it("shows verified format and narrator on every shelf tab while keeping rows without metadata", async () => {
     await mount(Shelf, {
       shelf: async () => ({
         ...shelf,
+        checkedOut: {
+          status: "available",
+          items: [{ id: "loan", title: "Loan", mediaType: "audiobook", narrators: ["Loan Voice"] }],
+        },
+        holds: {
+          status: "available",
+          items: [{ id: "hold", title: "Hold", mediaType: "audiobook", narrators: ["Hold Voice"] }],
+        },
         returned: {
           status: "available",
           items: [
@@ -83,6 +91,9 @@ describe("refresh buttons", () => {
         },
       }),
     });
+    expect(container.textContent).toContain("LoanNarrated by Loan Voiceaudiobook");
+    await click(button("Holds"));
+    expect(container.textContent).toContain("HoldNarrated by Hold Voiceaudiobook");
     await click(button("Returned"));
     expect(container.textContent).toContain("AudioNarrated by Actual Voiceaudiobook");
     expect(container.textContent).toContain("Unknown");
