@@ -32,11 +32,16 @@ const returnedUnavailable = "Returned history is not connected yet.";
  * Returned titles come from Libby's Borrowed tag, the same source as past checkouts in Sync.
  * The tag also holds current loans, so titles checked out now are left out.
  */
-async function returnedTab(client: Pick<LibbyClient, "tags" | "taggings">, checkedOut: ShelfTab): Promise<ShelfTab> {
+async function returnedTab(
+  client: Pick<LibbyClient, "tags" | "taggings">,
+  loans: ShelfItem[] | undefined,
+): Promise<ShelfTab> {
+  if (!Array.isArray(loans))
+    return { status: "unavailable", reason: "Libby did not provide checked-out data to identify returned titles." };
   try {
     const past = await readPastCheckouts(client);
     if (past.status === "unavailable") return past;
-    const onLoan = new Set(checkedOut.status === "available" ? checkedOut.items.map((item) => item.id) : []);
+    const onLoan = new Set(loans.map((item) => item.id));
     return {
       status: "available",
       items: past.items
@@ -134,7 +139,7 @@ export async function listShelf(
     shelfTab(state.loans, "checked-out", cards, catalog, logger),
     shelfTab(state.holds, "holds", cards, catalog, logger),
   ]);
-  return { checkedOut, holds, returned: await returnedTab(client, checkedOut) };
+  return { checkedOut, holds, returned: await returnedTab(client, state.loans) };
 }
 
 /** Use this response for demo mode; it intentionally contains no fabricated shelf rows. */

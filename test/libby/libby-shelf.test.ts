@@ -33,7 +33,10 @@ describe("listShelf", () => {
     const shelf = await listShelf({
       sync: async () => ({
         cards: [{ cardId: "card-1", advantageKey: "library" }],
-        loans: [{ id: "111", cardId: "card-1", title: "Still Reading" }],
+        loans: [
+          { id: "111", cardId: "card-1", title: "Still Reading" },
+          { id: "333", cardId: "card-1" },
+        ],
         holds: [],
       }),
       tags: async () => ({
@@ -49,6 +52,7 @@ describe("listShelf", () => {
             taggings: [
               { titleId: "111", sortTitle: "Still Reading", sortAuthor: "Writer, Ann" },
               { titleId: 222, sortTitle: "Piranesi", sortAuthor: "Clarke, Susanna" },
+              { titleId: "333", sortTitle: "Current loan without a title" },
             ],
           },
         };
@@ -115,6 +119,10 @@ describe("listShelf", () => {
     const malformed = await listShelf({ sync: async () => ({ loans: {}, holds: "not-a-list" }) } as never);
 
     expect(shelf.checkedOut).toEqual({ status: "unavailable", reason: "Libby did not provide checked-out data." });
+    expect(shelf.returned).toEqual({
+      status: "unavailable",
+      reason: "Libby did not provide checked-out data to identify returned titles.",
+    });
     expect(shelf.holds).toEqual({ status: "unavailable", reason: "Libby did not provide holds data." });
     expect(malformed.checkedOut.status).toBe("unavailable");
     expect(malformed.holds.status).toBe("unavailable");
