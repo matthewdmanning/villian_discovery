@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { listShelf, type ShelfTab } from "../../src/libby/libby-shelf.js";
 
 /** Use this function to read available shelf rows in assertions without weakening the unavailable-state contract. */
@@ -203,5 +203,76 @@ describe("listShelf", () => {
     expect(itemsOf(shelf.checkedOut)).toEqual([
       { id: "audio-4", cardId: "card-3", title: "Audio", cardName: "card-3", mediaType: "audiobook" },
     ]);
+  });
+
+  it("resolves returned metadata by title ID and keeps tag rows when metadata is absent or fails", async () => {
+    const lookedUp: string[] = [];
+    const shelf = await listShelf(
+      {
+        sync: async () => ({ loans: [], holds: [] }),
+        tags: async () => ({ tags: [{ uuid: "borrowed", name: "Borrowed" }] }),
+        taggings: async () => ({
+          tag: {
+            taggings: ["audio", "ebook", "missing", "failed", "mismatch"].map((titleId) => ({
+              titleId,
+              sortTitle: `Tag ${titleId}`,
+            })),
+          },
+        }),
+      } as never,
+      {
+        getMedia: async (id: string) => {
+          lookedUp.push(id);
+          if (id === "failed") throw new Error("catalog down");
+          if (id === "mismatch") return { id: "different", type: { id: "audiobook" } };
+          if (id === "missing") return { id };
+          return {
+            id,
+            type: { id: id === "audio" ? "audiobook" : "ebook" },
+            creators: [{ name: "Actual Voice", role: "Narrator" }],
+          };
+        },
+      } as never,
+    );
+
+    expect(lookedUp).toEqual(["audio", "ebook", "missing", "failed", "mismatch"]);
+    expect(itemsOf(shelf.returned)).toEqual([
+      { id: "audio", title: "Tag audio", mediaType: "audiobook", narrators: ["Actual Voice"] },
+      { id: "ebook", title: "Tag ebook", mediaType: "ebook" },
+      { id: "missing", title: "Tag missing" },
+      { id: "failed", title: "Tag failed" },
+      { id: "mismatch", title: "Tag mismatch" },
+    ]);
+  });
+
+  it("stops slow metadata enrichment and still returns every tagged title", async () => {
+    const controller = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
+    const calls: string[] = [];
+    try {
+      const pending = listShelf(
+        {
+          sync: async () => ({ loans: [], holds: [] }),
+          tags: async () => ({ tags: [{ uuid: "borrowed", name: "Borrowed" }] }),
+          taggings: async () => ({
+            tag: { taggings: ["1", "2", "3", "4", "5"].map((titleId) => ({ titleId, sortTitle: titleId })) },
+          }),
+        } as never,
+        {
+          getMedia: (id: string, signal: AbortSignal) => {
+            calls.push(id);
+            return new Promise((_resolve, reject) => {
+              signal.addEventListener("abort", () => reject(new Error("timed out")), { once: true });
+            });
+          },
+        } as never,
+      );
+      await vi.waitFor(() => expect(calls).toHaveLength(4));
+      controller.abort();
+      expect(itemsOf((await pending).returned).map((item) => item.id)).toEqual(["1", "2", "3", "4", "5"]);
+      expect(calls).toHaveLength(4);
+    } finally {
+      timeout.mockRestore();
+    }
   });
 });

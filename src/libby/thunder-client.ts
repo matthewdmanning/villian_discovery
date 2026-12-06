@@ -47,4 +47,12 @@ export class ThunderClient {
       { query: { "x-client-id": "dewey" } },
     );
   }
+
+  /** One title's metadata without assuming which library card borrowed it. */
+  getMedia(titleId: string, signal?: AbortSignal): Promise<ThunderMedia> {
+    return this.http.request<ThunderMedia>(`media/${encodeURIComponent(titleId)}`, {
+      query: { "x-client-id": "dewey" },
+      signal,
+    });
+  }
 }
