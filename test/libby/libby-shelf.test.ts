@@ -305,6 +305,59 @@ describe("listShelf", () => {
     expect(itemsOf(shelf.checkedOut).every((item) => !item.narrators)).toBe(true);
   });
 
+  it("uses timeline metadata and borrowing-library metadata for returned formats and narrators", async () => {
+    const libraryLookups: string[] = [];
+    const shelf = await listShelf(
+      {
+        sync: async () => ({
+          cards: [{ cardId: "card", cardName: "Main", advantageKey: "library" }],
+          loans: [],
+          holds: [],
+        }),
+        timelineLoans: async () => ({
+          timeline: [
+            {
+              titleId: "direct",
+              title: {
+                title: "Direct",
+                type: { id: "audiobook" },
+                creators: [{ name: "Timeline Voice", role: "Narrator" }],
+              },
+              creators: [],
+            },
+            { titleId: "catalog", sortTitle: "Catalog", cardId: "card" },
+          ],
+        }),
+      } as never,
+      {
+        getLibraryMedia: async (library: string, id: string) => {
+          libraryLookups.push(`${library}:${id}`);
+          return {
+            id,
+            type: { id: "audiobook" },
+            creators: [{ name: "Library Voice", role: "Narrator" }],
+          };
+        },
+        getMedia: async () => {
+          throw new Error("Should use the borrowing library");
+        },
+      } as never,
+    );
+
+    expect(libraryLookups).toEqual(["library:catalog"]);
+    expect(itemsOf(shelf.returned)).toEqual([
+      { id: "direct", title: "Direct", mediaType: "audiobook", narrators: ["Timeline Voice"] },
+      {
+        id: "catalog",
+        title: "Catalog",
+        cardId: "card",
+        cardName: "Main",
+        mediaType: "audiobook",
+        narrators: ["Library Voice"],
+      },
+    ]);
+  });
+
   it("resolves returned metadata by title ID and keeps timeline rows when metadata is absent or fails", async () => {
     const lookedUp: string[] = [];
     const shelf = await listShelf(

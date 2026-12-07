@@ -1,7 +1,7 @@
 import { mediaAuthors, mediaNarrators } from "../borrow/matcher.js";
 import { type Logger, silentLogger } from "../shared/logger.js";
 import { LOOKUP_CONCURRENCY, mapLimit } from "../shared/map-limit.js";
-import type { ShelfItem } from "../shared/types.js";
+import type { ShelfItem, ThunderMedia } from "../shared/types.js";
 import { errorMessage } from "../shared/util.js";
 import { type CatalogReader, narratorsForItem } from "./libby-audiobooks.js";
 import type { LibbyClient } from "./libby-client.js";
@@ -34,6 +34,16 @@ function firstString(...values: unknown[]): string | undefined {
   return values.find((value): value is string => typeof value === "string" && value.trim().length > 0);
 }
 
+function firstMediaType(...values: unknown[]): string | undefined {
+  for (const value of values) {
+    const candidate = typeof value === "string" ? value : isRecord(value) ? value.id : undefined;
+    if (typeof candidate !== "string") continue;
+    const mediaType = candidate.toLowerCase();
+    if (mediaType === "ebook" || mediaType === "audiobook" || mediaType === "magazine") return mediaType;
+  }
+  return undefined;
+}
+
 function timelineRecords(value: unknown): Record<string, unknown>[] {
   const records = Array.isArray(value)
     ? value
@@ -61,6 +71,7 @@ async function returnedTab(
     const titles = new Map<string, ShelfEntry>();
     for (const record of timelineRecords(await client.timelineLoans(metadataSignal))) {
       const nestedTitle = isRecord(record.title) ? record.title : undefined;
+      const nestedMedia = isRecord(record.media) ? record.media : undefined;
       const idValue = record.titleId ?? nestedTitle?.id ?? record.id;
       const id = typeof idValue === "string" || typeof idValue === "number" ? String(idValue) : undefined;
       const title =
@@ -71,10 +82,14 @@ async function returnedTab(
           record.titleName,
         ) ?? undefined;
       if (!id || !title || onLoan.has(id) || titles.has(id)) continue;
-      const cardId = firstString(record.cardId, isRecord(record.card) ? record.card.cardId : undefined);
+      const nestedCard = isRecord(record.card) ? record.card : undefined;
+      const cardId = firstString(record.cardId, record.libraryCardId, nestedCard?.cardId, nestedCard?.id);
       const card = cardId ? cards.get(cardId) : undefined;
       const author = firstString(record.sortAuthor, record.author, nestedTitle?.sortAuthor, nestedTitle?.author);
-      const creators = Array.isArray(nestedTitle?.creators) ? nestedTitle.creators : record.creators;
+      const creators = [record.creators, nestedTitle?.creators, nestedMedia?.creators].find(
+        (value) => Array.isArray(value) && value.length > 0,
+      );
+      const narrators = mediaNarrators({ ...(Array.isArray(creators) ? { creators } : {}) });
       const mediaAuthor = mediaAuthors({
         ...(Array.isArray(creators) ? { creators } : {}),
         ...(typeof nestedTitle?.firstCreatorName === "string"
@@ -83,30 +98,55 @@ async function returnedTab(
             ? { firstCreatorName: record.firstCreatorName }
             : {}),
       })[0];
+      const mediaType = firstMediaType(
+        record.mediaType,
+        record.titleFormat,
+        record.format,
+        record.type,
+        nestedTitle?.mediaType,
+        nestedTitle?.format,
+        nestedTitle?.type,
+        nestedMedia?.mediaType,
+        nestedMedia?.type,
+      );
       titles.set(id, {
         id,
         title,
         ...(cardId ? { cardId } : {}),
         ...(card?.name ? { cardName: card.name } : {}),
         ...((author ?? mediaAuthor) ? { author: author ?? mediaAuthor } : {}),
+        ...(mediaType ? { mediaType } : {}),
+        ...(narrators.length ? { narrators } : {}),
       });
     }
     return {
       status: "available",
       items: await mapLimit([...titles.values()], LOOKUP_CONCURRENCY, async (item) => {
         const row = { ...item };
-        if (!catalog?.getMedia || metadataSignal.aborted) return row;
-        try {
-          const media = await catalog.getMedia(item.id, metadataSignal);
-          if (String(media.id) !== item.id) return row;
-          const mediaType = typeof media.type?.id === "string" ? media.type.id : undefined;
-          if (mediaType) row.mediaType = mediaType;
-          if (mediaType === "audiobook") {
-            const narrators = mediaNarrators(media);
-            if (narrators.length) row.narrators = narrators;
+        if (!catalog || metadataSignal.aborted) return row;
+        if (row.mediaType && (row.mediaType !== "audiobook" || row.narrators?.length)) return row;
+        const card = item.cardId ? cards.get(item.cardId) : undefined;
+        let media: ThunderMedia | undefined;
+        if (card) {
+          try {
+            media = await catalog.getLibraryMedia(card.advantageKey, item.id, metadataSignal);
+          } catch {
+            // Fall back to global metadata when the borrowing library cannot resolve the title.
           }
-        } catch {
-          // Public metadata is optional; timeline data still supplies the row.
+        }
+        if ((!media || String(media.id) !== item.id) && catalog.getMedia) {
+          try {
+            media = await catalog.getMedia(item.id, metadataSignal);
+          } catch {
+            return row;
+          }
+        }
+        if (!media || String(media.id) !== item.id) return row;
+        const mediaType = firstMediaType(media.type);
+        if (!row.mediaType && mediaType) row.mediaType = mediaType;
+        if (row.mediaType === "audiobook" && !row.narrators?.length && (!mediaType || mediaType === "audiobook")) {
+          const narrators = mediaNarrators(media);
+          if (narrators.length) row.narrators = narrators;
         }
         return row;
       }),
