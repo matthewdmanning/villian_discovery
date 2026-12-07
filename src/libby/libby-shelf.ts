@@ -1,14 +1,13 @@
 import { mediaAuthors } from "../borrow/matcher.js";
 import { type Logger, silentLogger } from "../shared/logger.js";
 import type { ShelfItem } from "../shared/types.js";
-import { errorMessage } from "../shared/util.js";
 import { type CatalogReader, narratorsForItem } from "./libby-audiobooks.js";
 import type { LibbyClient } from "./libby-client.js";
-import { readPastCheckouts } from "./libby-lists.js";
+import { type ReturnedClient, readReturnedRows } from "./shelf-returned.js";
 
 export interface ShelfEntry {
   id: string;
-  /** Absent for returned titles: Libby's Borrowed tag does not say which card borrowed them. */
+  /** Absent for returned titles: their source does not say which card borrowed them. */
   cardId?: string;
   title: string;
   author?: string;
@@ -28,29 +27,14 @@ export interface ShelfData {
 
 const returnedUnavailable = "Returned history is not connected yet.";
 
-/**
- * Returned titles come from Libby's Borrowed tag, the same source as past checkouts in Sync.
- * The tag also holds current loans, so titles checked out now are left out.
- */
-async function returnedTab(
-  client: Pick<LibbyClient, "tags" | "taggings">,
-  loans: ShelfItem[] | undefined,
-): Promise<ShelfTab> {
+/** Returned titles from their source, leaving out titles checked out now. */
+async function returnedTab(client: ReturnedClient, loans: ShelfItem[] | undefined): Promise<ShelfTab> {
   if (!Array.isArray(loans))
     return { status: "unavailable", reason: "Libby did not provide checked-out data to identify returned titles." };
-  try {
-    const past = await readPastCheckouts(client);
-    if (past.status === "unavailable") return past;
-    const onLoan = new Set(loans.map((item) => item.id));
-    return {
-      status: "available",
-      items: past.items
-        .filter((item) => !onLoan.has(item.id))
-        .map((item) => ({ id: item.id, title: item.title, ...(item.author ? { author: item.author } : {}) })),
-    };
-  } catch (error) {
-    return { status: "unavailable", reason: `Could not read Libby's Borrowed tag: ${errorMessage(error)}` };
-  }
+  const read = await readReturnedRows(client);
+  if (read.status === "unavailable") return read;
+  const onLoan = new Set(loans.map((item) => item.id));
+  return { status: "available", items: read.rows.filter((row) => !onLoan.has(row.id)) };
 }
 
 async function entries(
@@ -122,9 +106,9 @@ async function shelfTab(
     : { status: "unavailable", reason: `Libby did not provide ${label} data.` };
 }
 
-/** Read Libby's current loans and holds, and returned titles from Libby's Borrowed tag. */
+/** Read Libby's current loans and holds, and returned titles (see `readReturnedRows`). */
 export async function listShelf(
-  client: LibbyClient,
+  client: Pick<LibbyClient, "sync"> & ReturnedClient,
   catalog?: CatalogReader,
   logger: Pick<Logger, "warn"> = silentLogger,
 ): Promise<ShelfData> {

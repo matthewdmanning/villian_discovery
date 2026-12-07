@@ -70,3 +70,29 @@ function safeJson(s: string): unknown {
     return s;
   }
 }
+
+/** A returned title for `returnedClient`, independent of where the Shelf reads returned titles from. */
+export interface ReturnedFixture {
+  titleId: string;
+  title: string;
+  author?: string;
+}
+
+/** Fake Libby requests that serve these titles from the Shelf's returned-title source, or fail with `error`. */
+export function returnedClient(titles: ReturnedFixture[] | Error) {
+  return {
+    tags: async () => ({ tags: [{ uuid: "borrowed", name: "Borrowed" }] }),
+    taggings: async () => {
+      if (titles instanceof Error) throw titles;
+      return {
+        tag: {
+          taggings: titles.map(({ titleId, title, author }) => ({
+            titleId,
+            sortTitle: title,
+            ...(author ? { sortAuthor: author } : {}),
+          })),
+        },
+      };
+    },
+  };
+}

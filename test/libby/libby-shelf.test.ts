@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { listShelf, type ShelfTab } from "../../src/libby/libby-shelf.js";
+import { returnedClient } from "../fixtures.js";
 
 /** Use this function to read available shelf rows in assertions without weakening the unavailable-state contract. */
 const itemsOf = (tab: ShelfTab) => (tab.status === "available" ? tab.items : []);
@@ -12,7 +13,7 @@ describe("listShelf", () => {
         loans: [{ id: "loan-1", cardId: "card-1", title: "Loan", type: { id: "audiobook" } }],
         holds: [{ id: "hold-1", cardId: "card-1", title: "Hold", holdListPosition: 3 }],
       }),
-      tags: async () => ({ tags: [{ uuid: "fav", name: "Favorites" }] }),
+      ...returnedClient([]),
     } as never);
 
     expect(shelf.checkedOut).toEqual({
@@ -23,13 +24,10 @@ describe("listShelf", () => {
       status: "available",
       items: [{ id: "hold-1", cardId: "card-1", title: "Hold", cardName: "Main", holdListPosition: 3 }],
     });
-    expect(shelf.returned).toEqual({
-      status: "unavailable",
-      reason: "Libby has no Borrowed tag. Turn on tagging borrowed titles in Libby's settings.",
-    });
+    expect(shelf.returned).toEqual({ status: "available", items: [] });
   });
 
-  it("lists returned titles from the Borrowed tag, leaving out current loans", async () => {
+  it("lists returned titles, leaving out current loans", async () => {
     const shelf = await listShelf({
       sync: async () => ({
         cards: [{ cardId: "card-1", advantageKey: "library" }],
@@ -39,44 +37,28 @@ describe("listShelf", () => {
         ],
         holds: [],
       }),
-      tags: async () => ({
-        tags: [
-          { uuid: "fav", name: "Favorites" },
-          { uuid: "borrowed", name: "🏷️ Borrowed" },
-        ],
-      }),
-      taggings: async (tag: { uuid: string }) => {
-        expect(tag.uuid).toBe("borrowed");
-        return {
-          tag: {
-            taggings: [
-              { titleId: "111", sortTitle: "Still Reading", sortAuthor: "Writer, Ann" },
-              { titleId: 222, sortTitle: "Piranesi", sortAuthor: "Clarke, Susanna" },
-              { titleId: "333", sortTitle: "Current loan without a title" },
-            ],
-          },
-        };
-      },
+      ...returnedClient([
+        { titleId: "111", title: "Still Reading", author: "Ann Writer" },
+        { titleId: "222", title: "Piranesi", author: "Susanna Clarke" },
+        { titleId: "333", title: "Current loan without a title" },
+      ]),
     } as never);
 
     expect(shelf.returned).toEqual({
       status: "available",
-      items: [{ id: "222", title: "Piranesi", author: "Clarke, Susanna" }],
+      items: [{ id: "222", title: "Piranesi", author: "Susanna Clarke" }],
     });
   });
 
-  it("keeps loans and holds when the Borrowed tag cannot be read", async () => {
+  it("keeps loans and holds when returned titles cannot be read", async () => {
     const shelf = await listShelf({
       sync: async () => ({ loans: [{ id: "a", cardId: "c", title: "A" }], holds: [] }),
-      tags: async () => ({ tags: [{ uuid: "borrowed", name: "Borrowed" }] }),
-      taggings: async () => Promise.reject(new Error("HTTP 503")),
+      ...returnedClient(new Error("HTTP 503")),
     } as never);
 
     expect(itemsOf(shelf.checkedOut)).toHaveLength(1);
-    expect(shelf.returned).toEqual({
-      status: "unavailable",
-      reason: "Could not read Libby's Borrowed tag: HTTP 503",
-    });
+    expect(shelf.returned.status).toBe("unavailable");
+    expect(shelf.returned.status === "unavailable" && shelf.returned.reason).toContain("HTTP 503");
   });
 
   it("keeps one row per card and title, and warns about Libby's repeats", async () => {
