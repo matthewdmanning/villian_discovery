@@ -69,6 +69,9 @@ async function returnedTab(
   try {
     const onLoan = new Set(loans.map((item) => item.id));
     const titles = new Map<string, ShelfEntry>();
+    // UNVERIFIED: the author of these field fallbacks (title.text, title.titleId, cover.format) had no real
+    // Libby timeline response. They follow a third-party parser of Libby's export file, not this endpoint.
+    // They are a guess and are probably wrong. Check them against a real, redacted response.
     for (const record of timelineRecords(await client.timelineLoans(metadataSignal))) {
       const nestedTitle = isRecord(record.title) ? record.title : undefined;
       const nestedMedia = isRecord(record.media) ? record.media : undefined;
