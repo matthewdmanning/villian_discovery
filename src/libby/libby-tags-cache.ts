@@ -1,12 +1,9 @@
+import { isRecord } from "../shared/util.js";
 export type LibbyTag = {
   name: string;
   uuid: string;
   [key: string]: unknown;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function parseTagList(value: unknown): LibbyTag[] {
   if (!Array.isArray(value)) throw new Error("Libby tags response had no valid tags list");
