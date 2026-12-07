@@ -81,17 +81,15 @@ export interface ReturnedFixture {
 /** Fake Libby requests that serve these titles from the Shelf's returned-title source, or fail with `error`. */
 export function returnedClient(titles: ReturnedFixture[] | Error) {
   return {
-    tags: async () => ({ tags: [{ uuid: "borrowed", name: "Borrowed" }] }),
-    taggings: async () => {
+    timelineLoans: async () => {
       if (titles instanceof Error) throw titles;
       return {
-        tag: {
-          taggings: titles.map(({ titleId, title, author }) => ({
-            titleId,
-            sortTitle: title,
-            ...(author ? { sortAuthor: author } : {}),
-          })),
-        },
+        timeline: titles.map(({ titleId, title, author }, index) => ({
+          title: { text: title, titleId },
+          timestamp: titles.length - index,
+          activity: "Returned",
+          ...(author ? { author } : {}),
+        })),
       };
     },
   };

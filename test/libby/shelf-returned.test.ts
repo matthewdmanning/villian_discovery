@@ -1,54 +1,54 @@
 import { describe, expect, it } from "vitest";
 import { readReturnedRows } from "../../src/libby/shelf-returned.js";
 
-describe("readReturnedRows", () => {
-  it("reads titles and authors from the Borrowed tag", async () => {
-    const read = await readReturnedRows({
-      tags: async () => ({
-        tags: [
-          { uuid: "fav", name: "Favorites" },
-          { uuid: "borrowed", name: "🏷️ Borrowed" },
-        ],
-      }),
-      taggings: async (tag: { uuid: string }) => {
-        expect(tag.uuid).toBe("borrowed");
-        return {
-          tag: {
-            taggings: [
-              { titleId: 222, sortTitle: "Piranesi", sortAuthor: "Clarke, Susanna" },
-              { titleId: "333", sortTitle: "No author" },
-            ],
-          },
-        };
-      },
-    } as never);
+/** One entry in the shape of Libby's timeline export. */
+const exported = (titleId: string, text: string, timestamp: number, extra: Record<string, unknown> = {}) => ({
+  title: { text, url: "https://example.test/t", titleId },
+  timestamp,
+  activity: "Returned",
+  ...extra,
+});
 
-    expect(read).toEqual({
-      status: "available",
-      rows: [
-        { id: "222", title: "Piranesi", author: "Clarke, Susanna" },
-        { id: "333", title: "No author" },
+const read = (response: unknown) => readReturnedRows({ timelineLoans: async () => response } as never);
+
+describe("readReturnedRows", () => {
+  it("reads titles and authors from timeline export entries", async () => {
+    const rows = await read({
+      version: 1,
+      timeline: [
+        exported("e1", "Exported Audio", 1, {
+          author: "Some Author",
+          cover: { contentType: "image/jpeg", url: "https://example.test/c.jpg" },
+          library: { text: "Library", key: "lib" },
+        }),
       ],
     });
+
+    expect(rows).toEqual({ status: "available", rows: [{ id: "e1", title: "Exported Audio", author: "Some Author" }] });
   });
 
-  it("explains how to turn on the Borrowed tag when Libby has none", async () => {
-    const read = await readReturnedRows({
-      tags: async () => ({ tags: [{ uuid: "fav", name: "Favorites" }] }),
-    } as never);
+  it("keeps the newest return of each title and skips other activity", async () => {
+    const rows = await read({
+      timeline: [
+        exported("222", "Piranesi (earlier loan)", 1),
+        exported("hold", "Held", 3, { activity: "Placed on hold" }),
+        exported("222", "Piranesi", 2),
+      ],
+    });
 
-    expect(read).toEqual({
+    expect(rows).toEqual({ status: "available", rows: [{ id: "222", title: "Piranesi" }] });
+  });
+
+  it("reports a response without a loan list instead of showing no returns", async () => {
+    expect(await read({ result: "unexpected" })).toEqual({
       status: "unavailable",
-      reason: "Libby has no Borrowed tag. Turn on tagging borrowed titles in Libby's settings.",
+      reason: "Could not read Libby's loan timeline: Libby's timeline had no loan list",
     });
   });
 
-  it("reports a Borrowed tag that cannot be read", async () => {
-    const read = await readReturnedRows({
-      tags: async () => ({ tags: [{ uuid: "borrowed", name: "Borrowed" }] }),
-      taggings: async () => Promise.reject(new Error("HTTP 503")),
-    } as never);
+  it("reports a timeline that cannot be read", async () => {
+    const rows = await readReturnedRows({ timelineLoans: async () => Promise.reject(new Error("HTTP 503")) } as never);
 
-    expect(read).toEqual({ status: "unavailable", reason: "Could not read Libby's Borrowed tag: HTTP 503" });
+    expect(rows).toEqual({ status: "unavailable", reason: "Could not read Libby's loan timeline: HTTP 503" });
   });
 });

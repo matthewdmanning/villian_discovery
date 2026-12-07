@@ -25,6 +25,7 @@ import type { LibraryApi } from "../../ui/src/shared/api.ts";
 import { createFableGet, createFablePost, isFableSignedIn } from "./fable-get.ts";
 import { libbyClient, libbyProblem } from "./libby-session.ts";
 import { shelfHistory } from "./sync-shelf-history.ts";
+import { timelineForShelf } from "./timeline-store.ts";
 
 const SETTINGS_KEY = "syncSettings";
 const REVIEWS_KEY = "reviewDrafts";
@@ -211,7 +212,10 @@ export const extensionApi: LibraryApi = {
   shelf: cachedRead(reads, "shelf", async () => {
     const client = await libbyClient();
     if (!client) throw new Error(libbyProblem() || "Connect Libby first");
-    return listShelf(client, publicCatalog);
+    const saved = await timelineForShelf();
+    // A captured timeline stands in for Libby's own timeline request.
+    const timelineLoans = saved ? async () => ({ timeline: saved.entries }) : () => client.timelineLoans();
+    return listShelf({ sync: () => client.sync(), timelineLoans }, publicCatalog);
   }),
   search: cachedRead(reads, "search", async (book: BookRequest, config: Config) => {
     const client = await libbyClient();
