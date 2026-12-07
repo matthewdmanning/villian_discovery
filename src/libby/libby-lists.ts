@@ -1,4 +1,5 @@
 import { mapLimit } from "../shared/map-limit.js";
+import { isRecord } from "../shared/util.js";
 import { type LibbyTag, parseTagsResponse } from "./libby-tags-cache.js";
 
 export { mapLimit };
@@ -78,10 +79,6 @@ export async function readPastCheckouts(client: {
 
 /** Tags read at once, so an account with many tags stays under Libby's rate limits. */
 export const TAG_CONCURRENCY = 4;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 export function filterListItems(items: ListItem[], includes: string[], excludes: string[]): ListItem[] {
   return items.filter(
