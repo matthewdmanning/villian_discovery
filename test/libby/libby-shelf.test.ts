@@ -358,6 +358,29 @@ describe("listShelf", () => {
     ]);
   });
 
+  it("reads titles and formats from Libby's timeline export entries", async () => {
+    const shelf = await listShelf({
+      sync: async () => ({ cards: [], loans: [], holds: [] }),
+      timelineLoans: async () => ({
+        version: 1,
+        timeline: [
+          {
+            title: { text: "Exported Audio", titleId: "e1" },
+            author: "Some Author",
+            activity: "Returned",
+            cover: { format: "audiobook" },
+          },
+          { title: { text: "Exported Book", titleId: "e2" }, activity: "Borrowed", cover: { format: "ebook" } },
+        ],
+      }),
+    } as never);
+
+    expect(itemsOf(shelf.returned)).toEqual([
+      { id: "e1", title: "Exported Audio", author: "Some Author", mediaType: "audiobook" },
+      { id: "e2", title: "Exported Book", mediaType: "ebook" },
+    ]);
+  });
+
   it("resolves returned metadata by title ID and keeps timeline rows when metadata is absent or fails", async () => {
     const lookedUp: string[] = [];
     const shelf = await listShelf(

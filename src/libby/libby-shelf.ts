@@ -72,13 +72,14 @@ async function returnedTab(
     for (const record of timelineRecords(await client.timelineLoans(metadataSignal))) {
       const nestedTitle = isRecord(record.title) ? record.title : undefined;
       const nestedMedia = isRecord(record.media) ? record.media : undefined;
-      const idValue = record.titleId ?? nestedTitle?.id ?? record.id;
+      const idValue = record.titleId ?? nestedTitle?.titleId ?? nestedTitle?.id ?? record.id;
       const id = typeof idValue === "string" || typeof idValue === "number" ? String(idValue) : undefined;
       const title =
         firstString(
           typeof record.title === "string" ? record.title : undefined,
           record.sortTitle,
           nestedTitle?.title,
+          nestedTitle?.text,
           record.titleName,
         ) ?? undefined;
       if (!id || !title || onLoan.has(id) || titles.has(id)) continue;
@@ -98,6 +99,7 @@ async function returnedTab(
             ? { firstCreatorName: record.firstCreatorName }
             : {}),
       })[0];
+      const nestedCover = isRecord(record.cover) ? record.cover : undefined;
       const mediaType = firstMediaType(
         record.mediaType,
         record.titleFormat,
@@ -108,6 +110,7 @@ async function returnedTab(
         nestedTitle?.type,
         nestedMedia?.mediaType,
         nestedMedia?.type,
+        nestedCover?.format,
       );
       titles.set(id, {
         id,
