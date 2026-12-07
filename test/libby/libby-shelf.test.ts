@@ -392,6 +392,26 @@ describe("listShelf", () => {
     ]);
   });
 
+  it("lists returned titles from a saved timeline, skipping other activity and current loans", async () => {
+    const request = vi.fn();
+    const shelf = await listShelf(
+      {
+        sync: async () => ({ cards: [], loans: [{ id: "onloan", title: "On loan", cardId: "c" }], holds: [] }),
+        timelineLoans: request,
+      } as never,
+      undefined,
+      undefined,
+      [
+        { title: { text: "Returned", titleId: "r1" }, author: "A", timestamp: 3, activity: "Returned" },
+        { title: { text: "Held", titleId: "h1" }, timestamp: 2, activity: "Placed on hold" },
+        { title: { text: "On loan", titleId: "onloan" }, timestamp: 1, activity: "Returned" },
+      ],
+    );
+
+    expect(request).not.toHaveBeenCalled();
+    expect(itemsOf(shelf.returned)).toEqual([{ id: "r1", title: "Returned", author: "A" }]);
+  });
+
   it("resolves returned metadata by title ID and keeps timeline rows when metadata is absent or fails", async () => {
     const lookedUp: string[] = [];
     const shelf = await listShelf(

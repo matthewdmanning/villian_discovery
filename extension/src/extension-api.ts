@@ -24,6 +24,7 @@ import type { SyncAdapter, SyncContext } from "../../src/sync/sync-plan.ts";
 import type { LibraryApi } from "../../ui/src/shared/api.ts";
 import { createFableGet, createFablePost, isFableSignedIn } from "./fable-get.ts";
 import { libbyClient, libbyProblem } from "./libby-session.ts";
+import { timelineForShelf } from "./libby-timeline.ts";
 import { shelfHistory } from "./sync-shelf-history.ts";
 
 const SETTINGS_KEY = "syncSettings";
@@ -211,7 +212,7 @@ export const extensionApi: LibraryApi = {
   shelf: cachedRead(reads, "shelf", async () => {
     const client = await libbyClient();
     if (!client) throw new Error(libbyProblem() || "Connect Libby first");
-    return listShelf(client, publicCatalog);
+    return listShelf(client, publicCatalog, silentLogger, (await timelineForShelf())?.entries);
   }),
   search: cachedRead(reads, "search", async (book: BookRequest, config: Config) => {
     const client = await libbyClient();

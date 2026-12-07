@@ -59,6 +59,7 @@ function timelineRecords(value: unknown): Record<string, unknown>[] {
 /** Read returned titles from Libby's loan timeline, excluding loans still active on the shelf. */
 async function returnedTab(
   client: Pick<LibbyClient, "timelineLoans">,
+  saved: unknown,
   loans: ShelfItem[] | undefined,
   cards: ReadonlyMap<string, { name: string; advantageKey: string }>,
   metadataSignal: AbortSignal,
@@ -73,7 +74,7 @@ async function returnedTab(
     // timestamp, activity, details, library, cover: { contentType, url } } (shamrock84/shamrock84.github.io,
     // scripts/probe-books.mjs, run 1). They carry no format, so it comes from the title-ID lookup below.
     // Whether the endpoint this client calls returns the same shape is unconfirmed.
-    for (const record of timelineRecords(await client.timelineLoans(metadataSignal))) {
+    for (const record of timelineRecords(saved ?? (await client.timelineLoans(metadataSignal)))) {
       const nestedTitle = isRecord(record.title) ? record.title : undefined;
       const nestedMedia = isRecord(record.media) ? record.media : undefined;
       const idValue = record.titleId ?? nestedTitle?.titleId ?? nestedTitle?.id ?? record.id;
@@ -86,6 +87,8 @@ async function returnedTab(
           nestedTitle?.text,
           record.titleName,
         ) ?? undefined;
+      // Timeline entries record every activity; only titles that were returned belong on this tab.
+      if (typeof record.activity === "string" && !/return/i.test(record.activity)) continue;
       if (!id || !title || onLoan.has(id) || titles.has(id)) continue;
       const nestedCard = isRecord(record.card) ? record.card : undefined;
       const cardId = firstString(record.cardId, record.libraryCardId, nestedCard?.cardId, nestedCard?.id);
@@ -251,11 +254,12 @@ async function shelfTab(
     : { status: "unavailable", reason: `Libby did not provide ${label} data.` };
 }
 
-/** Read Libby's current loans and holds, and returned titles from its loan timeline. */
+/** Read Libby's current loans and holds, and returned titles from `savedTimeline` entries or else Libby's loan timeline request. */
 export async function listShelf(
   client: LibbyClient,
   catalog?: CatalogReader,
   logger: Pick<Logger, "warn"> = silentLogger,
+  savedTimeline?: unknown,
 ): Promise<ShelfData> {
   const state = await client.sync();
   const cards = new Map(
@@ -268,7 +272,7 @@ export async function listShelf(
   const [checkedOut, holds, returned] = await Promise.all([
     shelfTab(state.loans, "checked-out", cards, metadataSignal, catalog, logger),
     shelfTab(state.holds, "holds", cards, metadataSignal, catalog, logger),
-    returnedTab(client, state.loans, cards, metadataSignal, catalog),
+    returnedTab(client, savedTimeline, state.loans, cards, metadataSignal, catalog),
   ]);
   return { checkedOut, holds, returned };
 }
