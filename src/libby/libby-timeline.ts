@@ -1,3 +1,4 @@
+import { isRecord } from "../shared/util.js";
 /**
  * Libby's timeline, as delivered to its own web page. Each entry follows the export shape observed in
  * shamrock84/shamrock84.github.io `scripts/probe-books.mjs`: `title: { text, titleId }`, `author`, `isbn`,
@@ -20,10 +21,6 @@ export interface SavedTimeline {
   entries: TimelineEntry[];
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function entryFrom(raw: unknown): TimelineEntry | undefined {
   if (!isRecord(raw) || !isRecord(raw.title)) return undefined;
   const { text, titleId } = raw.title;
@@ -38,17 +35,28 @@ function entryFrom(raw: unknown): TimelineEntry | undefined {
   };
 }
 
+const validEntries = (values: unknown[]) => values.map(entryFrom).filter((entry): entry is TimelineEntry => !!entry);
+
 /** Use this function to find timeline entries anywhere in a parsed response; returns none when it is not a timeline. */
 export function findTimelineEntries(payload: unknown, depth = 0): TimelineEntry[] {
   if (depth > 4) return [];
   if (Array.isArray(payload)) {
-    const entries = payload.map(entryFrom).filter((entry): entry is TimelineEntry => !!entry);
+    const entries = validEntries(payload);
     // Require most of the array to be timeline entries so an unrelated list is not taken for one.
     if (entries.length && entries.length >= payload.length / 2) return entries;
     return payload.slice(0, 3).flatMap((item) => findTimelineEntries(item, depth + 1));
   }
   if (isRecord(payload)) return Object.values(payload).flatMap((value) => findTimelineEntries(value, depth + 1));
   return [];
+}
+
+/**
+ * Use this function to read entries from Libby's `timeline/all,loans,all` response, assumed to share the export's
+ * `{ timeline: [...] }` envelope. Throws when that list is missing, so a changed shape is reported, not shown as empty.
+ */
+export function timelineFromResponse(response: unknown): TimelineEntry[] {
+  if (!isRecord(response) || !Array.isArray(response.timeline)) throw new Error("Libby's timeline had no loan list");
+  return validEntries(response.timeline);
 }
 
 const entryKey = (entry: TimelineEntry) => `${entry.title.titleId}|${entry.timestamp}|${entry.activity ?? ""}`;
@@ -70,6 +78,7 @@ export function mergeTimeline(saved: unknown, incoming: TimelineEntry[], now = D
 /** Use this function to read a saved timeline from untrusted storage; returns undefined when none is usable. */
 export function readSavedTimeline(stored: unknown): SavedTimeline | undefined {
   if (!isRecord(stored) || !Array.isArray(stored.entries)) return undefined;
-  const merged = mergeTimeline(stored, []);
-  return merged.entries.length ? { ...merged, updatedAt: Number(stored.updatedAt) || 0 } : undefined;
+  const updatedAt = Number(stored.updatedAt) || 0;
+  const { entries } = mergeTimeline(stored, [], updatedAt);
+  return entries.length ? { version: 1, updatedAt, entries } : undefined;
 }

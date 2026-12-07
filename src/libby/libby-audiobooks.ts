@@ -1,9 +1,9 @@
 import { mediaNarrators } from "../borrow/matcher.js";
-import type { LibbyCard, ShelfItem } from "../shared/types.js";
+import type { LibbyCard, ShelfItem, ThunderMedia } from "../shared/types.js";
 import type { LibbyClient } from "./libby-client.js";
 import type { ThunderClient } from "./thunder-client.js";
 
-export type CatalogReader = Pick<ThunderClient, "getLibraryMedia"> & Partial<Pick<ThunderClient, "getMedia">>;
+export type CatalogReader = Pick<ThunderClient, "getLibraryMedia">;
 
 export type AudiobookStatus = "not started" | "reading" | "finished" | "progress unavailable" | "card missing";
 
@@ -21,6 +21,10 @@ export interface AudiobookRow {
 /** Use this function to build the libbyapp.com address that opens a checked-out title. */
 export const loanUrl = (cardId: string, titleId: string) =>
   `https://libbyapp.com/open/loan/${encodeURIComponent(cardId)}/${encodeURIComponent(titleId)}`;
+
+/** Use this function to take narrators from catalog media only when it is this title and not another format. */
+export const verifiedNarrators = (media: ThunderMedia, titleId: string): string[] =>
+  String(media.id) === titleId && (!media.type?.id || media.type.id === "audiobook") ? mediaNarrators(media) : [];
 
 const statusOf = (progress: number | undefined): AudiobookStatus =>
   progress === undefined
@@ -40,21 +44,11 @@ export async function narratorsForItem(
   item: Pick<ShelfItem, "id" | "type" | "creators">,
   card?: Pick<LibbyCard, "advantageKey">,
   catalog?: CatalogReader,
-  signal?: AbortSignal,
 ): Promise<string[]> {
   if (item.type?.id !== "audiobook") return [];
   const direct = mediaNarrators(item);
   const library = card?.advantageKey;
   if (direct.length || !catalog || !library) return direct;
-  if (signal) {
-    if (signal.aborted) return [];
-    return Promise.resolve()
-      .then(() => catalog.getLibraryMedia(library, item.id, signal))
-      .then((media) =>
-        String(media.id) === item.id && (!media.type?.id || media.type.id === "audiobook") ? mediaNarrators(media) : [],
-      )
-      .catch(() => []);
-  }
   const key = JSON.stringify([library, item.id]);
   let cache = narratorCaches.get(catalog);
   if (!cache) {
@@ -69,9 +63,7 @@ export async function narratorsForItem(
     }
     pending = Promise.resolve()
       .then(() => catalog.getLibraryMedia(library, item.id))
-      .then((media) =>
-        String(media.id) === item.id && (!media.type?.id || media.type.id === "audiobook") ? mediaNarrators(media) : [],
-      )
+      .then((media) => verifiedNarrators(media, item.id))
       .catch(() => []);
     cache.set(key, pending);
   }

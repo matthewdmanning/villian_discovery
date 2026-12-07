@@ -3,12 +3,14 @@ import { type Logger, silentLogger } from "../shared/logger.js";
 import { LOOKUP_CONCURRENCY, mapLimit } from "../shared/map-limit.js";
 import type { ShelfItem, ThunderMedia } from "../shared/types.js";
 import { errorMessage } from "../shared/util.js";
-import { type CatalogReader, narratorsForItem } from "./libby-audiobooks.js";
+import { type CatalogReader, verifiedNarrators } from "./libby-audiobooks.js";
 import type { LibbyClient } from "./libby-client.js";
+import { type TimelineEntry, timelineFromResponse } from "./libby-timeline.js";
+import type { ThunderClient } from "./thunder-client.js";
 
 export interface ShelfEntry {
   id: string;
-  /** May be absent for returned titles if Libby omits their card. */
+  /** Absent for returned titles: Libby's timeline does not say which card borrowed them. */
   cardId?: string;
   title: string;
   author?: string;
@@ -26,149 +28,104 @@ export interface ShelfData {
   returned: ShelfTab;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+/** Catalog reads the Shelf uses: the public title lookup and the card library's record. */
+export type ShelfCatalog = CatalogReader & Pick<ThunderClient, "getMedia">;
+
+type CardInfo = { name: string; advantageKey: string };
+
+/** Format and narrators known for one title. */
+interface Metadata {
+  mediaType?: string | undefined;
+  narrators: string[];
 }
 
-function firstString(...values: unknown[]): string | undefined {
-  return values.find((value): value is string => typeof value === "string" && value.trim().length > 0);
-}
+/** Catalog lookups stop at this deadline so a slow catalog never holds up the Shelf; rows keep what they have. */
+const METADATA_DEADLINE_MS = 8_000;
 
-function firstMediaType(...values: unknown[]): string | undefined {
-  for (const value of values) {
-    const candidate = typeof value === "string" ? value : isRecord(value) ? value.id : undefined;
-    if (typeof candidate !== "string") continue;
-    const mediaType = candidate.toLowerCase();
-    if (mediaType === "ebook" || mediaType === "audiobook" || mediaType === "magazine") return mediaType;
+const needsLookup = ({ mediaType, narrators }: Metadata) =>
+  !mediaType || (mediaType === "audiobook" && !narrators.length);
+
+/** The catalog's record for this title, or undefined when the lookup fails or answers for another title. */
+async function lookUp(read: () => Promise<ThunderMedia>, titleId: string): Promise<ThunderMedia | undefined> {
+  try {
+    const media = await read();
+    return String(media.id) === titleId ? media : undefined;
+  } catch {
+    return undefined;
   }
-  return undefined;
 }
 
-function timelineRecords(value: unknown): Record<string, unknown>[] {
-  const records = Array.isArray(value)
-    ? value
-    : isRecord(value) && Array.isArray(value.timeline)
-      ? value.timeline
-      : isRecord(value) && Array.isArray(value.items)
-        ? value.items
-        : undefined;
-  if (!records?.every(isRecord)) throw new Error("Libby timeline response had no valid loan list");
-  return records;
+/**
+ * Fill a title's missing format and audiobook narrators from the public title lookup, then from the card's library.
+ * Libby's own data wins: a catalog record of another format ends the search without adding narrators.
+ */
+async function resolveMetadata(
+  titleId: string,
+  own: Metadata,
+  card: CardInfo | undefined,
+  catalog: ShelfCatalog | undefined,
+  deadline: AbortSignal,
+): Promise<Metadata> {
+  if (!catalog) return own;
+  const reads = [
+    () => catalog.getMedia(titleId, deadline),
+    ...(card ? [() => catalog.getLibraryMedia(card.advantageKey, titleId, deadline)] : []),
+  ];
+  let { mediaType, narrators } = own;
+  for (const read of reads) {
+    if (deadline.aborted || !needsLookup({ mediaType, narrators })) break;
+    const media = await lookUp(read, titleId);
+    if (!media) continue;
+    const catalogType = media.type?.id;
+    if (mediaType && catalogType && catalogType !== mediaType) break;
+    mediaType ??= catalogType;
+    if (mediaType === "audiobook") narrators = verifiedNarrators(media, titleId);
+  }
+  return { mediaType, narrators };
 }
 
-/** Read returned titles from Libby's loan timeline, excluding loans still active on the shelf. */
+const withMetadata = (row: ShelfEntry, { mediaType, narrators }: Metadata): ShelfEntry => ({
+  ...row,
+  ...(mediaType ? { mediaType } : {}),
+  ...(narrators.length ? { narrators } : {}),
+});
+
+/** Returned titles: timeline entries that record a return, newest first, leaving out titles on loan now. */
 async function returnedTab(
   client: Pick<LibbyClient, "timelineLoans">,
-  saved: unknown,
+  saved: TimelineEntry[] | undefined,
   loans: ShelfItem[] | undefined,
-  cards: ReadonlyMap<string, { name: string; advantageKey: string }>,
-  metadataSignal: AbortSignal,
-  catalog?: CatalogReader,
+  deadline: AbortSignal,
+  catalog?: ShelfCatalog,
 ): Promise<ShelfTab> {
   if (!Array.isArray(loans))
     return { status: "unavailable", reason: "Libby did not provide checked-out data to identify returned titles." };
+  let timeline: TimelineEntry[];
   try {
-    const onLoan = new Set(loans.map((item) => item.id));
-    const titles = new Map<string, ShelfEntry>();
-    // Entries in Libby's timeline export look like { title: { text, url, titleId }, author, publisher, isbn,
-    // timestamp, activity, details, library, cover: { contentType, url } } (shamrock84/shamrock84.github.io,
-    // scripts/probe-books.mjs, run 1). They carry no format, so it comes from the title-ID lookup below.
-    // Whether the endpoint this client calls returns the same shape is unconfirmed.
-    for (const record of timelineRecords(saved ?? (await client.timelineLoans(metadataSignal)))) {
-      const nestedTitle = isRecord(record.title) ? record.title : undefined;
-      const nestedMedia = isRecord(record.media) ? record.media : undefined;
-      const idValue = record.titleId ?? nestedTitle?.titleId ?? nestedTitle?.id ?? record.id;
-      const id = typeof idValue === "string" || typeof idValue === "number" ? String(idValue) : undefined;
-      const title =
-        firstString(
-          typeof record.title === "string" ? record.title : undefined,
-          record.sortTitle,
-          nestedTitle?.title,
-          nestedTitle?.text,
-          record.titleName,
-        ) ?? undefined;
-      // Timeline entries record every activity; only titles that were returned belong on this tab.
-      if (typeof record.activity === "string" && !/return/i.test(record.activity)) continue;
-      if (!id || !title || onLoan.has(id) || titles.has(id)) continue;
-      const nestedCard = isRecord(record.card) ? record.card : undefined;
-      const cardId = firstString(record.cardId, record.libraryCardId, nestedCard?.cardId, nestedCard?.id);
-      const card = cardId ? cards.get(cardId) : undefined;
-      const author = firstString(record.sortAuthor, record.author, nestedTitle?.sortAuthor, nestedTitle?.author);
-      const creators = [record.creators, nestedTitle?.creators, nestedMedia?.creators].find(
-        (value) => Array.isArray(value) && value.length > 0,
-      );
-      const narrators = mediaNarrators({ ...(Array.isArray(creators) ? { creators } : {}) });
-      const mediaAuthor = mediaAuthors({
-        ...(Array.isArray(creators) ? { creators } : {}),
-        ...(typeof nestedTitle?.firstCreatorName === "string"
-          ? { firstCreatorName: nestedTitle.firstCreatorName }
-          : typeof record.firstCreatorName === "string"
-            ? { firstCreatorName: record.firstCreatorName }
-            : {}),
-      })[0];
-      const mediaType = firstMediaType(
-        record.mediaType,
-        record.titleFormat,
-        record.format,
-        record.type,
-        nestedTitle?.mediaType,
-        nestedTitle?.format,
-        nestedTitle?.type,
-        nestedMedia?.mediaType,
-        nestedMedia?.type,
-      );
-      titles.set(id, {
-        id,
-        title,
-        ...(cardId ? { cardId } : {}),
-        ...(card?.name ? { cardName: card.name } : {}),
-        ...((author ?? mediaAuthor) ? { author: author ?? mediaAuthor } : {}),
-        ...(mediaType ? { mediaType } : {}),
-        ...(narrators.length ? { narrators } : {}),
-      });
-    }
-    return {
-      status: "available",
-      items: await mapLimit([...titles.values()], LOOKUP_CONCURRENCY, async (item) => {
-        const row = { ...item };
-        if (!catalog || metadataSignal.aborted) return row;
-        if (row.mediaType && (row.mediaType !== "audiobook" || row.narrators?.length)) return row;
-        const card = item.cardId ? cards.get(item.cardId) : undefined;
-        let media: ThunderMedia | undefined;
-        if (card) {
-          try {
-            media = await catalog.getLibraryMedia(card.advantageKey, item.id, metadataSignal);
-          } catch {
-            // Fall back to global metadata when the borrowing library cannot resolve the title.
-          }
-        }
-        if ((!media || String(media.id) !== item.id) && catalog.getMedia) {
-          try {
-            media = await catalog.getMedia(item.id, metadataSignal);
-          } catch {
-            return row;
-          }
-        }
-        if (!media || String(media.id) !== item.id) return row;
-        const mediaType = firstMediaType(media.type);
-        if (!row.mediaType && mediaType) row.mediaType = mediaType;
-        if (row.mediaType === "audiobook" && !row.narrators?.length && (!mediaType || mediaType === "audiobook")) {
-          const narrators = mediaNarrators(media);
-          if (narrators.length) row.narrators = narrators;
-        }
-        return row;
-      }),
-    };
+    timeline = saved ?? timelineFromResponse(await client.timelineLoans(deadline));
   } catch (error) {
     return { status: "unavailable", reason: `Could not read Libby's loan timeline: ${errorMessage(error)}` };
   }
+  const onLoan = new Set(loans.map((item) => item.id));
+  const rows = new Map<string, ShelfEntry>();
+  for (const { title, author, activity } of timeline.toSorted((left, right) => right.timestamp - left.timestamp)) {
+    // The timeline records every activity; only returns belong on this tab.
+    if (activity && !/return/i.test(activity)) continue;
+    if (onLoan.has(title.titleId) || rows.has(title.titleId)) continue;
+    rows.set(title.titleId, { id: title.titleId, title: title.text, ...(author ? { author } : {}) });
+  }
+  // Timeline entries carry no format or card, so both come from the public title lookup.
+  const items = await mapLimit([...rows.values()], LOOKUP_CONCURRENCY, async (row) =>
+    withMetadata(row, await resolveMetadata(row.id, { narrators: [] }, undefined, catalog, deadline)),
+  );
+  return { status: "available", items };
 }
 
 async function entries(
   items: ShelfItem[],
-  cards: ReadonlyMap<string, { name: string; advantageKey: string }>,
-  metadataSignal: AbortSignal,
-  catalog?: CatalogReader,
+  cards: ReadonlyMap<string, CardInfo>,
+  deadline: AbortSignal,
+  catalog?: ShelfCatalog,
 ): Promise<ShelfEntry[]> {
   return (
     await mapLimit(items, LOOKUP_CONCURRENCY, async (item) => {
@@ -178,42 +135,18 @@ async function entries(
         ...(typeof item.firstCreatorName === "string" ? { firstCreatorName: item.firstCreatorName } : {}),
       })[0];
       const card = cards.get(item.cardId);
-      let mediaType = typeof item.type?.id === "string" ? item.type.id : undefined;
-      let narrators = mediaType === "audiobook" ? mediaNarrators(item) : [];
-      let conflictingType = false;
-      if (
-        (!mediaType || (mediaType === "audiobook" && !narrators.length)) &&
-        catalog?.getMedia &&
-        !metadataSignal.aborted
-      ) {
-        try {
-          const media = await catalog.getMedia(item.id, metadataSignal);
-          if (String(media.id) === item.id) {
-            const catalogType = typeof media.type?.id === "string" ? media.type.id : undefined;
-            conflictingType = !!(mediaType && catalogType && mediaType !== catalogType);
-            mediaType ??= catalogType;
-            if (mediaType === "audiobook" && (!catalogType || catalogType === "audiobook"))
-              narrators = mediaNarrators(media);
-          }
-        } catch {
-          // Current loans and holds remain useful when public metadata is unavailable.
-        }
-      }
-      if (mediaType === "audiobook" && !narrators.length && !conflictingType && !metadataSignal.aborted)
-        narrators = await narratorsForItem({ ...item, type: { id: "audiobook" } }, card, catalog, metadataSignal);
+      const mediaType = typeof item.type?.id === "string" ? item.type.id : undefined;
+      const own = { mediaType, narrators: mediaType === "audiobook" ? mediaNarrators(item) : [] };
       const position = typeof item.holdListPosition === "number" ? item.holdListPosition : undefined;
-      return [
-        {
-          id: item.id,
-          cardId: item.cardId,
-          title: item.title,
-          ...(author ? { author } : {}),
-          ...(narrators.length ? { narrators } : {}),
-          ...(card?.name ? { cardName: card.name } : {}),
-          ...(mediaType ? { mediaType } : {}),
-          ...(position === undefined ? {} : { holdListPosition: position }),
-        },
-      ];
+      const row: ShelfEntry = {
+        id: item.id,
+        cardId: item.cardId,
+        title: item.title,
+        ...(author ? { author } : {}),
+        ...(card?.name ? { cardName: card.name } : {}),
+        ...(position === undefined ? {} : { holdListPosition: position }),
+      };
+      return [withMetadata(row, await resolveMetadata(item.id, own, card, catalog, deadline))];
     })
   ).flat();
 }
@@ -241,25 +174,28 @@ export function uniqueShelfItems(items: ShelfItem[], label: string, logger: Pick
 async function shelfTab(
   value: unknown,
   label: string,
-  cards: ReadonlyMap<string, { name: string; advantageKey: string }>,
-  metadataSignal: AbortSignal,
-  catalog: CatalogReader | undefined,
+  cards: ReadonlyMap<string, CardInfo>,
+  deadline: AbortSignal,
+  catalog: ShelfCatalog | undefined,
   logger: Pick<Logger, "warn">,
 ): Promise<ShelfTab> {
   return Array.isArray(value)
     ? {
         status: "available",
-        items: await entries(uniqueShelfItems(value as ShelfItem[], label, logger), cards, metadataSignal, catalog),
+        items: await entries(uniqueShelfItems(value as ShelfItem[], label, logger), cards, deadline, catalog),
       }
     : { status: "unavailable", reason: `Libby did not provide ${label} data.` };
 }
 
-/** Read Libby's current loans and holds, and returned titles from `savedTimeline` entries or else Libby's loan timeline request. */
+/**
+ * Read Libby's current loans and holds, and returned titles from its loan timeline. Pass `savedTimeline` (captured
+ * by the extension) to use it instead of requesting the timeline.
+ */
 export async function listShelf(
   client: LibbyClient,
-  catalog?: CatalogReader,
+  catalog?: ShelfCatalog,
   logger: Pick<Logger, "warn"> = silentLogger,
-  savedTimeline?: unknown,
+  savedTimeline?: TimelineEntry[],
 ): Promise<ShelfData> {
   const state = await client.sync();
   const cards = new Map(
@@ -268,11 +204,11 @@ export async function listShelf(
       { name: card.cardName ?? card.cardId, advantageKey: card.advantageKey },
     ]),
   );
-  const metadataSignal = AbortSignal.timeout(8_000);
+  const deadline = AbortSignal.timeout(METADATA_DEADLINE_MS);
   const [checkedOut, holds, returned] = await Promise.all([
-    shelfTab(state.loans, "checked-out", cards, metadataSignal, catalog, logger),
-    shelfTab(state.holds, "holds", cards, metadataSignal, catalog, logger),
-    returnedTab(client, savedTimeline, state.loans, cards, metadataSignal, catalog),
+    shelfTab(state.loans, "checked-out", cards, deadline, catalog, logger),
+    shelfTab(state.holds, "holds", cards, deadline, catalog, logger),
+    returnedTab(client, savedTimeline, state.loans, deadline, catalog),
   ]);
   return { checkedOut, holds, returned };
 }

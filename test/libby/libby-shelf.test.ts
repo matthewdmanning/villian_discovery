@@ -4,6 +4,14 @@ import { listShelf, type ShelfTab } from "../../src/libby/libby-shelf.js";
 /** Use this function to read available shelf rows in assertions without weakening the unavailable-state contract. */
 const itemsOf = (tab: ShelfTab) => (tab.status === "available" ? tab.items : []);
 
+/** One entry in the shape of Libby's timeline export. */
+const exported = (titleId: string, text: string, timestamp: number, extra: Record<string, unknown> = {}) => ({
+  title: { text, url: "https://example.test/t", titleId },
+  timestamp,
+  activity: "Returned",
+  ...extra,
+});
+
 describe("listShelf", () => {
   it("exposes current loans and holds and does not invent returned titles", async () => {
     const shelf = await listShelf({
@@ -41,17 +49,29 @@ describe("listShelf", () => {
       }),
       timelineLoans: async () => ({
         timeline: [
-          { titleId: "111", sortTitle: "Still Reading", sortAuthor: "Writer, Ann" },
-          { titleId: 222, sortTitle: "Piranesi", sortAuthor: "Clarke, Susanna" },
-          { titleId: "333", sortTitle: "Current loan without a title" },
-          { titleId: "222", sortTitle: "Piranesi duplicate", sortAuthor: "Clarke, Susanna" },
+          exported("111", "Still Reading", 4, { author: "Ann Writer" }),
+          exported("222", "Piranesi (earlier loan)", 1, { author: "Susanna Clarke" }),
+          exported("333", "Current loan without a title", 3),
+          exported("222", "Piranesi", 2, { author: "Susanna Clarke" }),
         ],
       }),
     } as never);
 
     expect(shelf.returned).toEqual({
       status: "available",
-      items: [{ id: "222", title: "Piranesi", author: "Clarke, Susanna" }],
+      items: [{ id: "222", title: "Piranesi", author: "Susanna Clarke" }],
+    });
+  });
+
+  it("reports a timeline response without a loan list instead of showing no returns", async () => {
+    const shelf = await listShelf({
+      sync: async () => ({ loans: [], holds: [] }),
+      timelineLoans: async () => ({ result: "unexpected" }),
+    } as never);
+
+    expect(shelf.returned).toEqual({
+      status: "unavailable",
+      reason: "Could not read Libby's loan timeline: Libby's timeline had no loan list",
     });
   });
 
@@ -208,7 +228,6 @@ describe("listShelf", () => {
           ],
           holds: [{ id: "hold", cardId: "card", title: "Hold", type: { id: "audiobook" } }],
         }),
-        tags: async () => ({ tags: [] }),
       } as never,
       {
         getMedia: async (id: string) => {
@@ -259,7 +278,6 @@ describe("listShelf", () => {
           loans: [{ id: "audio", cardId: "card", title: "Audio", type: { id: "audiobook" } }],
           holds: [],
         }),
-        tags: async () => ({ tags: [] }),
       } as never,
       {
         getMedia: async () => {
@@ -288,7 +306,6 @@ describe("listShelf", () => {
           ],
           holds: [],
         }),
-        tags: async () => ({ tags: [] }),
       } as never,
       {
         getMedia: async (id: string) => {
@@ -305,59 +322,6 @@ describe("listShelf", () => {
     expect(itemsOf(shelf.checkedOut).every((item) => !item.narrators)).toBe(true);
   });
 
-  it("uses timeline metadata and borrowing-library metadata for returned formats and narrators", async () => {
-    const libraryLookups: string[] = [];
-    const shelf = await listShelf(
-      {
-        sync: async () => ({
-          cards: [{ cardId: "card", cardName: "Main", advantageKey: "library" }],
-          loans: [],
-          holds: [],
-        }),
-        timelineLoans: async () => ({
-          timeline: [
-            {
-              titleId: "direct",
-              title: {
-                title: "Direct",
-                type: { id: "audiobook" },
-                creators: [{ name: "Timeline Voice", role: "Narrator" }],
-              },
-              creators: [],
-            },
-            { titleId: "catalog", sortTitle: "Catalog", cardId: "card" },
-          ],
-        }),
-      } as never,
-      {
-        getLibraryMedia: async (library: string, id: string) => {
-          libraryLookups.push(`${library}:${id}`);
-          return {
-            id,
-            type: { id: "audiobook" },
-            creators: [{ name: "Library Voice", role: "Narrator" }],
-          };
-        },
-        getMedia: async () => {
-          throw new Error("Should use the borrowing library");
-        },
-      } as never,
-    );
-
-    expect(libraryLookups).toEqual(["library:catalog"]);
-    expect(itemsOf(shelf.returned)).toEqual([
-      { id: "direct", title: "Direct", mediaType: "audiobook", narrators: ["Timeline Voice"] },
-      {
-        id: "catalog",
-        title: "Catalog",
-        cardId: "card",
-        cardName: "Main",
-        mediaType: "audiobook",
-        narrators: ["Library Voice"],
-      },
-    ]);
-  });
-
   it("reads titles from timeline export entries and takes format from the lookup", async () => {
     const shelf = await listShelf(
       {
@@ -365,13 +329,11 @@ describe("listShelf", () => {
         timelineLoans: async () => ({
           version: 1,
           timeline: [
-            {
-              title: { text: "Exported Audio", url: "https://example.test/t", titleId: "e1" },
+            exported("e1", "Exported Audio", 1, {
               author: "Some Author",
-              activity: "Returned",
               cover: { contentType: "image/jpeg", url: "https://example.test/c.jpg" },
               library: { text: "Library", key: "lib" },
-            },
+            }),
           ],
         }),
       } as never,
@@ -418,10 +380,9 @@ describe("listShelf", () => {
       {
         sync: async () => ({ loans: [], holds: [] }),
         timelineLoans: async () => ({
-          timeline: ["audio", "ebook", "missing", "failed", "mismatch"].map((titleId) => ({
-            titleId,
-            sortTitle: `Timeline ${titleId}`,
-          })),
+          timeline: ["audio", "ebook", "missing", "failed", "mismatch"].map((titleId, index) =>
+            exported(titleId, `Timeline ${titleId}`, 5 - index),
+          ),
         }),
       } as never,
       {
@@ -458,7 +419,7 @@ describe("listShelf", () => {
         {
           sync: async () => ({ loans: [], holds: [] }),
           timelineLoans: async () => ({
-            timeline: ["1", "2", "3", "4", "5"].map((titleId) => ({ titleId, sortTitle: titleId })),
+            timeline: ["1", "2", "3", "4", "5"].map((titleId, index) => exported(titleId, titleId, 5 - index)),
           }),
         } as never,
         {
