@@ -3,6 +3,7 @@
 // The request that delivers the timeline is not known, so responses that look like timeline data are offered by
 // shape to the relay, which parses and checks them. Nothing else leaves the page.
 (() => {
+  // Must equal TIMELINE_POST_SOURCE in src/timeline-messages.ts.
   const SOURCE = "libby-shelf-timeline";
   const MAX_CHARS = 20_000_000;
   const offer = (text) => {

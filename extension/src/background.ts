@@ -1,5 +1,5 @@
 import { findTimelineEntries, mergeTimeline } from "../../src/libby/libby-timeline.ts";
-import { TIMELINE_KEY, TIMELINE_MESSAGE_TYPE } from "./timeline-messages.ts";
+import { isTimelineMessage, TIMELINE_KEY } from "./timeline-messages.ts";
 
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(console.error);
 
@@ -25,17 +25,19 @@ async function registerCapture(replace: boolean) {
 chrome.runtime.onInstalled.addListener(() => registerCapture(true).catch(console.error));
 registerCapture(false).catch(console.error);
 
-// Merge timeline captures one at a time so two captures never overwrite each other.
-let merging: Promise<unknown> = Promise.resolve();
+// Merge timeline captures one at a time so two captures never overwrite each other. A failed merge is logged and
+// the queue continues; otherwise one rejection would skip every later capture until the worker restarts.
+let merging = Promise.resolve();
 
 chrome.runtime.onMessage.addListener((message: unknown, sender) => {
-  if (typeof message !== "object" || message === null) return;
-  if ((message as { type?: unknown }).type !== TIMELINE_MESSAGE_TYPE) return;
+  if (!isTimelineMessage(message)) return;
   if (sender.id !== chrome.runtime.id || !sender.tab?.url?.startsWith("https://libbyapp.com/")) return;
-  const entries = findTimelineEntries((message as { entries?: unknown }).entries);
+  const entries = findTimelineEntries(message.entries);
   if (!entries.length) return;
-  merging = merging.then(async () => {
-    const stored = (await chrome.storage.local.get(TIMELINE_KEY))[TIMELINE_KEY];
-    await chrome.storage.local.set({ [TIMELINE_KEY]: mergeTimeline(stored, entries) });
-  });
+  merging = merging
+    .then(async () => {
+      const stored = (await chrome.storage.local.get(TIMELINE_KEY))[TIMELINE_KEY];
+      await chrome.storage.local.set({ [TIMELINE_KEY]: mergeTimeline(stored, entries) });
+    })
+    .catch(console.error);
 });

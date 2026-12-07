@@ -19,7 +19,7 @@ export async function savedTimeline(): Promise<SavedTimeline | undefined> {
 export async function captureTimeline(): Promise<void> {
   let tabId: number | undefined;
   let settle: ReturnType<typeof setTimeout> | undefined;
-  let done = () => {};
+  let done!: () => void;
   const finished = new Promise<void>((resolve) => {
     done = resolve;
   });
@@ -40,7 +40,7 @@ export async function captureTimeline(): Promise<void> {
   } finally {
     clearTimeout(timeout);
     clearTimeout(settle);
-    chrome.storage.onChanged?.removeListener(onChanged);
+    chrome.storage.onChanged.removeListener(onChanged);
     if (tabId !== undefined) await chrome.tabs.remove(tabId).catch(() => undefined);
   }
 }

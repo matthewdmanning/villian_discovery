@@ -1,4 +1,4 @@
-import { findTimelineEntries } from "../../src/libby/libby-timeline.ts";
+import { findTimelineEntries, type TimelineEntry } from "../../src/libby/libby-timeline.ts";
 import { TIMELINE_MESSAGE_TYPE, TIMELINE_POST_SOURCE } from "./timeline-messages.ts";
 
 // Runs in the extension's isolated world and forwards timeline entries from the page-world capture script
@@ -11,7 +11,7 @@ window.addEventListener("message", (event) => {
     return;
   const text = (data as { text?: unknown }).text;
   if (typeof text !== "string") return;
-  let entries: ReturnType<typeof findTimelineEntries>;
+  let entries: TimelineEntry[];
   try {
     entries = findTimelineEntries(JSON.parse(text));
   } catch {

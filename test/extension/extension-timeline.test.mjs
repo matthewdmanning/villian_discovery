@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mergeTimeline } from "../../src/libby/libby-timeline.ts";
 
@@ -21,8 +22,8 @@ vi.stubGlobal("chrome", {
   tabs,
 });
 
-const { TIMELINE_STALE_MS, timelineForShelf } = await import("../../extension/src/libby-timeline.ts");
-const { TIMELINE_KEY, TIMELINE_URL } = await import("../../extension/src/timeline-messages.ts");
+const { TIMELINE_STALE_MS, timelineForShelf } = await import("../../extension/src/timeline-store.ts");
+const { TIMELINE_KEY, TIMELINE_POST_SOURCE, TIMELINE_URL } = await import("../../extension/src/timeline-messages.ts");
 
 const entries = (...ids) =>
   ids.map((titleId, index) => ({
@@ -84,5 +85,13 @@ describe("timelineForShelf", () => {
     tabs.create.mockRejectedValue(new Error("No window"));
 
     expect(await timelineForShelf()).toBeUndefined();
+  });
+});
+
+describe("timeline capture script", () => {
+  it("tags its posts with the source the relay accepts", () => {
+    // The page-world script is plain JavaScript and cannot import the shared constant.
+    const script = readFileSync(new URL("../../extension/public/timeline-capture.js", import.meta.url), "utf8");
+    expect(script).toContain(`const SOURCE = "${TIMELINE_POST_SOURCE}";`);
   });
 });
