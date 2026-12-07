@@ -1,8 +1,15 @@
-import { mediaAuthors } from "../borrow/matcher.js";
+import { mediaAuthors, mediaNarrators } from "../borrow/matcher.js";
 import { type Logger, silentLogger } from "../shared/logger.js";
+import { LOOKUP_CONCURRENCY, mapLimit } from "../shared/map-limit.js";
 import type { ShelfItem } from "../shared/types.js";
-import { type CatalogReader, narratorsForItem } from "./libby-audiobooks.js";
 import type { LibbyClient } from "./libby-client.js";
+import {
+  type CardInfo,
+  METADATA_DEADLINE_MS,
+  resolveMetadata,
+  type ShelfCatalog,
+  withMetadata,
+} from "./shelf-metadata.js";
 import { type ReturnedClient, readReturnedRows } from "./shelf-returned.js";
 
 export interface ShelfEntry {
@@ -28,46 +35,52 @@ export interface ShelfData {
 const returnedUnavailable = "Returned history is not connected yet.";
 
 /** Returned titles from their source, leaving out titles checked out now. */
-async function returnedTab(client: ReturnedClient, loans: ShelfItem[] | undefined): Promise<ShelfTab> {
+async function returnedTab(
+  client: ReturnedClient,
+  loans: ShelfItem[] | undefined,
+  deadline: AbortSignal,
+  catalog?: ShelfCatalog,
+): Promise<ShelfTab> {
   if (!Array.isArray(loans))
     return { status: "unavailable", reason: "Libby did not provide checked-out data to identify returned titles." };
   const read = await readReturnedRows(client);
   if (read.status === "unavailable") return read;
   const onLoan = new Set(loans.map((item) => item.id));
-  return { status: "available", items: read.rows.filter((row) => !onLoan.has(row.id)) };
+  const rows = read.rows.filter((row) => !onLoan.has(row.id));
+  // Returned rows carry no format or card, so both come from the public title lookup.
+  const items = await mapLimit(rows, LOOKUP_CONCURRENCY, async (row) =>
+    withMetadata(row, await resolveMetadata(row.id, { narrators: [] }, undefined, catalog, deadline)),
+  );
+  return { status: "available", items };
 }
 
 async function entries(
   items: ShelfItem[],
-  cards: ReadonlyMap<string, { name: string; advantageKey: string }>,
-  catalog?: CatalogReader,
+  cards: ReadonlyMap<string, CardInfo>,
+  deadline: AbortSignal,
+  catalog?: ShelfCatalog,
 ): Promise<ShelfEntry[]> {
   return (
-    await Promise.all(
-      items.map(async (item) => {
-        if (!item.title) return [];
-        const author = mediaAuthors({
-          ...(Array.isArray(item.creators) ? { creators: item.creators } : {}),
-          ...(typeof item.firstCreatorName === "string" ? { firstCreatorName: item.firstCreatorName } : {}),
-        })[0];
-        const card = cards.get(item.cardId);
-        const narrators = await narratorsForItem(item, card, catalog);
-        const mediaType = typeof item.type?.id === "string" ? item.type.id : undefined;
-        const position = typeof item.holdListPosition === "number" ? item.holdListPosition : undefined;
-        return [
-          {
-            id: item.id,
-            cardId: item.cardId,
-            title: item.title,
-            ...(author ? { author } : {}),
-            ...(narrators.length ? { narrators } : {}),
-            ...(card?.name ? { cardName: card.name } : {}),
-            ...(mediaType ? { mediaType } : {}),
-            ...(position === undefined ? {} : { holdListPosition: position }),
-          },
-        ];
-      }),
-    )
+    await mapLimit(items, LOOKUP_CONCURRENCY, async (item) => {
+      if (!item.title) return [];
+      const author = mediaAuthors({
+        ...(Array.isArray(item.creators) ? { creators: item.creators } : {}),
+        ...(typeof item.firstCreatorName === "string" ? { firstCreatorName: item.firstCreatorName } : {}),
+      })[0];
+      const card = cards.get(item.cardId);
+      const mediaType = typeof item.type?.id === "string" ? item.type.id : undefined;
+      const own = { mediaType, narrators: mediaType === "audiobook" ? mediaNarrators(item) : [] };
+      const position = typeof item.holdListPosition === "number" ? item.holdListPosition : undefined;
+      const row: ShelfEntry = {
+        id: item.id,
+        cardId: item.cardId,
+        title: item.title,
+        ...(author ? { author } : {}),
+        ...(card?.name ? { cardName: card.name } : {}),
+        ...(position === undefined ? {} : { holdListPosition: position }),
+      };
+      return [withMetadata(row, await resolveMetadata(item.id, own, card, catalog, deadline))];
+    })
   ).flat();
 }
 
@@ -94,14 +107,15 @@ export function uniqueShelfItems(items: ShelfItem[], label: string, logger: Pick
 async function shelfTab(
   value: unknown,
   label: string,
-  cards: ReadonlyMap<string, { name: string; advantageKey: string }>,
-  catalog: CatalogReader | undefined,
+  cards: ReadonlyMap<string, CardInfo>,
+  deadline: AbortSignal,
+  catalog: ShelfCatalog | undefined,
   logger: Pick<Logger, "warn">,
 ): Promise<ShelfTab> {
   return Array.isArray(value)
     ? {
         status: "available",
-        items: await entries(uniqueShelfItems(value as ShelfItem[], label, logger), cards, catalog),
+        items: await entries(uniqueShelfItems(value as ShelfItem[], label, logger), cards, deadline, catalog),
       }
     : { status: "unavailable", reason: `Libby did not provide ${label} data.` };
 }
@@ -109,7 +123,7 @@ async function shelfTab(
 /** Read Libby's current loans and holds, and returned titles (see `readReturnedRows`). */
 export async function listShelf(
   client: Pick<LibbyClient, "sync"> & ReturnedClient,
-  catalog?: CatalogReader,
+  catalog?: ShelfCatalog,
   logger: Pick<Logger, "warn"> = silentLogger,
 ): Promise<ShelfData> {
   const state = await client.sync();
@@ -119,11 +133,13 @@ export async function listShelf(
       { name: card.cardName ?? card.cardId, advantageKey: card.advantageKey },
     ]),
   );
-  const [checkedOut, holds] = await Promise.all([
-    shelfTab(state.loans, "checked-out", cards, catalog, logger),
-    shelfTab(state.holds, "holds", cards, catalog, logger),
+  const deadline = AbortSignal.timeout(METADATA_DEADLINE_MS);
+  const [checkedOut, holds, returned] = await Promise.all([
+    shelfTab(state.loans, "checked-out", cards, deadline, catalog, logger),
+    shelfTab(state.holds, "holds", cards, deadline, catalog, logger),
+    returnedTab(client, state.loans, deadline, catalog),
   ]);
-  return { checkedOut, holds, returned: await returnedTab(client, state.loans) };
+  return { checkedOut, holds, returned };
 }
 
 /** Use this response for demo mode; it intentionally contains no fabricated shelf rows. */

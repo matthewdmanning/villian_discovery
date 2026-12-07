@@ -1,5 +1,5 @@
 import { mediaNarrators } from "../borrow/matcher.js";
-import type { LibbyCard, ShelfItem } from "../shared/types.js";
+import type { LibbyCard, ShelfItem, ThunderMedia } from "../shared/types.js";
 import type { LibbyClient } from "./libby-client.js";
 import type { ThunderClient } from "./thunder-client.js";
 
@@ -21,6 +21,10 @@ export interface AudiobookRow {
 /** Use this function to build the libbyapp.com address that opens a checked-out title. */
 export const loanUrl = (cardId: string, titleId: string) =>
   `https://libbyapp.com/open/loan/${encodeURIComponent(cardId)}/${encodeURIComponent(titleId)}`;
+
+/** Use this function to take narrators from catalog media only when it is this title and not another format. */
+export const verifiedNarrators = (media: ThunderMedia, titleId: string): string[] =>
+  String(media.id) === titleId && (!media.type?.id || media.type.id === "audiobook") ? mediaNarrators(media) : [];
 
 const statusOf = (progress: number | undefined): AudiobookStatus =>
   progress === undefined
@@ -59,7 +63,7 @@ export async function narratorsForItem(
     }
     pending = Promise.resolve()
       .then(() => catalog.getLibraryMedia(library, item.id))
-      .then(mediaNarrators)
+      .then((media) => verifiedNarrators(media, item.id))
       .catch(() => []);
     cache.set(key, pending);
   }
