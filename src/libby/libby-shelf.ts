@@ -69,9 +69,10 @@ async function returnedTab(
   try {
     const onLoan = new Set(loans.map((item) => item.id));
     const titles = new Map<string, ShelfEntry>();
-    // UNVERIFIED: the author of these field fallbacks (title.text, title.titleId, cover.format) had no real
-    // Libby timeline response. They follow a third-party parser of Libby's export file, not this endpoint.
-    // They are a guess and are probably wrong. Check them against a real, redacted response.
+    // Entries in Libby's timeline export look like { title: { text, url, titleId }, author, publisher, isbn,
+    // timestamp, activity, details, library, cover: { contentType, url } } (shamrock84/shamrock84.github.io,
+    // scripts/probe-books.mjs, run 1). They carry no format, so it comes from the title-ID lookup below.
+    // Whether the endpoint this client calls returns the same shape is unconfirmed.
     for (const record of timelineRecords(await client.timelineLoans(metadataSignal))) {
       const nestedTitle = isRecord(record.title) ? record.title : undefined;
       const nestedMedia = isRecord(record.media) ? record.media : undefined;
@@ -102,7 +103,6 @@ async function returnedTab(
             ? { firstCreatorName: record.firstCreatorName }
             : {}),
       })[0];
-      const nestedCover = isRecord(record.cover) ? record.cover : undefined;
       const mediaType = firstMediaType(
         record.mediaType,
         record.titleFormat,
@@ -113,7 +113,6 @@ async function returnedTab(
         nestedTitle?.type,
         nestedMedia?.mediaType,
         nestedMedia?.type,
-        nestedCover?.format,
       );
       titles.set(id, {
         id,

@@ -358,26 +358,37 @@ describe("listShelf", () => {
     ]);
   });
 
-  it("reads titles and formats from Libby's timeline export entries", async () => {
-    const shelf = await listShelf({
-      sync: async () => ({ cards: [], loans: [], holds: [] }),
-      timelineLoans: async () => ({
-        version: 1,
-        timeline: [
-          {
-            title: { text: "Exported Audio", titleId: "e1" },
-            author: "Some Author",
-            activity: "Returned",
-            cover: { format: "audiobook" },
-          },
-          { title: { text: "Exported Book", titleId: "e2" }, activity: "Borrowed", cover: { format: "ebook" } },
-        ],
-      }),
-    } as never);
+  it("reads titles from timeline export entries and takes format from the lookup", async () => {
+    const shelf = await listShelf(
+      {
+        sync: async () => ({ cards: [], loans: [], holds: [] }),
+        timelineLoans: async () => ({
+          version: 1,
+          timeline: [
+            {
+              title: { text: "Exported Audio", url: "https://example.test/t", titleId: "e1" },
+              author: "Some Author",
+              activity: "Returned",
+              cover: { contentType: "image/jpeg", url: "https://example.test/c.jpg" },
+              library: { text: "Library", key: "lib" },
+            },
+          ],
+        }),
+      } as never,
+      {
+        getLibraryMedia: async () => {
+          throw new Error("No card on the entry");
+        },
+        getMedia: async (id: string) => ({
+          id,
+          type: { id: "audiobook" },
+          creators: [{ name: "Looked Up", role: "Narrator" }],
+        }),
+      } as never,
+    );
 
     expect(itemsOf(shelf.returned)).toEqual([
-      { id: "e1", title: "Exported Audio", author: "Some Author", mediaType: "audiobook" },
-      { id: "e2", title: "Exported Book", mediaType: "ebook" },
+      { id: "e1", title: "Exported Audio", author: "Some Author", mediaType: "audiobook", narrators: ["Looked Up"] },
     ]);
   });
 
