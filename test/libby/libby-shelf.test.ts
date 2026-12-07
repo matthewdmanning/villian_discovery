@@ -1,11 +1,24 @@
 import { describe, expect, it, vi } from "vitest";
-import { listShelf, type ShelfTab } from "../../src/libby/libby-shelf.js";
+import { listShelf, listShelfSection, type ShelfTab } from "../../src/libby/libby-shelf.js";
 import { returnedClient } from "../fixtures.js";
 
 /** Use this function to read available shelf rows in assertions without weakening the unavailable-state contract. */
 const itemsOf = (tab: ShelfTab) => (tab.status === "available" ? tab.items : []);
 
 describe("listShelf", () => {
+  it("loads current loans without requesting the slow returned timeline", async () => {
+    const timelineLoans = vi.fn(() => new Promise<unknown>(() => {}));
+    const result = await listShelfSection(
+      {
+        sync: async () => ({ loans: [{ id: "1", cardId: "c", title: "Current" }], holds: [] }),
+        timelineLoans,
+      } as never,
+      "checkedOut",
+    );
+    expect(itemsOf(result).map((item) => item.title)).toEqual(["Current"]);
+    expect(timelineLoans).not.toHaveBeenCalled();
+  });
+
   it("exposes current loans and holds and does not invent returned titles", async () => {
     const shelf = await listShelf({
       sync: async () => ({

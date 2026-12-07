@@ -33,6 +33,7 @@ export interface LibraryApi {
   reviews: ReviewIO;
   cards(tokenFile: string): Promise<LibbyCard[]>;
   shelf(): Promise<ShelfData>;
+  shelfSection?(section: keyof ShelfData): Promise<ShelfData[keyof ShelfData]>;
   tags(): Promise<unknown>;
   lists(): Promise<ListsData>;
   /** Past Libby loans, from Libby's Borrowed tag. */

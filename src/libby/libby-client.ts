@@ -72,11 +72,6 @@ export class LibbyClient {
     return this.http.request<SyncResponse>("chip/sync", { signal });
   }
 
-  /** Read the account's complete loan timeline. */
-  timelineLoans(signal?: AbortSignal): Promise<unknown> {
-    return this.http.request("timeline/all,loans,all", { signal });
-  }
-
   /** Read the experimental tags endpoint. Its response shape has not been verified. */
   tags(signal?: AbortSignal): Promise<unknown> {
     return this.tagsHttp.request("tags", { signal });

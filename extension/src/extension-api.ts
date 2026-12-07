@@ -212,8 +212,12 @@ export const extensionApi: LibraryApi = {
     const client = await libbyClient();
     if (!client) throw new Error(libbyProblem() || "Connect Libby first");
     const saved = await timelineForShelf();
-    // A captured timeline stands in for Libby's own timeline request.
-    const timelineLoans = saved ? async () => ({ timeline: saved.entries }) : () => client.timelineLoans();
+    // Timeline data comes from the open Libby browser session, not a timeline API.
+    const timelineLoans = saved
+      ? async () => ({ timeline: saved.entries })
+      : async () => {
+          throw new Error("Could not capture the Libby timeline.");
+        };
     return listShelf({ sync: () => client.sync(), timelineLoans }, publicCatalog);
   }),
   search: cachedRead(reads, "search", async (book: BookRequest, config: Config) => {

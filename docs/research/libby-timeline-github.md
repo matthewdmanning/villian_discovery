@@ -1,0 +1,37 @@
+# Libby timeline export evidence
+
+This note records public source evidence for developers investigating timeline
+retrieval. The user states that timeline retrieval requires browser interaction.
+
+- [LibbyToNotion's instructions](https://github.com/nanbhas/LibbyToNotion/blob/main/README.md#L46-L54)
+  direct the user to select **Export Timeline** and **Data (json)** in Libby,
+  then copy the resulting URL. They instruct the user to repeat the export as
+  borrowing activity changes. This is a user-generated export, not evidence of
+  a live timeline request.
+- [Its retrieval code](https://github.com/nanbhas/LibbyToNotion/blob/main/lib/port_utils.py#L82-L96)
+  opens that supplied URL with `urllib.request.urlopen` and parses the response
+  as JSON. The code also accepts a local JSON file.
+- [Its parser](https://github.com/nanbhas/LibbyToNotion/blob/main/lib/port_utils.py#L97-L114)
+  reads the top-level `timeline` array and accesses each item's `activity`,
+  `title.text`, `author`, `cover.format`, `cover.url`, and `timestamp`. It treats
+  `isbn` as optional. These are fields the parser expects, not a complete or
+  authoritative schema.
+- [Personal Timeline's instructions](https://github.com/srynot4sale/fbresearch-personal-timeline)
+  identify `https://libbyapp.com/timeline/activities` as a page for starting an
+  export. This is a browser UI route, not evidence of a timeline API endpoint.
+- [LibbyBookBackup's Selenium script](https://github.com/msmolkin/LibbyBookBackup/blob/master/using_code_interpreter/export_timeline.py)
+  automates the page: it opens Timeline, uses the Actions control, selects
+  Export Timeline and the Data option, then uses `requests.get` on the resulting
+  URL. It also navigates to `/shelf/timeline/all,loans,all`. Its selectors and
+  behavior have not been checked against the current Libby site.
+- [Booklife's importer](https://github.com/andylbrummer/booklife-mcp/blob/e8d8c87252e68b6cb05282b66ebacb3115f0aff3/booklife-mcp/internal/history/import.go)
+  independently uses HTTP GET on an existing share URL and parses `version`,
+  `timeline`, `title.titleId`, `activity`, `timestamp`, and other fields.
+- [A public export probe](https://github.com/shamrock84/shamrock84.github.io/blob/58620ab34f90d16ce368d9ec2d1757eb3533ecd9/scripts/probe-books.mjs)
+  reports a successful JSON export GET without a session. It treats the share
+  URL as a secret because possession grants access to the history. Its single
+  observed export does not establish that a link refreshes automatically.
+
+The sources do not establish the browser's internal request for generating an
+export, a live timeline API, the current UI route, or a catalog response format.
+No live browser traffic was captured for this note.

@@ -5,6 +5,7 @@
   "main": "./dist/index.js",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "build:local": "npm run build && npm run build --prefix ui -- --mode live && npm run build --prefix extension",
     "test": "vitest run",
     "test:ui": "node scripts/ui-smoke.mjs",
     "live": "npm run build && npm run build --prefix ui -- --mode live && node dist/sync-server.js",

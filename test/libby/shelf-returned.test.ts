@@ -32,11 +32,18 @@ describe("readReturnedRows", () => {
       timeline: [
         exported("222", "Piranesi (earlier loan)", 1),
         exported("hold", "Held", 3, { activity: "Placed on hold" }),
+        exported("333", "Borrowed title", 4, { activity: "Borrowed" }),
         exported("222", "Piranesi", 2),
       ],
     });
 
-    expect(rows).toEqual({ status: "available", rows: [{ id: "222", title: "Piranesi" }] });
+    expect(rows).toEqual({
+      status: "available",
+      rows: [
+        { id: "333", title: "Borrowed title" },
+        { id: "222", title: "Piranesi" },
+      ],
+    });
   });
 
   it("reports a response without a loan list instead of showing no returns", async () => {

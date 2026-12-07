@@ -99,6 +99,79 @@ describe("refresh buttons", () => {
     expect(container.textContent).toContain("Unknown");
   });
 
+  it("pages shelf rows without losing order and resets on tab or refresh", async () => {
+    const items = Array.from({ length: 21 }, (_, index) => ({ id: `book-${index + 1}`, title: `Book ${index + 1}` }));
+    const api = await mount(Shelf, {
+      shelf: vi.fn().mockResolvedValue({
+        checkedOut: { status: "available", items },
+        holds: { status: "available", items: [{ id: "hold", title: "Hold" }] },
+        returned: { status: "unavailable", reason: "Not connected" },
+      }),
+    });
+    expect(container.textContent).toContain("Page 1 of 2");
+    expect(container.textContent).toContain("Book 1");
+    expect(container.textContent).not.toContain("Book 21");
+    expect(button("Previous").disabled).toBe(true);
+
+    await click(button("Next"));
+    expect(container.textContent).toContain("Page 2 of 2");
+    expect(container.textContent).toContain("Book 21");
+    expect(container.textContent).not.toContain("Book 1");
+    expect(button("Next").disabled).toBe(true);
+
+    await click(button("Holds"));
+    await click(button("Checked out"));
+    expect(container.textContent).toContain("Page 1 of 2");
+    expect(container.textContent).toContain("Book 1");
+
+    await click(button("Next"));
+    await click(button("Refresh"));
+    await flush();
+    expect(api.shelf).toHaveBeenCalledTimes(2);
+    expect(container.textContent).toContain("Page 1 of 2");
+    expect(container.textContent).toContain("Book 1");
+  });
+
+  it("loads optional shelf sections on demand and ignores stale responses", async () => {
+    const checkedOut = deferred();
+    const holds = deferred();
+    const returnedRetry = deferred();
+    let returnedCalls = 0;
+    const api = await mount(Shelf, {
+      shelfSection: vi.fn((section) => {
+        if (section === "checkedOut") return checkedOut.promise;
+        if (section === "holds") return holds.promise;
+        returnedCalls += 1;
+        return returnedCalls === 1 ? Promise.reject(new Error("timeline down")) : returnedRetry.promise;
+      }),
+    });
+    expect(api.shelf).not.toHaveBeenCalled();
+    expect(api.shelfSection).toHaveBeenCalledWith("checkedOut");
+    expect(container.querySelector('[role="status"]').textContent).toBe("Loading shelf…");
+
+    await click(button("Holds"));
+    expect(api.shelfSection).toHaveBeenCalledWith("holds");
+    await act(async () => checkedOut.resolve({ status: "available", items: [{ id: "loan", title: "Loan" }] }));
+    expect(container.querySelector('[role="status"]').textContent).toBe("Loading shelf…");
+    await act(async () => holds.resolve({ status: "available", items: [{ id: "hold", title: "Hold" }] }));
+    expect(container.textContent).toContain("Hold");
+    expect(container.textContent).not.toContain("Loan");
+
+    await click(button("Returned"));
+    await flush();
+    expect(container.textContent).toContain("Could not load shelf: timeline down");
+    await click(button("Retry"));
+    expect(api.shelfSection).toHaveBeenCalledWith("returned");
+    await act(async () =>
+      returnedRetry.resolve({ status: "available", items: [{ id: "returned", title: "Returned" }] }),
+    );
+    expect(container.textContent).toContain("Returned");
+
+    await click(button("Refresh"));
+    await flush();
+    expect(returnedCalls).toBe(3);
+  });
+
   it("lets Refresh cards ask again as soon as a load finishes", async () => {
     const api = await mount(Cards);
     expect(plain(button("Refresh cards"))).toEqual({ disabled: false, title: null, describedBy: null });

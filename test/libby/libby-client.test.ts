@@ -4,8 +4,8 @@ import { silentLogger } from "../../src/shared/logger.js";
 import { fakeFetch } from "../fixtures.js";
 
 describe("LibbyClient", () => {
-  it("reads the complete loan timeline", async () => {
-    const transport = fakeFetch([{ match: /\/timeline\/all,loans,all$/, respond: () => ({ body: { timeline: [] } }) }]);
+  it("reads current account state", async () => {
+    const transport = fakeFetch([{ match: /\/chip\/sync$/, respond: () => ({ body: { loans: [], holds: [] } }) }]);
     const client = new LibbyClient({
       timeoutMs: 1000,
       retries: 0,
@@ -16,8 +16,8 @@ describe("LibbyClient", () => {
       identityToken: "token",
     });
 
-    await client.timelineLoans();
+    await client.sync();
 
-    expect(transport.calls[0]?.url.pathname).toBe("/timeline/all,loans,all");
+    expect(transport.calls[0]?.url.pathname).toBe("/chip/sync");
   });
 });
