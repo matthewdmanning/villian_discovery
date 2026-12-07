@@ -2,7 +2,6 @@ import { createBookMetadata } from "../../src/books/book-metadata.ts";
 import type { BookRequest } from "../../src/borrow/input.ts";
 import { Runner, selectCards } from "../../src/borrow/runner.ts";
 import type { Config } from "../../src/libby/config.ts";
-import type { CatalogReader } from "../../src/libby/libby-audiobooks.ts";
 import { listLibraryAvailability } from "../../src/libby/libby-list-availability.ts";
 import { readLists, readPastCheckouts } from "../../src/libby/libby-lists.ts";
 import { listShelf } from "../../src/libby/libby-shelf.ts";
@@ -33,7 +32,7 @@ const context: SyncContext = { userId: "local", connectionId: "libby-and-fable" 
 const observedShelf = new WeakMap<SyncAdapter, string>();
 // Public book metadata (Open Library, then Google Books) for ISBN lookups and catalog fallbacks.
 const bookMetadata = createBookMetadata();
-const publicCatalog: CatalogReader = new ThunderClient({
+const publicCatalog = new ThunderClient({
   timeoutMs: 8_000,
   retries: 0,
   retryBaseMs: 250,
