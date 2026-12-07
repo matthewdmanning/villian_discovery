@@ -58,7 +58,7 @@ function TabContent({ tab, kind }: { tab: ShelfTab; kind: "checkedOut" | "holds"
   return <ShelfRows items={tab.items} kind={kind} />;
 }
 
-/** Show Libby's current loans and holds, and returned titles from Libby's Borrowed tag. */
+/** Show Libby's current loans and holds, and returned titles from its loan timeline. */
 export function Shelf() {
   const { api } = useStore();
   const [active, setActive] = useState<(typeof TABS)[number][0]>("checkedOut");

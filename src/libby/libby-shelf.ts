@@ -5,11 +5,10 @@ import type { ShelfItem } from "../shared/types.js";
 import { errorMessage } from "../shared/util.js";
 import { type CatalogReader, narratorsForItem } from "./libby-audiobooks.js";
 import type { LibbyClient } from "./libby-client.js";
-import { readPastCheckouts } from "./libby-lists.js";
 
 export interface ShelfEntry {
   id: string;
-  /** Absent for returned titles: Libby's Borrowed tag does not say which card borrowed them. */
+  /** May be absent for returned titles if Libby omits their card. */
   cardId?: string;
   title: string;
   author?: string;
@@ -27,50 +26,93 @@ export interface ShelfData {
   returned: ShelfTab;
 }
 
-const returnedUnavailable = "Returned history is not connected yet.";
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
-/**
- * Returned titles come from Libby's Borrowed tag, the same source as past checkouts in Sync.
- * The tag also holds current loans, so titles checked out now are left out.
- */
+function firstString(...values: unknown[]): string | undefined {
+  return values.find((value): value is string => typeof value === "string" && value.trim().length > 0);
+}
+
+function timelineRecords(value: unknown): Record<string, unknown>[] {
+  const records = Array.isArray(value)
+    ? value
+    : isRecord(value) && Array.isArray(value.timeline)
+      ? value.timeline
+      : isRecord(value) && Array.isArray(value.items)
+        ? value.items
+        : undefined;
+  if (!records?.every(isRecord)) throw new Error("Libby timeline response had no valid loan list");
+  return records;
+}
+
+/** Read returned titles from Libby's loan timeline, excluding loans still active on the shelf. */
 async function returnedTab(
-  client: Pick<LibbyClient, "tags" | "taggings">,
+  client: Pick<LibbyClient, "timelineLoans">,
   loans: ShelfItem[] | undefined,
+  cards: ReadonlyMap<string, { name: string; advantageKey: string }>,
   metadataSignal: AbortSignal,
   catalog?: CatalogReader,
 ): Promise<ShelfTab> {
   if (!Array.isArray(loans))
     return { status: "unavailable", reason: "Libby did not provide checked-out data to identify returned titles." };
   try {
-    const past = await readPastCheckouts(client);
-    if (past.status === "unavailable") return past;
     const onLoan = new Set(loans.map((item) => item.id));
+    const titles = new Map<string, ShelfEntry>();
+    for (const record of timelineRecords(await client.timelineLoans(metadataSignal))) {
+      const nestedTitle = isRecord(record.title) ? record.title : undefined;
+      const idValue = record.titleId ?? nestedTitle?.id ?? record.id;
+      const id = typeof idValue === "string" || typeof idValue === "number" ? String(idValue) : undefined;
+      const title =
+        firstString(
+          typeof record.title === "string" ? record.title : undefined,
+          record.sortTitle,
+          nestedTitle?.title,
+          record.titleName,
+        ) ?? undefined;
+      if (!id || !title || onLoan.has(id) || titles.has(id)) continue;
+      const cardId = firstString(record.cardId, isRecord(record.card) ? record.card.cardId : undefined);
+      const card = cardId ? cards.get(cardId) : undefined;
+      const author = firstString(record.sortAuthor, record.author, nestedTitle?.sortAuthor, nestedTitle?.author);
+      const creators = Array.isArray(nestedTitle?.creators) ? nestedTitle.creators : record.creators;
+      const mediaAuthor = mediaAuthors({
+        ...(Array.isArray(creators) ? { creators } : {}),
+        ...(typeof nestedTitle?.firstCreatorName === "string"
+          ? { firstCreatorName: nestedTitle.firstCreatorName }
+          : typeof record.firstCreatorName === "string"
+            ? { firstCreatorName: record.firstCreatorName }
+            : {}),
+      })[0];
+      titles.set(id, {
+        id,
+        title,
+        ...(cardId ? { cardId } : {}),
+        ...(card?.name ? { cardName: card.name } : {}),
+        ...((author ?? mediaAuthor) ? { author: author ?? mediaAuthor } : {}),
+      });
+    }
     return {
       status: "available",
-      items: await mapLimit(
-        past.items.filter((item) => !onLoan.has(item.id)),
-        LOOKUP_CONCURRENCY,
-        async (item) => {
-          const row: ShelfEntry = { id: item.id, title: item.title, ...(item.author ? { author: item.author } : {}) };
-          if (!catalog?.getMedia || metadataSignal.aborted) return row;
-          try {
-            const media = await catalog.getMedia(item.id, metadataSignal);
-            if (String(media.id) !== item.id) return row;
-            const mediaType = typeof media.type?.id === "string" ? media.type.id : undefined;
-            if (mediaType) row.mediaType = mediaType;
-            if (mediaType === "audiobook") {
-              const narrators = mediaNarrators(media);
-              if (narrators.length) row.narrators = narrators;
-            }
-          } catch {
-            // Public metadata is optional; the Borrowed tag still supplies the row.
+      items: await mapLimit([...titles.values()], LOOKUP_CONCURRENCY, async (item) => {
+        const row = { ...item };
+        if (!catalog?.getMedia || metadataSignal.aborted) return row;
+        try {
+          const media = await catalog.getMedia(item.id, metadataSignal);
+          if (String(media.id) !== item.id) return row;
+          const mediaType = typeof media.type?.id === "string" ? media.type.id : undefined;
+          if (mediaType) row.mediaType = mediaType;
+          if (mediaType === "audiobook") {
+            const narrators = mediaNarrators(media);
+            if (narrators.length) row.narrators = narrators;
           }
-          return row;
-        },
-      ),
+        } catch {
+          // Public metadata is optional; timeline data still supplies the row.
+        }
+        return row;
+      }),
     };
   } catch (error) {
-    return { status: "unavailable", reason: `Could not read Libby's Borrowed tag: ${errorMessage(error)}` };
+    return { status: "unavailable", reason: `Could not read Libby's loan timeline: ${errorMessage(error)}` };
   }
 }
 
@@ -164,7 +206,7 @@ async function shelfTab(
     : { status: "unavailable", reason: `Libby did not provide ${label} data.` };
 }
 
-/** Read Libby's current loans and holds, and returned titles from Libby's Borrowed tag. */
+/** Read Libby's current loans and holds, and returned titles from its loan timeline. */
 export async function listShelf(
   client: LibbyClient,
   catalog?: CatalogReader,
@@ -181,7 +223,7 @@ export async function listShelf(
   const [checkedOut, holds, returned] = await Promise.all([
     shelfTab(state.loans, "checked-out", cards, metadataSignal, catalog, logger),
     shelfTab(state.holds, "holds", cards, metadataSignal, catalog, logger),
-    returnedTab(client, state.loans, metadataSignal, catalog),
+    returnedTab(client, state.loans, cards, metadataSignal, catalog),
   ]);
   return { checkedOut, holds, returned };
 }
@@ -190,5 +232,5 @@ export async function listShelf(
 export const unavailableShelf = (reason: string): ShelfData => ({
   checkedOut: { status: "unavailable", reason },
   holds: { status: "unavailable", reason },
-  returned: { status: "unavailable", reason: returnedUnavailable },
+  returned: { status: "unavailable", reason },
 });

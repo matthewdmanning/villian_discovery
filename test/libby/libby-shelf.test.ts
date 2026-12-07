@@ -12,7 +12,7 @@ describe("listShelf", () => {
         loans: [{ id: "loan-1", cardId: "card-1", title: "Loan", type: { id: "audiobook" } }],
         holds: [{ id: "hold-1", cardId: "card-1", title: "Hold", holdListPosition: 3 }],
       }),
-      tags: async () => ({ tags: [{ uuid: "fav", name: "Favorites" }] }),
+      timelineLoans: async () => ({ timeline: [] }),
     } as never);
 
     expect(shelf.checkedOut).toEqual({
@@ -24,12 +24,12 @@ describe("listShelf", () => {
       items: [{ id: "hold-1", cardId: "card-1", title: "Hold", cardName: "Main", holdListPosition: 3 }],
     });
     expect(shelf.returned).toEqual({
-      status: "unavailable",
-      reason: "Libby has no Borrowed tag. Turn on tagging borrowed titles in Libby's settings.",
+      status: "available",
+      items: [],
     });
   });
 
-  it("lists returned titles from the Borrowed tag, leaving out current loans", async () => {
+  it("lists returned titles from the loan timeline, leaving out current loans", async () => {
     const shelf = await listShelf({
       sync: async () => ({
         cards: [{ cardId: "card-1", advantageKey: "library" }],
@@ -39,24 +39,14 @@ describe("listShelf", () => {
         ],
         holds: [],
       }),
-      tags: async () => ({
-        tags: [
-          { uuid: "fav", name: "Favorites" },
-          { uuid: "borrowed", name: "🏷️ Borrowed" },
+      timelineLoans: async () => ({
+        timeline: [
+          { titleId: "111", sortTitle: "Still Reading", sortAuthor: "Writer, Ann" },
+          { titleId: 222, sortTitle: "Piranesi", sortAuthor: "Clarke, Susanna" },
+          { titleId: "333", sortTitle: "Current loan without a title" },
+          { titleId: "222", sortTitle: "Piranesi duplicate", sortAuthor: "Clarke, Susanna" },
         ],
       }),
-      taggings: async (tag: { uuid: string }) => {
-        expect(tag.uuid).toBe("borrowed");
-        return {
-          tag: {
-            taggings: [
-              { titleId: "111", sortTitle: "Still Reading", sortAuthor: "Writer, Ann" },
-              { titleId: 222, sortTitle: "Piranesi", sortAuthor: "Clarke, Susanna" },
-              { titleId: "333", sortTitle: "Current loan without a title" },
-            ],
-          },
-        };
-      },
     } as never);
 
     expect(shelf.returned).toEqual({
@@ -65,17 +55,16 @@ describe("listShelf", () => {
     });
   });
 
-  it("keeps loans and holds when the Borrowed tag cannot be read", async () => {
+  it("keeps loans and holds when the loan timeline cannot be read", async () => {
     const shelf = await listShelf({
       sync: async () => ({ loans: [{ id: "a", cardId: "c", title: "A" }], holds: [] }),
-      tags: async () => ({ tags: [{ uuid: "borrowed", name: "Borrowed" }] }),
-      taggings: async () => Promise.reject(new Error("HTTP 503")),
+      timelineLoans: async () => Promise.reject(new Error("HTTP 503")),
     } as never);
 
     expect(itemsOf(shelf.checkedOut)).toHaveLength(1);
     expect(shelf.returned).toEqual({
       status: "unavailable",
-      reason: "Could not read Libby's Borrowed tag: HTTP 503",
+      reason: "Could not read Libby's loan timeline: HTTP 503",
     });
   });
 
@@ -316,19 +305,16 @@ describe("listShelf", () => {
     expect(itemsOf(shelf.checkedOut).every((item) => !item.narrators)).toBe(true);
   });
 
-  it("resolves returned metadata by title ID and keeps tag rows when metadata is absent or fails", async () => {
+  it("resolves returned metadata by title ID and keeps timeline rows when metadata is absent or fails", async () => {
     const lookedUp: string[] = [];
     const shelf = await listShelf(
       {
         sync: async () => ({ loans: [], holds: [] }),
-        tags: async () => ({ tags: [{ uuid: "borrowed", name: "Borrowed" }] }),
-        taggings: async () => ({
-          tag: {
-            taggings: ["audio", "ebook", "missing", "failed", "mismatch"].map((titleId) => ({
-              titleId,
-              sortTitle: `Tag ${titleId}`,
-            })),
-          },
+        timelineLoans: async () => ({
+          timeline: ["audio", "ebook", "missing", "failed", "mismatch"].map((titleId) => ({
+            titleId,
+            sortTitle: `Timeline ${titleId}`,
+          })),
         }),
       } as never,
       {
@@ -348,15 +334,15 @@ describe("listShelf", () => {
 
     expect(lookedUp).toEqual(["audio", "ebook", "missing", "failed", "mismatch"]);
     expect(itemsOf(shelf.returned)).toEqual([
-      { id: "audio", title: "Tag audio", mediaType: "audiobook", narrators: ["Actual Voice"] },
-      { id: "ebook", title: "Tag ebook", mediaType: "ebook" },
-      { id: "missing", title: "Tag missing" },
-      { id: "failed", title: "Tag failed" },
-      { id: "mismatch", title: "Tag mismatch" },
+      { id: "audio", title: "Timeline audio", mediaType: "audiobook", narrators: ["Actual Voice"] },
+      { id: "ebook", title: "Timeline ebook", mediaType: "ebook" },
+      { id: "missing", title: "Timeline missing" },
+      { id: "failed", title: "Timeline failed" },
+      { id: "mismatch", title: "Timeline mismatch" },
     ]);
   });
 
-  it("stops slow metadata enrichment and still returns every tagged title", async () => {
+  it("stops slow metadata enrichment and still returns every timeline title", async () => {
     const controller = new AbortController();
     const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
     const calls: string[] = [];
@@ -364,9 +350,8 @@ describe("listShelf", () => {
       const pending = listShelf(
         {
           sync: async () => ({ loans: [], holds: [] }),
-          tags: async () => ({ tags: [{ uuid: "borrowed", name: "Borrowed" }] }),
-          taggings: async () => ({
-            tag: { taggings: ["1", "2", "3", "4", "5"].map((titleId) => ({ titleId, sortTitle: titleId })) },
+          timelineLoans: async () => ({
+            timeline: ["1", "2", "3", "4", "5"].map((titleId) => ({ titleId, sortTitle: titleId })),
           }),
         } as never,
         {
