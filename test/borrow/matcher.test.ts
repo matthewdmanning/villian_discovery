@@ -98,6 +98,8 @@ describe("fuzzyKeywords", () => {
   it("never matches part of a word", () => {
     expect(fuzzyKeywords("Project Hail Mary", "proj")).toBe(false);
     expect(fuzzyKeywords("The Weirdo", "weir")).toBe(false);
+    expect(fuzzyKeywords("Weird Things", "weir")).toBe(false);
+    expect(fuzzyKeywords("J. R. R. Tolkien", "Tolkie")).toBe(false);
     expect(fuzzyKeywords("Ann Leckie", "ann")).toBe(true);
     expect(fuzzyKeywords("Joanna Smith", "ann")).toBe(false);
   });

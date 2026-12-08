@@ -248,7 +248,10 @@ export function fuzzyKeywords(value: string, query: string): boolean {
     words.some(
       (candidate) =>
         candidate === word ||
-        (allowedTypos(word) > 0 && editDistance(word, candidate, allowedTypos(word)) <= allowedTypos(word)),
+        // A typo budget must not turn a cut-off word back into a prefix match: "weir" does not find "Weird".
+        (allowedTypos(word) > 0 &&
+          !candidate.startsWith(word) &&
+          editDistance(word, candidate, allowedTypos(word)) <= allowedTypos(word)),
     ),
   );
 }
