@@ -23,6 +23,8 @@ npm run build --prefix extension   # typecheck and build the browser extension
 
 Run a focused test with `npm test -- test/<name>.test.ts`. Tests should fake HTTP and must not require a live Libby account. The optional catalog live test is documented in `CONTRIBUTING.md`.
 
+Never mock a third-party API or endpoint that does not have authoritative source documentation. This rule limits the HTTP fakes above.
+
 ## Code Style and Tests
 
 Follow the existing TypeScript patterns: two spaces, double quotes, semicolons, and Biome-organized imports. Run `npm run check` to format and lint changed files, then `npm run ci` before opening a PR. Add or update focused tests in `test/` for behavior changes; use descriptive names such as `test/sync/sync-config.test.ts`.
