@@ -221,23 +221,23 @@ Use this component to edit one user's validated sync settings; choices come from
 Inputs: The typed parameters provide the source values, user context, or UI controls described above.
 Dependencies: The project types and helpers referenced by this function in ui/src/features/sync/SyncSettings.tsx.
 
-## `settingsKey` — ui/src/shared/sync-settings.ts
+## `settingsKey` — ui/src/demo/sync-settings.ts
 
 Use this function to address demo settings by their owning account; production storage remains a runtime decision.
 Inputs: The typed parameters provide the source values, user context, or UI controls described above.
-Dependencies: The project types and helpers referenced by this function in ui/src/shared/sync-settings.ts.
+Dependencies: The project types and helpers referenced by this function in ui/src/demo/sync-settings.ts.
 
-## `loadUserSyncSettings` — ui/src/shared/sync-settings.ts
+## `loadUserSyncSettings` — ui/src/demo/sync-settings.ts
 
 Use this function to load a demo user's overrides over shipped fallbacks; corrupt saved settings are reported rather than silently ignored.
 Inputs: The typed parameters provide the source values, user context, or UI controls described above.
-Dependencies: The project types and helpers referenced by this function in ui/src/shared/sync-settings.ts.
+Dependencies: The project types and helpers referenced by this function in ui/src/demo/sync-settings.ts.
 
-## `saveUserSyncSettings` — ui/src/shared/sync-settings.ts
+## `saveUserSyncSettings` — ui/src/demo/sync-settings.ts
 
 Use this function to validate and save one demo user's overrides; invalid data never replaces the previous saved settings.
 Inputs: The typed parameters provide the source values, user context, or UI controls described above.
-Dependencies: The project types and helpers referenced by this function in ui/src/shared/sync-settings.ts.
+Dependencies: The project types and helpers referenced by this function in ui/src/demo/sync-settings.ts.
 
 ## `journalKey` — ui/src/demo/sync-demo.ts
 

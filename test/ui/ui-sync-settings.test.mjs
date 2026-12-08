@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { SYNC_FALLBACKS } from "../../src/sync/sync-config.ts";
-import { loadUserSyncSettings, saveUserSyncSettings } from "../../ui/src/shared/sync-settings.ts";
+import { loadUserSyncSettings, saveUserSyncSettings } from "../../ui/src/demo/sync-settings.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 

@@ -12,6 +12,8 @@ export default defineConfig(({ command, mode, isPreview }) => {
   if (command === "serve" && !isPreview && mode !== "demo" && mode !== "live")
     throw new Error("Choose a data source: npm run dev -- --mode demo (or --mode live)");
   const apiPath = mode === "demo" ? "./src/demo/demo-api.ts" : "./src/app/live-api.ts";
+  // The local server refuses a write whose Origin differs from Host, so the proxy must keep the page's Host.
+  const localServer = `http://127.0.0.1:${process.env.LIBBY_SHELF_PORT ?? 8787}`;
   return {
     plugins: [react(), tailwindcss()],
     resolve: {
@@ -24,6 +26,9 @@ export default defineConfig(({ command, mode, isPreview }) => {
       },
     },
     define: { "process.env": "{}" },
-    server: { fs: { allow: [".."] } },
+    server: {
+      fs: { allow: [".."] },
+      ...(mode === "live" ? { proxy: { "/api": { target: localServer, changeOrigin: false } } } : {}),
+    },
   };
 });
