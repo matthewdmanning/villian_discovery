@@ -10,9 +10,9 @@ export default defineManifest({
   background: { service_worker: "src/background.ts", type: "module" },
   permissions: ["sidePanel", "scripting", "storage", "tabs", "declarativeNetRequest"],
   declarative_net_request: { rule_resources: [{ id: "libby-origin", enabled: true, path: "libby-origin-rules.json" }] },
-  content_scripts: [{ matches: ["https://libbyapp.com/*"], js: ["src/timeline-relay.ts"], run_at: "document_start" }],
   host_permissions: [
     "https://libbyapp.com/*",
+    "https://share.libbyapp.com/*",
     "https://sentry.libbyapp.com/*",
     "https://vandal.libbyapp.com/*",
     "https://thunder.api.overdrive.com/*",

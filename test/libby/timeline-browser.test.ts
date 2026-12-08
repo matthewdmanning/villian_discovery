@@ -1,143 +1,177 @@
 import { describe, expect, it, vi } from "vitest";
 import { timelineUrls } from "../../src/libby/libby-timeline.js";
-import { createTimelineBrowserSource } from "../../src/libby/timeline-browser.js";
+import {
+  createTimelineBrowserSource,
+  DATA_EXPORT_LABEL,
+  SYNC_TIMELINE_LABEL,
+} from "../../src/libby/timeline-browser.js";
 
 const [LOANS_URL, RETURNS_URL] = timelineUrls() as [string, string];
+const LABELS = ["Actions", "Sync timeline", "Export Timeline", "Data (json)"];
 
-const entry = (titleId: string, timestamp: number) => ({
+const entry = (titleId: string, timestamp: number, activity = "Returned") => ({
   title: { titleId, text: `Title ${titleId}` },
   timestamp,
-  activity: "Returned",
+  activity,
 });
-const timelineJson = (...entries: ReturnType<typeof entry>[]) => JSON.stringify({ timeline: entries });
 
-interface FakeResponse {
-  url: () => string;
-  headers: () => Record<string, string>;
-  text: () => Promise<string>;
+/** Use this function to find which real label a `getByText` matcher selects. */
+function labelFor(matcher: string | RegExp): string {
+  const label = LABELS.find((text) => (typeof matcher === "string" ? matcher === text : matcher.test(text)));
+  if (!label) throw new Error(`No Libby control matches ${matcher}`);
+  return label;
 }
-const response = (url: string, body: string, type = "application/json"): FakeResponse => ({
-  url: () => url,
-  headers: () => ({ "content-type": type }),
-  text: async () => body,
-});
 
-/** A fake session: each `goto` emits the responses `served` gives for that URL; `stored` is the page's storage. */
+/**
+ * A fake signed-in session. Each export answers with a share.libbyapp.com response holding `exported(url)` for the
+ * Timeline page the tab is on. `missing` labels never appear.
+ */
 function fakeSession(options: {
   startUrl: string;
-  served?: (url: string) => FakeResponse[];
-  stored?: (url: string) => string[];
-  failGoto?: boolean;
+  exported?: (url: string) => ReturnType<typeof entry>[];
+  missing?: string[];
+  exportOk?: boolean;
 }) {
   let url = options.startUrl;
-  const listeners = new Set<(response: FakeResponse) => void>();
+  const clicks: string[] = [];
   const page = {
     url: () => url,
     goto: vi.fn(async (next: string) => {
-      if (options.failGoto) throw new Error(`navigation to ${next} failed`);
       url = next;
-      for (const served of options.served?.(next) ?? []) for (const listener of listeners) listener(served);
     }),
     waitForLoadState: vi.fn(async () => undefined),
-    evaluate: vi.fn(async () => options.stored?.(url) ?? []),
+    keyboard: { press: vi.fn(async () => undefined) },
+    getByText: (matcher: string | RegExp) => {
+      const label = labelFor(matcher);
+      const absent = options.missing?.includes(label);
+      return {
+        first: () => ({
+          waitFor: async () => {
+            if (absent) throw new Error(`${label} not visible`);
+          },
+          click: async () => {
+            if (absent) throw new Error(`${label} not found`);
+            clicks.push(label);
+          },
+        }),
+      };
+    },
   };
   const context = {
     pages: () => [page],
-    on: vi.fn((_event: string, listener: (response: FakeResponse) => void) => listeners.add(listener)),
-    off: vi.fn((_event: string, listener: (response: FakeResponse) => void) => listeners.delete(listener)),
+    waitForEvent: vi.fn(async (event: string, options_?: { predicate?: (value: unknown) => boolean }) => {
+      if (event !== "response") return new Promise<never>(() => {});
+      const exportedFrom = url;
+      const response = {
+        url: () => "https://share.libbyapp.com/data/do-not-leak/libbytimeline-all-loans.json",
+        headers: () => ({ "content-type": "application/json" }),
+        ok: () => options.exportOk ?? true,
+        json: async () => ({ version: 1, timeline: options.exported?.(exportedFrom) ?? [] }),
+      };
+      expect(options_?.predicate?.(response)).toBe(true);
+      return response;
+    }),
   };
   const source = createTimelineBrowserSource(async () => ({ context, page }) as never);
-  return { page, context, listeners, source };
+  return { page, clicks, source };
 }
 
-describe("browser timeline source", () => {
-  it("reads timeline JSON the page receives, then restores the user's tab", async () => {
-    const { page, listeners, source } = fakeSession({
+describe("browser timeline export", () => {
+  it("matches the observed Data export and sync labels", () => {
+    expect(DATA_EXPORT_LABEL.test("Data")).toBe(true);
+    expect(DATA_EXPORT_LABEL.test("Data (JSON)")).toBe(true);
+    expect(DATA_EXPORT_LABEL.test("Spreadsheet")).toBe(false);
+    expect(SYNC_TIMELINE_LABEL.test("Sync timeline")).toBe(true);
+    expect(SYNC_TIMELINE_LABEL.test("Export Timeline")).toBe(false);
+  });
+
+  it("syncs once, exports loans and returns, then restores the user's tab", async () => {
+    const { page, clicks, source } = fakeSession({
       startUrl: "https://libbyapp.com/shelf",
-      served: (url) =>
-        url === LOANS_URL
-          ? [
-              response("https://sentry.libbyapp.com/chip/sync", JSON.stringify({ loans: [] })),
-              response("https://libbyapp.com/some/data", timelineJson(entry("1", 10), entry("2", 20))),
-              // Not from Libby: ignored even though it is timeline-shaped.
-              response("https://example.com/data", timelineJson(entry("9", 90))),
-            ]
-          : [],
+      exported: (url) => (url === LOANS_URL ? [entry("1", 10, "Borrowed")] : [entry("2", 20)]),
     });
 
     const entries = await source.capture();
 
-    expect(entries.map((item) => item.title.titleId)).toEqual(["1", "2"]);
-    expect(page.goto).toHaveBeenLastCalledWith("https://libbyapp.com/shelf", { waitUntil: "domcontentloaded" });
-    expect(listeners.size).toBe(0);
+    expect(entries.map((item) => [item.title.titleId, item.activity])).toEqual([
+      ["1", "Borrowed"],
+      ["2", "Returned"],
+    ]);
+    expect(page.goto.mock.calls.map(([url]) => url)).toEqual([LOANS_URL, RETURNS_URL, "https://libbyapp.com/shelf"]);
+    expect(clicks).toEqual([
+      "Actions",
+      "Sync timeline",
+      ...["Actions", "Export Timeline", "Data (json)"],
+      ...["Actions", "Export Timeline", "Data (json)"],
+    ]);
   });
 
-  it("reads the timeline from the page's storage when no response carries it", async () => {
-    const { page, source } = fakeSession({
-      startUrl: "https://libbyapp.com/",
-      stored: () => [JSON.stringify({ unrelated: true }), JSON.stringify([entry("3", 30)])],
-    });
-
-    const entries = await source.capture();
-
-    // Storage is read on both filtered pages; the repeat is removed when the entries are merged.
-    expect(entries.map((item) => item.title.titleId)).toEqual(["3", "3"]);
-    expect(page.goto).toHaveBeenCalledWith(RETURNS_URL, expect.anything());
-  });
-
-  it("reads loans and returns from their filtered pages on the first read", async () => {
-    const { page, source } = fakeSession({
-      startUrl: "https://libbyapp.com/",
-      served: (url) => [
-        response("https://libbyapp.com/timeline", timelineJson(entry(url === LOANS_URL ? "4" : "5", 40))),
-      ],
-    });
-
-    const entries = await source.capture();
-
-    expect(entries.map((item) => item.title.titleId)).toEqual(["4", "5"]);
-    expect(page.goto.mock.calls.map(([url]) => url)).toEqual([LOANS_URL, RETURNS_URL, "https://libbyapp.com/"]);
-  });
-
-  it("refreshes only the years since the previous update", async () => {
-    const since = Date.now() - 1_000;
-    const { page, source } = fakeSession({
-      startUrl: "https://libbyapp.com/",
-      served: () => [response("https://libbyapp.com/timeline", timelineJson(entry("6", 60)))],
-    });
+  it("exports only the years since the previous update on a refresh", async () => {
+    const since = Date.UTC(2025, 5, 1);
+    const { page, source } = fakeSession({ startUrl: "https://libbyapp.com/", exported: () => [entry("3", 30)] });
 
     await source.capture(since);
 
-    const loaded = page.goto.mock.calls.map(([url]) => url).slice(0, -1);
-    expect(loaded).toEqual(timelineUrls(since));
-    expect(loaded.every((url) => !url.includes("/all,"))).toBe(true);
+    const exported = page.goto.mock.calls.map(([url]) => url).slice(0, -1);
+    expect(exported).toEqual(timelineUrls(since));
+    expect(exported.every((url) => !url.includes("/all,"))).toBe(true);
   });
 
-  it("treats a refresh with no new activity as empty, not as a failure", async () => {
-    const { source } = fakeSession({ startUrl: "https://libbyapp.com/" });
-
-    expect(await source.capture(Date.now() - 1_000)).toEqual([]);
-  });
-
-  it("ignores responses that do not declare JSON", async () => {
-    const { source } = fakeSession({
+  it("exports without syncing when Libby shows no sync control", async () => {
+    const { page, clicks, source } = fakeSession({
       startUrl: "https://libbyapp.com/",
-      served: () => [response("https://libbyapp.com/page", timelineJson(entry("5", 50)), "text/html")],
+      exported: () => [entry("4", 40)],
+      missing: ["Sync timeline"],
     });
 
-    await expect(source.capture()).rejects.toThrow("Could not read Libby's timeline from the browser");
+    expect(await source.capture()).toHaveLength(2);
+    expect(page.keyboard.press).toHaveBeenCalledWith("Escape");
+    expect(clicks.filter((label) => label === "Data (json)")).toHaveLength(2);
   });
 
-  it("reports the failing stage without page URLs or raw errors", async () => {
-    const { source, listeners } = fakeSession({ startUrl: "https://libbyapp.com/shelf/secret-path" });
+  it("captures a popup share URL via HTTP GET and closes the popup", async () => {
+    const closePopup = vi.fn(async () => {});
+    const page = {
+      url: () => "about:blank",
+      goto: vi.fn(async () => {}),
+      keyboard: { press: async () => {} },
+      getByText: () => ({ first: () => ({ click: async () => {}, waitFor: async () => {} }) }),
+    };
+    const popup = {
+      url: () => "https://share.libbyapp.com/data/secret-token/libbytimeline.json",
+      waitForLoadState: async () => {},
+      close: closePopup,
+    };
+    const context = {
+      pages: () => [page],
+      waitForEvent: vi.fn(async (event: string) => (event === "page" ? popup : new Promise<never>(() => {}))),
+    };
+    const fetchImpl = vi.fn(async () => ({ ok: true, json: async () => ({ timeline: [entry("42", 20)] }) }));
+
+    const source = createTimelineBrowserSource(async () => ({ context, page }) as never, fetchImpl as never);
+
+    expect(await source.capture()).toHaveLength(2);
+    expect(fetchImpl).toHaveBeenCalledWith("https://share.libbyapp.com/data/secret-token/libbytimeline.json");
+    expect(closePopup).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports the failing stage without exposing the share URL", async () => {
+    const { source } = fakeSession({ startUrl: "https://libbyapp.com/shelf", exportOk: false });
 
     const error = await source.capture().then(
       () => undefined,
       (caught: unknown) => caught as Error,
     );
 
-    expect(error?.message).toBe("Could not read Libby's timeline from the browser while reading Libby's timeline.");
-    expect(error?.message).not.toContain("secret-path");
-    expect(listeners.size).toBe(0);
+    expect(error?.message).toBe(
+      "Could not export Libby's timeline from the browser while reading the timeline export.",
+    );
+    expect(error?.message).not.toContain("do-not-leak");
+  });
+
+  it("reports a missing Actions control on the Timeline page", async () => {
+    const { source } = fakeSession({ startUrl: "https://libbyapp.com/", missing: ["Actions"] });
+
+    await expect(source.capture()).rejects.toThrow("while opening Libby's timeline");
   });
 });

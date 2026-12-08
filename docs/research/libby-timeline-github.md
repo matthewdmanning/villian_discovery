@@ -35,3 +35,26 @@ retrieval. The user states that timeline retrieval requires browser interaction.
 The sources do not establish the browser's internal request for generating an
 export, a live timeline API, the current UI route, or a catalog response format.
 No live browser traffic was captured for this note.
+
+## Timeline filters and sync
+
+- [Libby's help on filtering the Timeline](https://help.libbyapp.com/en-us/6194.htm)
+  lists three filters: a year, an activity (loans, holds, returns or
+  renewals) and a library. The Timeline route carries the same three fields in
+  that order: `/shelf/timeline/all,loans,all` is every year, loans, every
+  library. The probe above names its export
+  `libbytimeline-all-loans.json`, which suggests the export follows the filter.
+- The help page offers months only through "Jump to another month" below the
+  year's graph, not as a filter, and no source shows a month or format field in
+  the route. Format filters (books, audiobooks, magazines) are documented for
+  tags, browsing and search, not the Timeline
+  ([filtering by format](https://help.libbyapp.com/en-us/6064.htm)).
+- LibbyBookBackup selects a "sync timeline" item in the Actions menu before it
+  exports, and then retries several Actions control IDs, which suggests the
+  control is re-rendered after a sync.
+- Export entries, per the probe and Booklife: `version` and `timeline` at the
+  top level; per entry `title {text, url, titleId}`, `author`, `publisher`,
+  `isbn`, `timestamp` (epoch ms), `activity` (for example "Borrowed"),
+  `details`, `library {text, url, key}` and `cover {format, url}`.
+- The year and `returns` route values and the sync label come from these
+  sources and the help page; they have not been checked against a live session.

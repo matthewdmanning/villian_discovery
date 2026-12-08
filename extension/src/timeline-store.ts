@@ -1,75 +1,153 @@
-import { readSavedTimeline, type SavedTimeline, timelineUrls } from "../../src/libby/libby-timeline.ts";
-import { TIMELINE_KEY } from "./timeline-messages.ts";
+import {
+  mergeTimeline,
+  readSavedTimeline,
+  type SavedTimeline,
+  timelineFromResponse,
+  timelineUrls,
+} from "../../src/libby/libby-timeline.ts";
 
+/** `chrome.storage.local` key of the saved timeline. */
+export const TIMELINE_KEY = "libbyTimeline";
 /** A saved timeline older than this is refreshed the next time the Shelf is read. */
 export const TIMELINE_STALE_MS = 60 * 60 * 1_000;
-/** How long one filtered Timeline page may take before the next one is loaded. */
-const PAGE_TIMEOUT_MS = 15_000;
-// Longer than the relay's storage-read delay, so a capture from responses does not close the tab before it.
-const SETTLE_MS = 4_000;
+const CAPTURE_TIMEOUT_MS = 30_000;
+
+/** Use this function to accept only Libby's export host; the share URL grants access to the history. */
+export function isShareTimelineUrl(raw: string | undefined): raw is string {
+  try {
+    const url = new URL(raw ?? "");
+    return url.protocol === "https:" && url.hostname === "share.libbyapp.com";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Runs inside Libby's Timeline tab through `chrome.scripting.executeScript`, so it must stay self-contained.
+ * With `sync`, it first selects Actions → Sync timeline, because Libby keeps the timeline per device; a missing sync
+ * control is skipped. Then it clicks Actions → Export Timeline → Data (json), matching visible text or ARIA labels
+ * because Libby's class names change between releases. Returns the export link when the Data control is a link;
+ * otherwise it clicks it and the caller catches the tab it opens.
+ */
+export async function exportTimelineFromPage(waitMs = 15_000, sync = false): Promise<string | undefined> {
+  const labelOf = (element: Element) =>
+    (element.getAttribute("aria-label") || element.textContent || "").replace(/\s+/g, " ").trim();
+  const waitForControl = (pattern: RegExp, timeoutMs = waitMs) =>
+    new Promise<HTMLElement>((resolve, reject) => {
+      const start = Date.now();
+      const check = () => {
+        const control = [
+          ...document.querySelectorAll<HTMLElement>("button, a, [role='button'], [role='menuitem']"),
+        ].find((element) => pattern.test(labelOf(element)));
+        if (control) return resolve(control);
+        if (Date.now() - start > timeoutMs) return reject(new Error(`Libby control ${pattern} not found`));
+        // Background tabs pause animation frames, so poll with a timer.
+        setTimeout(check, 100);
+      };
+      check();
+    });
+
+  if (sync) {
+    (await waitForControl(/^actions$/i)).click();
+    try {
+      (await waitForControl(/^sync timeline$/i, 3_000)).click();
+      // Libby re-renders the Actions control after a sync; give it a moment before reopening the menu.
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+    } catch {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    }
+  }
+  (await waitForControl(/^actions$/i)).click();
+  (await waitForControl(/^export timeline$/i)).click();
+  const data = await waitForControl(/^data(?:\s*\(json\))?$/i);
+  const href = data.closest("a")?.href;
+  if (href && new URL(href).hostname === "share.libbyapp.com") return href;
+  data.click();
+  return undefined;
+}
 
 /** Use this function to read the timeline saved on this device, or undefined when none was captured yet. */
 export async function savedTimeline(): Promise<SavedTimeline | undefined> {
   return readSavedTimeline((await chrome.storage.local.get(TIMELINE_KEY))[TIMELINE_KEY]);
 }
 
+/** Use this function to wait for Libby's export link: from the page script, or from a tab the export opens. */
+async function findShareUrl(
+  timelineTabId: number,
+  exportTabs: Set<number>,
+  sync: boolean,
+): Promise<string | undefined> {
+  let found!: (url: string | undefined) => void;
+  const shareUrl = new Promise<string | undefined>((resolve) => {
+    found = resolve;
+  });
+  const watchTab = (tab: chrome.tabs.Tab) => {
+    const url = tab.pendingUrl ?? tab.url;
+    if (tab.id === undefined || !isShareTimelineUrl(url)) return;
+    if (tab.id !== timelineTabId) exportTabs.add(tab.id);
+    found(url);
+  };
+  const onUpdated = (_tabId: number, _change: chrome.tabs.OnUpdatedInfo, tab: chrome.tabs.Tab) => watchTab(tab);
+  const timeout = setTimeout(() => found(undefined), CAPTURE_TIMEOUT_MS);
+  chrome.tabs.onCreated.addListener(watchTab);
+  chrome.tabs.onUpdated.addListener(onUpdated);
+  try {
+    chrome.scripting
+      .executeScript({ target: { tabId: timelineTabId }, func: exportTimelineFromPage, args: [15_000, sync] })
+      .then(([injection]) => {
+        if (isShareTimelineUrl(injection?.result)) found(injection.result);
+      })
+      // A missing control ends the capture early instead of waiting for the timeout.
+      .catch(() => found(undefined));
+    return await shareUrl;
+  } finally {
+    clearTimeout(timeout);
+    chrome.tabs.onCreated.removeListener(watchTab);
+    chrome.tabs.onUpdated.removeListener(onUpdated);
+  }
+}
+
 let capturing: Promise<void> | undefined;
 
-/**
- * Use this function to read Libby's timeline from the signed-in session: it loads each filtered Timeline page for the
- * activity since `since` (see `timelineUrls`) in one background tab, waits for the relay to save what the page
- * receives and stores, then closes the tab. Concurrent calls share one capture; never rejects.
- */
-export function captureTimeline(since?: number): Promise<void> {
-  capturing ??= readTimelinePages(timelineUrls(since)).finally(() => {
-    capturing = undefined;
-  });
-  return capturing;
-}
-
-/** Use this function to wait until saved timeline data stops changing, or `PAGE_TIMEOUT_MS` passes without any. */
-function waitForQuiet(): { quiet: Promise<void>; stop: () => void } {
-  let settle: ReturnType<typeof setTimeout> | undefined;
-  let done!: () => void;
-  const quiet = new Promise<void>((resolve) => {
-    done = resolve;
-  });
-  const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
-    if (area !== "local" || !changes[TIMELINE_KEY]) return;
-    // Data arrives in several responses and then from storage, so wait for a quiet moment.
-    clearTimeout(settle);
-    settle = setTimeout(done, SETTLE_MS);
-  };
-  const timeout = setTimeout(done, PAGE_TIMEOUT_MS);
-  chrome.storage.onChanged.addListener(onChanged);
-  const stop = () => {
-    clearTimeout(timeout);
-    clearTimeout(settle);
-    chrome.storage.onChanged.removeListener(onChanged);
-    done();
-  };
-  return { quiet, stop };
-}
-
-async function readTimelinePages(urls: readonly string[]): Promise<void> {
-  let tabId: number | undefined;
+/** Use this function to export one filtered Timeline page at `url` in a background tab and save its entries. */
+async function exportTimelinePage(url: string, sync: boolean): Promise<void> {
+  const exportTabs = new Set<number>();
+  let timelineTabId: number | undefined;
   try {
-    for (const url of urls) {
-      const { quiet, stop } = waitForQuiet();
-      try {
-        if (tabId === undefined) tabId = (await chrome.tabs.create({ url, active: false })).id;
-        else await chrome.tabs.update(tabId, { url });
-        if (tabId === undefined) return;
-        await quiet;
-      } finally {
-        stop();
-      }
-    }
+    timelineTabId = (await chrome.tabs.create({ url, active: false })).id;
+    if (timelineTabId === undefined) return;
+    const shareUrl = await findShareUrl(timelineTabId, exportTabs, sync);
+    if (!shareUrl) return;
+    const response = await fetch(shareUrl);
+    if (!response.ok) return;
+    const entries = timelineFromResponse(await response.json());
+    const stored = (await chrome.storage.local.get(TIMELINE_KEY))[TIMELINE_KEY];
+    await chrome.storage.local.set({ [TIMELINE_KEY]: mergeTimeline(stored, entries) });
   } catch {
     // Without a saved timeline the Shelf reports Returned as unavailable.
   } finally {
-    if (tabId !== undefined) await chrome.tabs.remove(tabId).catch(() => undefined);
+    for (const id of [timelineTabId, ...exportTabs]) {
+      if (id !== undefined) await chrome.tabs.remove(id).catch(() => undefined);
+    }
   }
+}
+
+/**
+ * Use this function to export Libby's timeline with the signed-in session: for each filtered Timeline page from
+ * `timelineUrls(since)` (loans and returns, for the years since `since`) it opens the page in a background tab, runs
+ * Actions → Export Timeline → Data (json), merges the JSON export into the saved timeline, then closes the tabs it
+ * opened. The first page syncs the timeline first. Pages are exported one at a time, so only one Libby tab is added.
+ * Concurrent calls share one capture; never rejects.
+ */
+export function captureTimeline(since?: number): Promise<void> {
+  capturing ??= (async () => {
+    try {
+      for (const [index, url] of timelineUrls(since).entries()) await exportTimelinePage(url, index === 0);
+    } finally {
+      capturing = undefined;
+    }
+  })();
+  return capturing;
 }
 
 /** Use this function to get the saved timeline, capturing it first on first run and again when it is stale. */
