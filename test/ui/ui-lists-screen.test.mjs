@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "../../ui/node_modules/react/index.js";
 import { createRoot } from "../../ui/node_modules/react-dom/client.js";
 import { StoreProvider } from "../../ui/src/app/store.tsx";
+import { demoApi } from "../../ui/src/demo/demo-api.ts";
 import { SearchScreen } from "../../ui/src/features/search/Search.tsx";
-import { demoApi } from "../../ui/src/shared/api.ts";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 

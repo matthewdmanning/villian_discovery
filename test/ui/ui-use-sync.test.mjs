@@ -4,8 +4,8 @@ import { SYNC_FALLBACKS } from "../../src/sync/sync-config.ts";
 import { act, createElement } from "../../ui/node_modules/react/index.js";
 import { createRoot } from "../../ui/node_modules/react-dom/client.js";
 import { StoreProvider } from "../../ui/src/app/store.tsx";
+import { demoApi } from "../../ui/src/demo/demo-api.ts";
 import { useSync } from "../../ui/src/features/sync/use-sync.ts";
-import { demoApi } from "../../ui/src/shared/api.ts";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 

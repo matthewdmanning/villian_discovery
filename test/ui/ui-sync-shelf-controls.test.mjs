@@ -4,10 +4,10 @@ import { SYNC_FALLBACKS } from "../../src/sync/sync-config.ts";
 import { act, createElement } from "../../ui/node_modules/react/index.js";
 import { createRoot } from "../../ui/node_modules/react-dom/client.js";
 import { StoreProvider, useStore } from "../../ui/src/app/store.tsx";
+import { demoApi } from "../../ui/src/demo/demo-api.ts";
 import { Reviews } from "../../ui/src/features/reviews/Reviews.tsx";
 import { fableBookFor } from "../../ui/src/features/sync/PastCheckouts.tsx";
 import { loanTimeLeft, SyncScreen } from "../../ui/src/features/sync/Sync.tsx";
-import { demoApi } from "../../ui/src/shared/api.ts";
 import { copyAndOpen } from "../../ui/src/shared/SyncReview.tsx";
 import { screens } from "../../ui/src/shared/spec.ts";
 

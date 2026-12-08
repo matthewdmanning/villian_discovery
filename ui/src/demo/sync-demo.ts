@@ -13,9 +13,9 @@ import {
   type SyncPlan,
   type SyncPreviewOptions,
 } from "../../../src/sync/sync-plan.ts";
-import { DAY_MS } from "./format.ts";
+import { DAY_MS } from "../shared/format.ts";
+import { loadUserSyncSettings, saveUserSyncSettings } from "../shared/sync-settings.ts";
 import { DEMO_SYNC_SNAPSHOTS } from "./sync-demo-data.ts";
-import { loadUserSyncSettings, saveUserSyncSettings } from "./sync-settings.ts";
 
 const context: SyncContext = { userId: "demo-user", connectionId: "demo-libby-and-fable" };
 const snapshots: Record<SyncProvider, BookSnapshot[]> = structuredClone(DEMO_SYNC_SNAPSHOTS);

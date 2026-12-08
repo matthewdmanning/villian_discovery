@@ -4,7 +4,7 @@ import type { ReviewDraft } from "../../../src/reviews/review-io.ts";
 import type { SyncField } from "../../../src/sync/sync.ts";
 import type { SyncApplyReport, SyncApprovals, SyncPlan } from "../../../src/sync/sync-plan.ts";
 import { useReviewDrafts } from "../features/reviews/use-review-drafts.ts";
-import { type BookRequest, type BookResult, demoApi, type LibbyCard, type LibraryApi } from "../shared/api.ts";
+import type { BookRequest, BookResult, LibbyCard, LibraryApi } from "../shared/api.ts";
 import { type Config, type ConfigInput, resolve, setPath } from "../shared/config.ts";
 import { options, type ScreenId, screens } from "../shared/spec.ts";
 import { useResource } from "../shared/use-resource.ts";
@@ -75,7 +75,7 @@ function load(): ConfigInput {
   }
 }
 
-export function StoreProvider({ children, api = demoApi }: { children: ReactNode; api?: LibraryApi }) {
+export function StoreProvider({ children, api }: { children: ReactNode; api: LibraryApi }) {
   const first = screens.some((s) => s.id === options.defaultScreen)
     ? options.defaultScreen
     : (screens[0]?.id ?? "shelf");
