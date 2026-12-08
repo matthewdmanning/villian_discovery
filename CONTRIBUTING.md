@@ -85,6 +85,8 @@ Biome, not ESLint: typescript-eslint supports TypeScript `<6.1`; this repo uses 
 
 Set `LIBBY_LIVE_CATALOG_TEST=1` and run `npm test -- test/discovery/catalog-search.live.test.mjs` to check ISBN edition grouping and narrator credits against OverDrive's public catalog. The test needs internet access and uses no Libby account.
 
+Libby's Timeline page and its `share.libbyapp.com` export have no authoritative documentation, so tests do not fake them; `test/libby/timeline-export.live.test.mjs` checks them against the real site instead. Set `LIBBY_LIVE_TIMELINE_TEST=1` to export the timeline with the web app's saved browser profile (sign in to Libby there first, and stop the web app, which locks the profile), and to run the extension's export script in Libby's Timeline page. Set `LIBBY_LIVE_TIMELINE_SHARE_URL` to an export link to check that it parses. The link grants access to your history, so keep it out of shell history and logs. The tests check shape only and print no titles, dates or links.
+
 ## CI
 
 | Workflow      | Runs                         | Jobs                                                                                                    |

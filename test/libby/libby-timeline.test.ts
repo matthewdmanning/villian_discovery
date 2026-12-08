@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { findTimelineEntries, mergeTimeline, readSavedTimeline, timelineUrls } from "../../src/libby/libby-timeline.js";
+import {
+  findTimelineEntries,
+  isShareTimelineUrl,
+  mergeTimeline,
+  readSavedTimeline,
+  timelineUrls,
+} from "../../src/libby/libby-timeline.js";
 
 const entry = (titleId: string, timestamp: number, activity = "Returned") => ({
   title: { text: `Title ${titleId}`, url: "https://example.test", titleId },
@@ -67,5 +73,15 @@ describe("timelineUrls", () => {
 
   it("treats a missing update time as no previous update", () => {
     expect(timelineUrls(0, now, ["loans"])).toEqual([`${page}all,loans,all`]);
+  });
+});
+
+describe("isShareTimelineUrl", () => {
+  it("accepts only HTTPS links on share.libbyapp.com", () => {
+    expect(isShareTimelineUrl("https://share.libbyapp.com/data/abc/libbytimeline-all-loans.json")).toBe(true);
+    expect(isShareTimelineUrl("http://share.libbyapp.com/data/abc.json")).toBe(false);
+    expect(isShareTimelineUrl("https://libbyapp.com/shelf/timeline/all,loans,all")).toBe(false);
+    expect(isShareTimelineUrl("https://share.libbyapp.com.example.com/x.json")).toBe(false);
+    expect(isShareTimelineUrl(undefined)).toBe(false);
   });
 });

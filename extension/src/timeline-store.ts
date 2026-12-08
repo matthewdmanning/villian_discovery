@@ -1,4 +1,5 @@
 import {
+  isShareTimelineUrl,
   mergeTimeline,
   readSavedTimeline,
   type SavedTimeline,
@@ -11,16 +12,6 @@ export const TIMELINE_KEY = "libbyTimeline";
 /** A saved timeline older than this is refreshed the next time the Shelf is read. */
 export const TIMELINE_STALE_MS = 60 * 60 * 1_000;
 const CAPTURE_TIMEOUT_MS = 30_000;
-
-/** Use this function to accept only Libby's export host; the share URL grants access to the history. */
-export function isShareTimelineUrl(raw: string | undefined): raw is string {
-  try {
-    const url = new URL(raw ?? "");
-    return url.protocol === "https:" && url.hostname === "share.libbyapp.com";
-  } catch {
-    return false;
-  }
-}
 
 /**
  * Runs inside Libby's Timeline tab through `chrome.scripting.executeScript`, so it must stay self-contained.
@@ -74,6 +65,19 @@ export async function savedTimeline(): Promise<SavedTimeline | undefined> {
   return readSavedTimeline((await chrome.storage.local.get(TIMELINE_KEY))[TIMELINE_KEY]);
 }
 
+/**
+ * Use this function to get the export link a `tab` shows, when it is the timeline tab (`timelineTabId`) or a tab it
+ * opened. A share link the user opens elsewhere is left alone.
+ */
+export function exportTabUrl(
+  tab: Pick<chrome.tabs.Tab, "id" | "openerTabId" | "pendingUrl" | "url">,
+  timelineTabId: number,
+): string | undefined {
+  const url = tab.pendingUrl ?? tab.url;
+  if (tab.id === undefined || !isShareTimelineUrl(url)) return undefined;
+  return tab.id === timelineTabId || tab.openerTabId === timelineTabId ? url : undefined;
+}
+
 /** Use this function to wait for Libby's export link: from the page script, or from a tab the export opens. */
 async function findShareUrl(
   timelineTabId: number,
@@ -85,10 +89,8 @@ async function findShareUrl(
     found = resolve;
   });
   const watchTab = (tab: chrome.tabs.Tab) => {
-    const url = tab.pendingUrl ?? tab.url;
-    if (tab.id === undefined || !isShareTimelineUrl(url)) return;
-    // Only the timeline tab or a tab it opened is the export; a share link the user opens elsewhere is left alone.
-    if (tab.id !== timelineTabId && tab.openerTabId !== timelineTabId) return;
+    const url = exportTabUrl(tab, timelineTabId);
+    if (!url || tab.id === undefined) return;
     if (tab.id !== timelineTabId) exportTabs.add(tab.id);
     found(url);
   };

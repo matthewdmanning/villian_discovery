@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { Download, Page, Response } from "playwright-core";
 import { type BrowserSession, openSite } from "../discovery/browser.js";
-import { type TimelineEntry, timelineFromResponse, timelineUrls } from "./libby-timeline.js";
+import { isShareTimelineUrl, type TimelineEntry, timelineFromResponse, timelineUrls } from "./libby-timeline.js";
 import type { TimelineBrowserSource } from "./timeline-store.js";
 
 // Libby's timeline has no API; it is exported from the Timeline page of the signed-in browser session, which is
@@ -24,16 +24,6 @@ const EXPORT_TIMEOUT_MS = 30_000;
 function isLibbyPage(candidate: Page): boolean {
   try {
     return new URL(candidate.url()).hostname === "libbyapp.com";
-  } catch {
-    return false;
-  }
-}
-
-/** Use this function to validate a `raw` export URL before fetching it; depends on `URL`. */
-function isShareTimelineUrl(raw: string): boolean {
-  try {
-    const url = new URL(raw);
-    return url.protocol === "https:" && url.hostname === "share.libbyapp.com";
   } catch {
     return false;
   }

@@ -112,3 +112,13 @@ export function timelineUrls(
   }
   return urls;
 }
+
+/** Use this function to accept only Libby's export host; a share URL grants access to the history it holds. */
+export function isShareTimelineUrl(raw: string | undefined): raw is string {
+  try {
+    const url = new URL(raw ?? "");
+    return url.protocol === "https:" && url.hostname === "share.libbyapp.com";
+  } catch {
+    return false;
+  }
+}
