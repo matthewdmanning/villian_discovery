@@ -1,6 +1,10 @@
 import { readFile } from "node:fs/promises";
 import type { Download, Page, Response } from "playwright-core";
 import { type BrowserSession, openSite } from "../discovery/browser.js";
+import type { HttpOptions } from "../shared/http.js";
+import { sameLibbyAccount } from "./libby-account.js";
+import { LibbyClient } from "./libby-client.js";
+import { identityFromLibbyStorage, LIBBY_IDENTITY_KEY } from "./libby-storage.js";
 import { isShareTimelineUrl, type TimelineEntry, timelineFromResponse, timelineUrls } from "./libby-timeline.js";
 import type { TimelineBrowserSource } from "./timeline-store.js";
 
@@ -59,7 +63,6 @@ type ExportSignal =
  * Data (json), reading the JSON however Chromium delivers it. Returns the export's entries.
  */
 async function exportPage(
-  browser: BrowserSession,
   page: Page,
   fetchImpl: typeof fetch,
   report: (stage: string) => void,
@@ -72,26 +75,28 @@ async function exportPage(
   report("selecting Export Timeline");
   await page.getByText("Export Timeline", { exact: true }).first().click();
 
-  // Arm all three ways Chromium/Libby can deliver the JSON export before clicking "Data (json)":
-  // 1. An in-context network response on share.libbyapp.com
-  // 2. A new tab / popup navigating to share.libbyapp.com
-  // 3. A file download triggered by Content-Disposition
+  // Arm all three ways Chromium/Libby can deliver the JSON export before clicking "Data (json)". Each listens to this
+  // Libby page only, and settles only on a validated export, so another tab can neither win nor be closed.
+  // 1. A network response on share.libbyapp.com made by this page
+  // 2. A popup this page opens on share.libbyapp.com
+  // 3. A file download this page starts from share.libbyapp.com
   report("waiting for the timeline export");
   const waiters: Promise<ExportSignal>[] = [
-    browser.context
+    page
       .waitForEvent("response", { timeout: EXPORT_TIMEOUT_MS, predicate: isShareJsonResponse })
       .then((response): ExportSignal => ({ kind: "response", response })),
-    browser.context
-      .waitForEvent("page", { timeout: EXPORT_TIMEOUT_MS })
-      .then((popup): ExportSignal => ({ kind: "popup", page: popup })),
+    page.waitForEvent("popup", { timeout: EXPORT_TIMEOUT_MS }).then(async (popup): Promise<ExportSignal> => {
+      await popup.waitForLoadState("domcontentloaded", { timeout: EXPORT_TIMEOUT_MS }).catch(() => undefined);
+      if (!isShareTimelineUrl(popup.url())) throw new Error("The popup is not a Libby export.");
+      // Only a validated export tab is ours to close.
+      opened.push(popup);
+      return { kind: "popup", page: popup };
+    }),
+    page.waitForEvent("download", { timeout: EXPORT_TIMEOUT_MS }).then((download): ExportSignal => {
+      if (!isShareTimelineUrl(download.url())) throw new Error("The download is not a Libby export.");
+      return { kind: "download", download };
+    }),
   ];
-  if (typeof page.waitForEvent === "function") {
-    waiters.push(
-      page
-        .waitForEvent("download", { timeout: EXPORT_TIMEOUT_MS })
-        .then((download): ExportSignal => ({ kind: "download", download })),
-    );
-  }
   // Prevent unhandled rejections from the losing waiters once one branch wins.
   for (const waiter of waiters) void waiter.catch(() => undefined);
 
@@ -112,22 +117,12 @@ async function exportPage(
       payload = await fetchShareJson(signal.response.url(), fetchImpl);
     }
   } else if (signal.kind === "popup") {
-    opened.push(signal.page);
-    if (typeof signal.page.waitForLoadState === "function") {
-      await signal.page.waitForLoadState("domcontentloaded", { timeout: EXPORT_TIMEOUT_MS }).catch(() => undefined);
-    }
-    const shareUrl = signal.page.url();
-    if (!isShareTimelineUrl(shareUrl)) throw new Error("Export tab did not open a Libby share URL.");
-    payload = await fetchShareJson(shareUrl, fetchImpl);
+    payload = await fetchShareJson(signal.page.url(), fetchImpl);
   } else {
     const filePath = await signal.download.path();
-    if (filePath) {
-      payload = JSON.parse(await readFile(filePath, "utf8")) as unknown;
-    } else {
-      const shareUrl = signal.download.url();
-      if (!isShareTimelineUrl(shareUrl)) throw new Error("Export download did not use a Libby share URL.");
-      payload = await fetchShareJson(shareUrl, fetchImpl);
-    }
+    payload = filePath
+      ? (JSON.parse(await readFile(filePath, "utf8")) as unknown)
+      : await fetchShareJson(signal.download.url(), fetchImpl);
   }
 
   report("parsing the timeline export");
@@ -154,15 +149,39 @@ async function syncTimeline(page: Page): Promise<void> {
   }
 }
 
+/** Checks that the Libby page a capture uses is signed in to the expected account; throws when it is not. */
+export type LibbyAccountCheck = (page: Page) => Promise<void>;
+
+/**
+ * Use this function to check a capture page against the account of `identityToken`, the token this tool saved.
+ * The browser keeps its own identity token, so the two tokens' accounts are compared by their library cards
+ * (`sameLibbyAccount`); a browser signed in to another account would otherwise write that account's history here.
+ */
+export function createLibbyAccountCheck(identityToken: string, http: HttpOptions): LibbyAccountCheck {
+  return async (page) => {
+    const browserToken = identityFromLibbyStorage(
+      await page.evaluate((key) => localStorage.getItem(key), LIBBY_IDENTITY_KEY),
+    );
+    if (!browserToken) throw new Error("The browser is not signed in to Libby.");
+    const [expected, browser] = await Promise.all([
+      new LibbyClient({ ...http, identityToken }).sync(),
+      new LibbyClient({ ...http, identityToken: browserToken }).sync(),
+    ]);
+    if (!sameLibbyAccount(expected, browser)) throw new Error("The browser is signed in to another Libby account.");
+  };
+}
+
 /**
  * Use this function to export the timeline through `open`, the shared browser session, and optional `fetchImpl`.
- * It syncs once, then exports each filtered Timeline page from `timelineUrls(since)` (loans and returns, for the
+ * With `checkAccount`, it first checks that the page is signed in to the expected account. It syncs once, then
+ * exports each filtered Timeline page from `timelineUrls(since)` (loans and returns, for the
  * years since `since`) and returns their entries combined. The open Libby tab is returned to the user's page.
  */
 export function createTimelineBrowserSource(
   open: () => Promise<BrowserSession>,
-  fetchImpl: typeof fetch = fetch,
+  options: { checkAccount?: LibbyAccountCheck; fetchImpl?: typeof fetch } = {},
 ): TimelineBrowserSource {
+  const { checkAccount, fetchImpl = fetch } = options;
   return {
     async capture(since?: number): Promise<readonly TimelineEntry[]> {
       let stage = "opening the browser session";
@@ -195,10 +214,13 @@ export function createTimelineBrowserSource(
             await actions.waitFor({ state: "visible", timeout: ACTIONS_WAIT_MS });
           }
           if (index === 0) {
+            // Check before any export, so another account's history is never returned for this one.
+            stage = "checking the Libby account";
+            await checkAccount?.(page);
             stage = "syncing Libby's timeline";
             await syncTimeline(page);
           }
-          entries.push(...(await exportPage(browser, page, fetchImpl, report, opened)));
+          entries.push(...(await exportPage(page, fetchImpl, report, opened)));
           // Close any share.libbyapp.com tab the export opened so refreshes do not leak tabs.
           for (const popup of opened.splice(0)) await popup.close().catch(() => undefined);
         }

@@ -14,6 +14,9 @@ const http = {
 
 let problem = "";
 
+/** Use this function to make a Libby client for `identityToken` with the extension's HTTP settings. */
+export const libbyClientFor = (identityToken: string) => new LibbyClient({ ...http, identityToken });
+
 /** Use this function to read why the last `libbyClient` call found no signed-in identity. */
 export const libbyProblem = () => problem;
 
@@ -48,7 +51,7 @@ export async function libbyClient(): Promise<LibbyClient | undefined> {
   problem = "";
   const stored = (await chrome.storage.session.get(TOKEN_KEY))[TOKEN_KEY] as string | undefined;
   for (const identityToken of new Set([...(stored ? [stored] : []), ...(await tabTokens())])) {
-    const client = new LibbyClient({ ...http, identityToken });
+    const client = libbyClientFor(identityToken);
     const state = await client.sync().catch((error: unknown) => {
       problem = `Libby refused the token: ${String(error)}`;
       return undefined;

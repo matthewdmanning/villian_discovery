@@ -29,7 +29,7 @@ import { readLists, readPastCheckouts } from "./libby/libby-lists.js";
 import { listShelf, listShelfSection } from "./libby/libby-shelf.js";
 import { createQueryCooldown, withCooldown } from "./libby/query-cooldown.js";
 import { ThunderClient } from "./libby/thunder-client.js";
-import { createTimelineBrowserSource } from "./libby/timeline-browser.js";
+import { createLibbyAccountCheck, createTimelineBrowserSource } from "./libby/timeline-browser.js";
 import { parseTimelineImportInput } from "./libby/timeline-import.js";
 import {
   createTimelineFileCache,
@@ -128,7 +128,8 @@ function timelineStoreFor(identityToken: string): TimelineStore {
   if (!store) {
     store = createTimelineStore(
       createTimelineFileCache(join(dirname(config.auth.tokenFile), `timeline-${scope}.json`), scope),
-      createTimelineBrowserSource(session),
+      // The shared browser keeps its own Libby sign-in; only a capture from this token's account may be saved here.
+      createTimelineBrowserSource(session, { checkAccount: createLibbyAccountCheck(identityToken, http) }),
     );
     timelineStores.set(scope, store);
   }

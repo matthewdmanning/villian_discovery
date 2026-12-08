@@ -21,6 +21,9 @@ vi.stubGlobal("chrome", {
   storage: {
     local: {
       get: async (key) => ({ [key]: storage.get(key) }),
+      remove: async (key) => {
+        storage.delete(key);
+      },
       set: async (values) => {
         for (const [key, value] of Object.entries(values)) storage.set(key, value);
       },
@@ -31,9 +34,21 @@ vi.stubGlobal("chrome", {
 });
 vi.stubGlobal("fetch", fetchMock);
 
-const { TIMELINE_KEY, TIMELINE_STALE_MS, exportTabUrl, exportTimelineFromPage, timelineForShelf } = await import(
-  "../../extension/src/timeline-store.ts"
-);
+const {
+  LEGACY_TIMELINE_KEY,
+  TIMELINE_STALE_MS,
+  exportTabUrl,
+  exportTimelineFromPage,
+  finishCapture,
+  timelineAccount,
+  timelineForShelf,
+  timelineKey,
+} = await import("../../extension/src/timeline-store.ts");
+
+// Fake identity tokens; the account's cards are only compared once a tab yields an export link.
+const account = await timelineAccount("fake-token-a", { cards: [] });
+const other = await timelineAccount("fake-token-b", { cards: [] });
+const KEY = timelineKey(account.scope);
 
 const entries = (...ids) =>
   ids.map((titleId, index) => ({
@@ -57,16 +72,16 @@ afterEach(() => vi.useRealTimers());
 
 describe("timelineForShelf", () => {
   it("uses a fresh saved timeline without opening Libby", async () => {
-    storage.set(TIMELINE_KEY, mergeTimeline(undefined, entries("1"), 1_000));
+    storage.set(KEY, mergeTimeline(undefined, entries("1"), 1_000));
 
-    const saved = await timelineForShelf(1_000 + TIMELINE_STALE_MS - 1);
+    const saved = await timelineForShelf(account, 1_000 + TIMELINE_STALE_MS - 1);
 
     expect(saved?.entries).toHaveLength(1);
     expect(tabs.create).not.toHaveBeenCalled();
   });
 
   it("opens loans then returns on the first read, syncing only on the first page", async () => {
-    await timelineForShelf();
+    await timelineForShelf(account);
 
     expect(tabs.create.mock.calls.map(([options]) => options)).toEqual(
       timelineUrls().map((url) => ({ url, active: false })),
@@ -79,14 +94,16 @@ describe("timelineForShelf", () => {
     expect(listeners.created.size + listeners.updated.size).toBe(0);
   });
 
-  it("opens only the years since the previous update and keeps the stale timeline when nothing is read", async () => {
-    const updatedAt = Date.UTC(2025, 5, 1);
-    storage.set(TIMELINE_KEY, mergeTimeline(undefined, entries("1"), updatedAt));
+  it("opens only the years since the last complete capture and keeps the stale timeline when nothing is read", async () => {
+    const capturedAt = Date.UTC(2025, 5, 1);
+    // A later import advanced updatedAt, but browser coverage still starts at the last capture.
+    const updatedAt = Date.UTC(2026, 0, 1);
+    storage.set(KEY, mergeTimeline(undefined, entries("1"), updatedAt, capturedAt));
 
-    const saved = await timelineForShelf(updatedAt + TIMELINE_STALE_MS);
+    const saved = await timelineForShelf(account, updatedAt + TIMELINE_STALE_MS);
 
     const visited = tabs.create.mock.calls.map(([options]) => options.url);
-    expect(visited).toEqual(timelineUrls(updatedAt));
+    expect(visited).toEqual(timelineUrls(capturedAt));
     expect(visited.every((url) => !url.includes("/all,"))).toBe(true);
     expect(saved?.entries).toHaveLength(1);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -95,7 +112,44 @@ describe("timelineForShelf", () => {
   it("returns nothing when the tab cannot open and no timeline was saved", async () => {
     tabs.create.mockRejectedValue(new Error("No window"));
 
-    expect(await timelineForShelf()).toBeUndefined();
+    expect(await timelineForShelf(account)).toBeUndefined();
+  });
+
+  it("keeps each identity's timeline apart and discards the unscoped one", async () => {
+    storage.set(LEGACY_TIMELINE_KEY, mergeTimeline(undefined, entries("legacy"), 1_000));
+    storage.set(KEY, mergeTimeline(undefined, entries("1"), 1_000));
+
+    const mine = await timelineForShelf(account, 1_000);
+    tabs.create.mockRejectedValue(new Error("No window"));
+    const theirs = await timelineForShelf(other, 1_000);
+
+    expect(mine?.entries.map((entry) => entry.title.titleId)).toEqual(["1"]);
+    expect(theirs).toBeUndefined();
+    expect(storage.has(LEGACY_TIMELINE_KEY)).toBe(false);
+  });
+});
+
+describe("finishCapture", () => {
+  const stored = mergeTimeline(undefined, entries("1"), 1_000, 500);
+
+  it("advances the capture time only when every page succeeded", () => {
+    const next = finishCapture(stored, [entries("2"), []], 2_000, 3_000);
+
+    expect(next?.capturedAt).toBe(2_000);
+    expect(next?.updatedAt).toBe(3_000);
+    expect(next?.entries).toHaveLength(2);
+  });
+
+  it("saves a partial capture's entries but keeps the previous capture time", () => {
+    const next = finishCapture(stored, [entries("2"), undefined], 2_000, 3_000);
+
+    expect(next?.capturedAt).toBe(500);
+    expect(next?.entries).toHaveLength(2);
+  });
+
+  it("writes nothing when a failed capture read nothing", () => {
+    expect(finishCapture(stored, [undefined, []], 2_000, 3_000)).toBeUndefined();
+    expect(finishCapture(stored, [], 2_000, 3_000)).toBeUndefined();
   });
 });
 

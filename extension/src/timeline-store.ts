@@ -1,14 +1,40 @@
+import { sameLibbyAccount } from "../../src/libby/libby-account.ts";
+import { identityFromLibbyStorage, LIBBY_IDENTITY_KEY } from "../../src/libby/libby-storage.ts";
 import {
   isShareTimelineUrl,
   mergeTimeline,
   readSavedTimeline,
   type SavedTimeline,
+  type TimelineEntry,
   timelineFromResponse,
   timelineUrls,
 } from "../../src/libby/libby-timeline.ts";
+import type { LibbyCard, SyncResponse } from "../../src/shared/types.ts";
+import { libbyClientFor } from "./libby-session.ts";
 
-/** `chrome.storage.local` key of the saved timeline. */
-export const TIMELINE_KEY = "libbyTimeline";
+/** The `chrome.storage.local` key earlier versions used for one timeline shared by every identity; it is discarded. */
+export const LEGACY_TIMELINE_KEY = "libbyTimeline";
+
+/** The Libby identity whose timeline is read, captured and saved. */
+export interface TimelineAccount {
+  /** SHA-256 of the identity token, so the saved timeline is kept per identity without storing the token. */
+  scope: string;
+  /** The identity's library cards, to check the account of the Libby tab a capture uses. */
+  cards: LibbyCard[];
+}
+
+/** Use this function to describe the identity `identityToken`, whose `chip/sync` state is `state`. */
+export async function timelineAccount(
+  identityToken: string,
+  state: Pick<SyncResponse, "cards">,
+): Promise<TimelineAccount> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(identityToken));
+  const scope = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return { scope, cards: state.cards ?? [] };
+}
+
+/** Use this function to name the `chrome.storage.local` key of the timeline saved for `scope`. */
+export const timelineKey = (scope: string) => `libbyTimeline:${scope}`;
 /** A saved timeline older than this is refreshed the next time the Shelf is read. */
 export const TIMELINE_STALE_MS = 60 * 60 * 1_000;
 const CAPTURE_TIMEOUT_MS = 30_000;
@@ -60,9 +86,10 @@ export async function exportTimelineFromPage(waitMs = 15_000, sync = false): Pro
   return undefined;
 }
 
-/** Use this function to read the timeline saved on this device, or undefined when none was captured yet. */
-export async function savedTimeline(): Promise<SavedTimeline | undefined> {
-  return readSavedTimeline((await chrome.storage.local.get(TIMELINE_KEY))[TIMELINE_KEY]);
+/** Use this function to read the timeline saved for `scope`, or undefined when none was captured yet. */
+export async function savedTimeline(scope: string): Promise<SavedTimeline | undefined> {
+  const key = timelineKey(scope);
+  return readSavedTimeline((await chrome.storage.local.get(key))[key]);
 }
 
 /**
@@ -114,24 +141,42 @@ async function findShareUrl(
   }
 }
 
-let capturing: Promise<void> | undefined;
+const capturing = new Map<string, Promise<void>>();
 
-/** Use this function to export one filtered Timeline page at `url` in a background tab and save its entries. */
-async function exportTimelinePage(url: string, sync: boolean): Promise<void> {
+/** Use this function to check that the Libby tab `tabId` is signed in to `account`, by comparing library cards. */
+async function tabHasAccount(tabId: number, account: TimelineAccount): Promise<boolean> {
+  const [frame] = await chrome.scripting.executeScript({
+    target: { tabId },
+    func: (key) => localStorage.getItem(key),
+    args: [LIBBY_IDENTITY_KEY],
+  });
+  const token = identityFromLibbyStorage(frame?.result as string | null | undefined);
+  return !!token && sameLibbyAccount(account, await libbyClientFor(token).sync());
+}
+
+/**
+ * Use this function to export one filtered Timeline page at `url` in a background tab. Returns its entries, or
+ * undefined when the export failed or the tab is signed in to another account than `account`.
+ */
+async function exportTimelinePage(
+  url: string,
+  sync: boolean,
+  account: TimelineAccount,
+): Promise<TimelineEntry[] | undefined> {
   const exportTabs = new Set<number>();
   let timelineTabId: number | undefined;
   try {
     timelineTabId = (await chrome.tabs.create({ url, active: false })).id;
-    if (timelineTabId === undefined) return;
+    if (timelineTabId === undefined) return undefined;
     const shareUrl = await findShareUrl(timelineTabId, exportTabs, sync);
-    if (!shareUrl) return;
+    if (!shareUrl) return undefined;
+    // The tab uses the browser's own Libby sign-in, which may belong to another account than the selected identity.
+    if (!(await tabHasAccount(timelineTabId, account))) return undefined;
     const response = await fetch(shareUrl);
-    if (!response.ok) return;
-    const entries = timelineFromResponse(await response.json());
-    const stored = (await chrome.storage.local.get(TIMELINE_KEY))[TIMELINE_KEY];
-    await chrome.storage.local.set({ [TIMELINE_KEY]: mergeTimeline(stored, entries) });
+    if (!response.ok) return undefined;
+    return timelineFromResponse(await response.json());
   } catch {
-    // Without a saved timeline the Shelf reports Returned as unavailable.
+    return undefined;
   } finally {
     for (const id of [timelineTabId, ...exportTabs]) {
       if (id !== undefined) await chrome.tabs.remove(id).catch(() => undefined);
@@ -140,28 +185,65 @@ async function exportTimelinePage(url: string, sync: boolean): Promise<void> {
 }
 
 /**
- * Use this function to export Libby's timeline with the signed-in session: for each filtered Timeline page from
- * `timelineUrls(since)` (loans and returns, for the years since `since`) it opens the page in a background tab, runs
- * Actions → Export Timeline → Data (json), merges the JSON export into the saved timeline, then closes the tabs it
- * opened. The first page syncs the timeline first. Pages are exported one at a time, so only one Libby tab is added.
- * Concurrent calls share one capture; never rejects.
+ * Use this function to fold one capture's per-page `results` (undefined for a failed page) into the `stored`
+ * timeline at `now`. `capturedAt` advances to `started` only when every page succeeded, so a failed page is exported
+ * again on the next refresh. Returns undefined when nothing was read and nothing should be written.
  */
-export function captureTimeline(since?: number): Promise<void> {
-  capturing ??= (async () => {
-    try {
-      for (const [index, url] of timelineUrls(since).entries()) await exportTimelinePage(url, index === 0);
-    } finally {
-      capturing = undefined;
-    }
-  })();
-  return capturing;
+export function finishCapture(
+  stored: unknown,
+  results: readonly (TimelineEntry[] | undefined)[],
+  started: number,
+  now = Date.now(),
+): SavedTimeline | undefined {
+  const complete = results.length > 0 && results.every((result) => result !== undefined);
+  if (!complete && results.every((result) => !result?.length)) return undefined;
+  return mergeTimeline(
+    stored,
+    results.flatMap((result) => result ?? []),
+    now,
+    complete ? started : undefined,
+  );
 }
 
-/** Use this function to get the saved timeline, capturing it first on first run and again when it is stale. */
-export async function timelineForShelf(now = Date.now()): Promise<SavedTimeline | undefined> {
-  const saved = await savedTimeline();
+/**
+ * Use this function to export `account`'s timeline with the signed-in session: for each filtered Timeline page from
+ * `timelineUrls(since)` (loans and returns, for the years since `since`) it opens the page in a background tab, runs
+ * Actions → Export Timeline → Data (json), then closes the tabs it opened. The first page syncs the timeline first.
+ * Pages are exported one at a time, so only one Libby tab is added. The results are saved together once all pages
+ * finish (see `finishCapture`). Concurrent calls for one account share a capture; never rejects.
+ */
+export function captureTimeline(account: TimelineAccount, since?: number): Promise<void> {
+  const running = capturing.get(account.scope);
+  if (running) return running;
+  const capture = (async () => {
+    try {
+      const started = Date.now();
+      const results: (TimelineEntry[] | undefined)[] = [];
+      for (const [index, url] of timelineUrls(since).entries()) {
+        results.push(await exportTimelinePage(url, index === 0, account));
+      }
+      const key = timelineKey(account.scope);
+      const next = finishCapture((await chrome.storage.local.get(key))[key], results, started);
+      if (next) await chrome.storage.local.set({ [key]: next });
+    } catch {
+      // Without a saved timeline the Shelf reports Returned as unavailable.
+    } finally {
+      capturing.delete(account.scope);
+    }
+  })();
+  capturing.set(account.scope, capture);
+  return capture;
+}
+
+/**
+ * Use this function to get `account`'s saved timeline, capturing it first on first run and again when it is stale.
+ * The timeline earlier versions kept for every identity under one key is discarded.
+ */
+export async function timelineForShelf(account: TimelineAccount, now = Date.now()): Promise<SavedTimeline | undefined> {
+  await chrome.storage.local.remove(LEGACY_TIMELINE_KEY);
+  const saved = await savedTimeline(account.scope);
   if (saved && now - saved.updatedAt < TIMELINE_STALE_MS) return saved;
-  // A saved timeline only needs the activity since its last update; merging keeps the older entries.
-  await captureTimeline(saved?.updatedAt);
-  return (await savedTimeline()) ?? saved;
+  // Export only the years since the last complete capture; merging keeps the older entries.
+  await captureTimeline(account, saved?.capturedAt);
+  return (await savedTimeline(account.scope)) ?? saved;
 }
