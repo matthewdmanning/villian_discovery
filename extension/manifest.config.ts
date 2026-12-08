@@ -12,6 +12,7 @@ export default defineManifest({
   declarative_net_request: { rule_resources: [{ id: "libby-origin", enabled: true, path: "libby-origin-rules.json" }] },
   host_permissions: [
     "https://libbyapp.com/*",
+    "https://share.libbyapp.com/*",
     "https://sentry.libbyapp.com/*",
     "https://vandal.libbyapp.com/*",
     "https://thunder.api.overdrive.com/*",

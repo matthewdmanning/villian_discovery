@@ -1,6 +1,5 @@
 import { errorMessage } from "../shared/util.js";
-import type { LibbyClient } from "./libby-client.js";
-import { readPastCheckouts } from "./libby-lists.js";
+import { timelineFromResponse } from "./libby-timeline.js";
 
 /** A returned title as its source lists it, before the Shelf adds format and narrator. */
 export interface ReturnedRow {
@@ -12,25 +11,27 @@ export interface ReturnedRow {
 export type ReturnedRows = { status: "available"; rows: ReturnedRow[] } | { status: "unavailable"; reason: string };
 
 /** The Libby requests returned titles are read from. */
-export type ReturnedClient = Pick<LibbyClient, "tags" | "taggings">;
+export interface ReturnedClient {
+  timelineLoans(): Promise<unknown>;
+}
 
 /**
- * Use this function to read returned titles from Libby's Borrowed tag, the same source as past checkouts in Sync.
- * The tag also holds current loans; the Shelf leaves those out.
+ * Use this function to read loan history from Libby's timeline, one title at a time, newest first.
+ * The Shelf excludes current loans when presenting this history as returned titles.
  */
 export async function readReturnedRows(client: ReturnedClient): Promise<ReturnedRows> {
+  let timeline: ReturnType<typeof timelineFromResponse>;
   try {
-    const past = await readPastCheckouts(client);
-    if (past.status === "unavailable") return past;
-    return {
-      status: "available",
-      rows: past.items.map((item) => ({
-        id: item.id,
-        title: item.title,
-        ...(item.author ? { author: item.author } : {}),
-      })),
-    };
+    timeline = timelineFromResponse(await client.timelineLoans());
   } catch (error) {
-    return { status: "unavailable", reason: `Could not read Libby's Borrowed tag: ${errorMessage(error)}` };
+    return { status: "unavailable", reason: `Could not read Libby's loan timeline: ${errorMessage(error)}` };
   }
+  const rows = new Map<string, ReturnedRow>();
+  for (const { title, author, activity } of timeline.toSorted((left, right) => right.timestamp - left.timestamp)) {
+    // Loan exports can record borrows and renewals without a return event. Exclude unrelated activities.
+    if (activity && !/borrow|return|renew/i.test(activity)) continue;
+    if (!rows.has(title.titleId))
+      rows.set(title.titleId, { id: title.titleId, title: title.text, ...(author ? { author } : {}) });
+  }
+  return { status: "available", rows: [...rows.values()] };
 }

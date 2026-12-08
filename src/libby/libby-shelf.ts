@@ -38,7 +38,6 @@ const returnedUnavailable = "Returned history is not connected yet.";
 async function returnedTab(
   client: ReturnedClient,
   loans: ShelfItem[] | undefined,
-  deadline: AbortSignal,
   catalog?: ShelfCatalog,
 ): Promise<ShelfTab> {
   if (!Array.isArray(loans))
@@ -47,6 +46,9 @@ async function returnedTab(
   if (read.status === "unavailable") return read;
   const onLoan = new Set(loans.map((item) => item.id));
   const rows = read.rows.filter((row) => !onLoan.has(row.id));
+  // Start the 8s metadata deadline AFTER timeline capture finishes so a cold browser export
+  // (which can take up to 30s) does not expire the catalog lookup budget before it begins.
+  const deadline = AbortSignal.timeout(METADATA_DEADLINE_MS);
   // Returned rows carry no format or card, so both come from the public title lookup.
   const items = await mapLimit(rows, LOOKUP_CONCURRENCY, async (row) =>
     withMetadata(row, await resolveMetadata(row.id, { narrators: [] }, undefined, catalog, deadline)),
@@ -120,6 +122,32 @@ async function shelfTab(
     : { status: "unavailable", reason: `Libby did not provide ${label} data.` };
 }
 
+/** Use this function to load one Shelf section independently: `client` reads Libby, `section` selects the tab, and `catalog` and `logger` resolve and report metadata. */
+export async function listShelfSection(
+  client: Pick<LibbyClient, "sync"> & ReturnedClient,
+  section: keyof ShelfData,
+  catalog?: ShelfCatalog,
+  logger: Pick<Logger, "warn"> = silentLogger,
+): Promise<ShelfTab> {
+  const state = await client.sync();
+  if (section === "returned") return returnedTab(client, state.loans, catalog);
+  const deadline = AbortSignal.timeout(METADATA_DEADLINE_MS);
+  const cards = new Map(
+    (state.cards ?? []).map((card) => [
+      card.cardId,
+      { name: card.cardName ?? card.cardId, advantageKey: card.advantageKey },
+    ]),
+  );
+  return shelfTab(
+    section === "checkedOut" ? state.loans : state.holds,
+    section === "checkedOut" ? "checked-out" : "holds",
+    cards,
+    deadline,
+    catalog,
+    logger,
+  );
+}
+
 /** Read Libby's current loans and holds, and returned titles (see `readReturnedRows`). */
 export async function listShelf(
   client: Pick<LibbyClient, "sync"> & ReturnedClient,
@@ -137,7 +165,7 @@ export async function listShelf(
   const [checkedOut, holds, returned] = await Promise.all([
     shelfTab(state.loans, "checked-out", cards, deadline, catalog, logger),
     shelfTab(state.holds, "holds", cards, deadline, catalog, logger),
-    returnedTab(client, state.loans, deadline, catalog),
+    returnedTab(client, state.loans, catalog),
   ]);
   return { checkedOut, holds, returned };
 }

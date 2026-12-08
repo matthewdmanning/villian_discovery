@@ -26,9 +26,18 @@ import { type ConfigInput, configFromEnv, mergeConfig, parseConfig } from "./lib
 import { LibbyClient } from "./libby/libby-client.js";
 import { createCardCache, listLibraryAvailability } from "./libby/libby-list-availability.js";
 import { readLists, readPastCheckouts } from "./libby/libby-lists.js";
-import { listShelf } from "./libby/libby-shelf.js";
+import { listShelf, listShelfSection } from "./libby/libby-shelf.js";
 import { createQueryCooldown, withCooldown } from "./libby/query-cooldown.js";
 import { ThunderClient } from "./libby/thunder-client.js";
+import { createLibbyAccountCheck, createTimelineBrowserSource } from "./libby/timeline-browser.js";
+import { parseTimelineImportInput } from "./libby/timeline-import.js";
+import {
+  createTimelineFileCache,
+  createTimelineStore,
+  type TimelineStore,
+  timelineAccountScope,
+  timelineForShelf,
+} from "./libby/timeline-store.js";
 import { createReviewFileStore } from "./reviews/review-file-store.js";
 import { createReviewRoutes } from "./reviews/review-routes.js";
 import { ProviderError } from "./shared/errors.js";
@@ -110,6 +119,34 @@ function session(): Promise<BrowserSession> {
   return browser;
 }
 
+const timelineStores = new Map<string, TimelineStore>();
+
+/** Use this function to find the timeline store for `identityToken`; depends on `timelineStores` and the store factories. */
+function timelineStoreFor(identityToken: string): TimelineStore {
+  const scope = timelineAccountScope(identityToken);
+  let store = timelineStores.get(scope);
+  if (!store) {
+    store = createTimelineStore(
+      createTimelineFileCache(join(dirname(config.auth.tokenFile), `timeline-${scope}.json`), scope),
+      // The shared browser keeps its own Libby sign-in; only a capture from this token's account may be saved here.
+      createTimelineBrowserSource(session, { checkAccount: createLibbyAccountCheck(identityToken, http) }),
+    );
+    timelineStores.set(scope, store);
+  }
+  return store;
+}
+
+/** Use this function to create a Shelf client for the signed-in Libby account, with `savedToken` and the shared browser supplying its timeline cache. */
+async function shelfClient() {
+  const identityToken = await savedToken();
+  const client = new LibbyClient({ ...http, identityToken });
+  const timeline = timelineStoreFor(identityToken);
+  return {
+    sync: () => client.sync(),
+    timelineLoans: async () => ({ timeline: (await timelineForShelf(timeline))?.entries ?? [] }),
+  };
+}
+
 /** Use this function to open Fable in the shared browser once and wait for the user's login. */
 function fableGet(): Promise<FableGet> {
   fable ??= (async () => {
@@ -164,7 +201,18 @@ const apiRoutes: Record<string, Handler> = {
     pid: process.pid,
   }),
   "GET /api/cards": async () => (await (await libby()).sync()).cards ?? [],
-  "GET /api/shelf": async () => listShelf(await libby(), publicCatalog, logger),
+  "GET /api/shelf": async () => listShelf(await shelfClient(), publicCatalog, logger),
+  "GET /api/shelf/checkedOut": async () => listShelfSection(await shelfClient(), "checkedOut", publicCatalog, logger),
+  "GET /api/shelf/holds": async () => listShelfSection(await shelfClient(), "holds", publicCatalog, logger),
+  "GET /api/shelf/returned": async () => listShelfSection(await shelfClient(), "returned", publicCatalog, logger),
+  // Direct import path for a Libby share URL ({ url }) or exported JSON ({ timeline }),
+  // matching LibbyToNotion/Booklife/probe-books.mjs when browser UI automation is unavailable.
+  "POST /api/timeline/import": async (input) => {
+    const entries = await parseTimelineImportInput(input);
+    const store = timelineStoreFor(await savedToken());
+    const saved = await store.merge(entries);
+    return { count: saved.entries.length, updatedAt: saved.updatedAt };
+  },
   "GET /api/lists": async () => readLists(await libby()),
   "GET /api/past-checkouts": async () => readPastCheckouts(await libby()),
   "POST /api/lists/availability": async (input) => listAvailability((input as { titleId: string })?.titleId),
@@ -203,6 +251,9 @@ const routes = withCooldown(
     reads: [
       "GET /api/cards",
       "GET /api/shelf",
+      "GET /api/shelf/checkedOut",
+      "GET /api/shelf/holds",
+      "GET /api/shelf/returned",
       "GET /api/lists",
       "GET /api/past-checkouts",
       "POST /api/lists/availability",
@@ -214,7 +265,7 @@ const routes = withCooldown(
       "POST /api/sync/preview",
     ],
     // Anything that changes an account or settings makes kept reads stale.
-    writes: ["POST /api/run", "PUT /api/sync/settings", "POST /api/sync/apply"],
+    writes: ["POST /api/run", "PUT /api/sync/settings", "POST /api/sync/apply", "POST /api/timeline/import"],
   },
   createQueryCooldown(),
 );

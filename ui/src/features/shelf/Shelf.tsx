@@ -10,6 +10,9 @@ const TABS = [
   ["holds", "Holds"],
   ["returned", "Returned"],
 ] as const satisfies ReadonlyArray<[keyof ShelfData, string]>;
+const PAGE_SIZE = 20;
+type ShelfKey = (typeof TABS)[number][0];
+type ShelfResult = { section: ShelfKey; tab: ShelfTab } | { section: null; data: ShelfData };
 
 function ShelfRows({ items, kind }: { items: ShelfEntry[]; kind: "checkedOut" | "holds" | "returned" }) {
   if (!items.length)
@@ -44,7 +47,17 @@ function ShelfRows({ items, kind }: { items: ShelfEntry[]; kind: "checkedOut" | 
   );
 }
 
-function TabContent({ tab, kind }: { tab: ShelfTab; kind: "checkedOut" | "holds" | "returned" }) {
+function TabContent({
+  tab,
+  kind,
+  page,
+  setPage,
+}: {
+  tab: ShelfTab;
+  kind: "checkedOut" | "holds" | "returned";
+  page: number;
+  setPage: (page: number) => void;
+}) {
   if (tab.status === "unavailable") {
     return (
       <div role="status" className="rounded-box border-2 border-dashed border-base-300 px-6 py-10 text-center">
@@ -55,50 +68,96 @@ function TabContent({ tab, kind }: { tab: ShelfTab; kind: "checkedOut" | "holds"
       </div>
     );
   }
-  return <ShelfRows items={tab.items} kind={kind} />;
+  if (!tab.items.length) return <ShelfRows items={tab.items} kind={kind} />;
+
+  const pageCount = Math.ceil(tab.items.length / PAGE_SIZE);
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageItems = tab.items.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
+  return (
+    <>
+      <ShelfRows items={pageItems} kind={kind} />
+      <nav aria-label="Shelf pagination" className="mt-4 flex items-center justify-center gap-3">
+        <button
+          type="button"
+          className="btn btn-sm btn-outline"
+          aria-label="Previous page"
+          disabled={currentPage === 0}
+          onClick={() => setPage(currentPage - 1)}
+        >
+          Previous
+        </button>
+        <span aria-live="polite">
+          Page {currentPage + 1} of {pageCount}
+        </span>
+        <button
+          type="button"
+          className="btn btn-sm btn-outline"
+          aria-label="Next page"
+          disabled={currentPage === pageCount - 1}
+          onClick={() => setPage(currentPage + 1)}
+        >
+          Next
+        </button>
+      </nav>
+    </>
+  );
 }
 
-/** Show Libby's current loans and holds, and returned titles from Libby's Borrowed tag. */
+/** Show Libby's current loans and holds, and returned titles from its loan timeline. */
 export function Shelf() {
   const { api } = useStore();
-  const [active, setActive] = useState<(typeof TABS)[number][0]>("checkedOut");
-  const { data, error, loading, reload } = useResource(useCallback(() => api.shelf(), [api]));
+  const [active, setActive] = useState<ShelfKey>("checkedOut");
+  const shelfSection = api.shelfSection;
+  const sectionKey = shelfSection ? active : null;
+  const load = useCallback(async (): Promise<ShelfResult> => {
+    return shelfSection && sectionKey
+      ? { section: sectionKey, tab: await shelfSection.call(api, sectionKey) }
+      : { section: null, data: await api.shelf() };
+  }, [api, sectionKey, shelfSection]);
+  const { data, error, loading, reload } = useResource(load);
+  const [page, setPage] = useState(0);
+  const refresh = () => {
+    setPage(0);
+    reload();
+  };
+  const tab = data?.section === null ? data.data[active] : data?.section === active ? data.tab : undefined;
 
   return (
     <Screen id="shelf">
-      {loading && <p role="status">Loading shelf…</p>}
-      {!loading && error && (
-        <div className="space-y-3" role="alert">
-          <p>Could not load shelf: {error}</p>
-          <RefreshButton className="btn btn-primary" onClick={reload}>
-            <RefreshCw className="size-4" /> Retry
+      <Panel>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div role="tablist" aria-label="Shelf sections" className="tabs tabs-box w-fit max-w-full overflow-x-auto">
+            {TABS.map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={active === key}
+                className={`tab whitespace-nowrap ${active === key ? "tab-active" : ""}`}
+                onClick={() => {
+                  setActive(key);
+                  setPage(0);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <RefreshButton busy={loading} onClick={refresh}>
+            <RefreshCw className="size-4" /> Refresh
           </RefreshButton>
         </div>
-      )}
-      {!loading && !error && data && (
-        <Panel>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div role="tablist" aria-label="Shelf sections" className="tabs tabs-box w-fit max-w-full overflow-x-auto">
-              {TABS.map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={active === key}
-                  className={`tab whitespace-nowrap ${active === key ? "tab-active" : ""}`}
-                  onClick={() => setActive(key)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <RefreshButton onClick={reload}>
-              <RefreshCw className="size-4" /> Refresh
+        {loading && <p role="status">Loading shelf…</p>}
+        {!loading && error && (
+          <div className="space-y-3" role="alert">
+            <p>Could not load shelf: {error}</p>
+            <RefreshButton className="btn btn-primary" onClick={refresh}>
+              <RefreshCw className="size-4" /> Retry
             </RefreshButton>
           </div>
-          <TabContent tab={data[active]} kind={active} />
-        </Panel>
-      )}
+        )}
+        {!loading && !error && tab && <TabContent tab={tab} kind={active} page={page} setPage={setPage} />}
+      </Panel>
     </Screen>
   );
 }

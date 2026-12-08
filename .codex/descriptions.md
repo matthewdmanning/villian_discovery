@@ -118,3 +118,87 @@ Dependencies: `mkdtemp`, `tmpdir`, `dirs`.
 Use this component to exercise review I/O through StoreProvider.
 Inputs: None.
 Dependencies: `useStore`.
+
+## `listShelfSection` - src/libby/libby-shelf.ts
+
+Use this function to load one Shelf section independently.
+Inputs: `client` - Libby source; `section` - selected tab; `catalog` - metadata source; `logger` - warning sink.
+Dependencies: `returnedTab`, `shelfTab`, `METADATA_DEADLINE_MS`.
+
+## `timelineAccountScope` - src/libby/timeline-store.ts
+
+Use this function to derive an account scope without storing the token.
+Inputs: `identityToken` - the Libby identity.
+Dependencies: SHA-256.
+
+## `createTimelineFileCache` - src/libby/timeline-store.ts
+
+Use this function to create a durable account-scoped local cache.
+Inputs: `path` - cache file; `accountScope` - account identifier.
+Dependencies: filesystem operations, `mergeTimeline`, `readSavedTimeline`.
+
+## `createTimelineStore` - src/libby/timeline-store.ts
+
+Use this function to combine a local cache with a browser capture source.
+Inputs: `cache` - persistent cache; `source` - browser source.
+Dependencies: `TimelineCache`, `TimelineBrowserSource`.
+
+## `timelineForShelf` - src/libby/timeline-store.ts
+
+Use this function to preload cached timeline data and refresh stale data.
+Inputs: `store` - timeline cache and source; `now` - current time.
+Dependencies: `TimelineStore`, `TIMELINE_STALE_MS`.
+
+## `shelfClient` - src/sync-server.ts
+
+Use this function to provide Shelf reads with a browser-backed timeline cache for the signed-in account.
+Inputs: None.
+Dependencies: `savedToken`, `LibbyClient`, `session`, `createTimelineStore`, `timelineForShelf`.
+
+## `createTimelineBrowserSource` - src/libby/timeline-browser.ts
+
+Use this function to export the timeline through the shared Libby browser session.
+Inputs: `open` - obtains the existing browser session.
+Dependencies: `timelineFromResponse`, `TimelineBrowserSource`.
+
+## `isLibbyPage` - src/libby/timeline-browser.ts
+
+Use this function to identify a Libby tab.
+Inputs: `candidate` - browser page.
+Dependencies: `URL`.
+
+## `isShareTimelineUrl` - src/libby/timeline-browser.ts
+
+Use this function to validate an export URL.
+Inputs: `raw` - URL text.
+Dependencies: `URL`.
+
+## `isShareJsonResponse` - src/libby/timeline-browser.ts
+
+Use this function to recognize a shared JSON response.
+Inputs: `response` - browser network response.
+Dependencies: `isShareTimelineUrl`.
+
+## `fetchShareJson` - src/libby/timeline-browser.ts
+
+Use this function to fetch a validated share URL.
+Inputs: `shareUrl` - export URL; `fetchImpl` - HTTP fetcher.
+Dependencies: None.
+
+## `timelineStoreFor` - src/sync-server.ts
+
+Use this function to find the timeline store for a Libby identity.
+Inputs: `identityToken` - signed-in Libby identity.
+Dependencies: `timelineStores`, `timelineAccountScope`, `createTimelineStore`.
+
+## `readTimelineFromShareUrl` - src/libby/timeline-import.ts
+
+Use this function to fetch an exported Libby timeline.
+Inputs: `rawUrl` - shared export URL; `fetchImpl` - HTTP fetcher.
+Dependencies: `timelineFromResponse`.
+
+## `parseTimelineImportInput` - src/libby/timeline-import.ts
+
+Use this function to parse a timeline import request.
+Inputs: `input` - request body; `fetchImpl` - HTTP fetcher.
+Dependencies: `isRecord`, `readTimelineFromShareUrl`, `timelineFromResponse`.

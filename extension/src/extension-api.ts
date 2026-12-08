@@ -4,7 +4,7 @@ import { Runner, selectCards } from "../../src/borrow/runner.ts";
 import type { Config } from "../../src/libby/config.ts";
 import { listLibraryAvailability } from "../../src/libby/libby-list-availability.ts";
 import { readLists, readPastCheckouts } from "../../src/libby/libby-lists.ts";
-import { listShelf } from "../../src/libby/libby-shelf.ts";
+import { listShelf, listShelfSection, type ShelfData } from "../../src/libby/libby-shelf.ts";
 import type { LibbyTag } from "../../src/libby/libby-tags-cache.ts";
 import {
   cachedTagsForAccount,
@@ -24,6 +24,7 @@ import type { LibraryApi } from "../../ui/src/shared/api.ts";
 import { createFableGet, createFablePost, isFableSignedIn } from "./fable-get.ts";
 import { libbyClient, libbyProblem } from "./libby-session.ts";
 import { shelfHistory } from "./sync-shelf-history.ts";
+import { timelineAccount, timelineForShelf } from "./timeline-store.ts";
 
 const SETTINGS_KEY = "syncSettings";
 const REVIEWS_KEY = "reviewDrafts";
@@ -170,6 +171,30 @@ export function forgetCachedReads() {
   reads.clear();
 }
 
+/**
+ * Use this function to read the Shelf for the selected Libby identity. Its `chip/sync` state is read once, and the
+ * timeline is exported only when the Returned section asks for it, scoped to that identity.
+ */
+async function shelfClient() {
+  const client = await libbyClient();
+  if (!client?.identityToken) throw new Error(libbyProblem() || "Connect Libby first");
+  const { identityToken } = client;
+  let state: ReturnType<typeof client.sync> | undefined;
+  const sync = () => {
+    state ??= client.sync();
+    return state;
+  };
+  return {
+    sync,
+    timelineLoans: async () => {
+      const saved = await timelineForShelf(await timelineAccount(identityToken, await sync()));
+      // Timeline data comes from the open Libby browser session, not a timeline API.
+      if (!saved) throw new Error("Could not export the Libby timeline.");
+      return { timeline: saved.entries };
+    },
+  };
+}
+
 export const extensionApi: LibraryApi = {
   reviews: {
     async read() {
@@ -207,11 +232,11 @@ export const extensionApi: LibraryApi = {
     if (!client) throw new Error("Connect Libby first");
     return (await client.sync()).cards ?? [];
   }),
-  shelf: cachedRead(reads, "shelf", async () => {
-    const client = await libbyClient();
-    if (!client) throw new Error(libbyProblem() || "Connect Libby first");
-    return listShelf(client, publicCatalog);
-  }),
+  shelf: cachedRead(reads, "shelf", async () => listShelf(await shelfClient(), publicCatalog)),
+  // Sections load on their own, so Checked out and Holds never wait for a timeline export.
+  shelfSection: cachedRead(reads, "shelfSection", async (section: keyof ShelfData) =>
+    listShelfSection(await shelfClient(), section, publicCatalog),
+  ),
   search: cachedRead(reads, "search", async (book: BookRequest, config: Config) => {
     const client = await libbyClient();
     if (!client) throw new Error(libbyProblem() || "Connect Libby first");
