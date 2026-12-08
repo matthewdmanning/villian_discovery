@@ -420,7 +420,7 @@ Dependencies: `normalizeIsbn`.
 
 ## `fuzzyKeywords` - src/borrow/matcher.ts
 
-Use this function to match interactive search text: the folded phrase appears in `value`, or every query word matches a word of `value` exactly, as a 3+ letter prefix, or within one typo from 4 letters and two from 8 (adjacent swaps count as one). Short words and numbers stay exact. Never use it for ISBNs or title IDs.
+Use this function to match interactive search text: the folded phrase appears in `value` as whole words, or every query word matches a whole word of `value` exactly or within one typo from 4 letters and two from 8 (adjacent swaps count as one). Part of a word never matches, so a typo never stands in for a cut-off word. Short words and numbers stay exact. Never use it for ISBNs or title IDs.
 Inputs: `value` - title or author text; `query` - what the user typed.
 Dependencies: `containsKeywords`, `editDistance`, `fold`.
 

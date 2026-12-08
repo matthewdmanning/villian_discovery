@@ -89,11 +89,19 @@ it("compares authors rather than narrators or other contributors", () => {
 });
 
 describe("fuzzyKeywords", () => {
-  it("matches phrases, prefixes and words in any order", () => {
+  it("matches phrases and whole words in any order", () => {
     expect(fuzzyKeywords("Project Hail Mary", "hail mary")).toBe(true);
     expect(fuzzyKeywords("Project Hail Mary", "mary project")).toBe(true);
-    expect(fuzzyKeywords("Project Hail Mary", "proj")).toBe(true);
     expect(fuzzyKeywords("Café Society", "cafe")).toBe(true);
+  });
+
+  it("never matches part of a word", () => {
+    expect(fuzzyKeywords("Project Hail Mary", "proj")).toBe(false);
+    expect(fuzzyKeywords("The Weirdo", "weir")).toBe(false);
+    expect(fuzzyKeywords("Weird Things", "weir")).toBe(false);
+    expect(fuzzyKeywords("J. R. R. Tolkien", "Tolkie")).toBe(false);
+    expect(fuzzyKeywords("Ann Leckie", "ann")).toBe(true);
+    expect(fuzzyKeywords("Joanna Smith", "ann")).toBe(false);
   });
 
   it("allows one typo from four letters and two from eight, including swapped letters", () => {

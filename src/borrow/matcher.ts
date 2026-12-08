@@ -194,19 +194,16 @@ function fold(s: string): string {
   return s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/&/g, " and ");
 }
 
-export function containsKeywords(value: string, query: string): boolean {
-  const normalize = (s: string) =>
-    fold(s)
-      .replace(/[^\p{L}\p{N}]+/gu, " ")
-      .trim();
-  const keywords = normalize(query);
-  return Boolean(keywords && normalize(value).includes(keywords));
-}
-
 const searchWords = (s: string) =>
   fold(s)
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
+
+/** Whether the folded `query` appears in `value` as whole words: "weir" finds "Andy Weir", not "Weirdo". */
+export function containsKeywords(value: string, query: string): boolean {
+  const keywords = searchWords(query).join(" ");
+  return Boolean(keywords && ` ${searchWords(value).join(" ")} `.includes(` ${keywords} `));
+}
 
 /** Edit distance with adjacent transpositions (optimal string alignment), stopping once it exceeds `limit`. */
 function editDistance(a: string, b: string, limit: number): number {
@@ -238,8 +235,8 @@ function allowedTypos(word: string): number {
 }
 
 /**
- * Whether `query` finds `value` for interactive search: the folded phrase appears in it, or every query word
- * matches some word of `value` exactly, as a prefix (3+ letters), or within a small number of typos.
+ * Whether `query` finds `value` for interactive search: the folded phrase appears in it as whole words, or every
+ * query word matches a whole word of `value` exactly or within a small number of typos. Part of a word never matches.
  * Word order does not matter. Identifiers such as ISBNs and title IDs must be compared exactly instead.
  */
 export function fuzzyKeywords(value: string, query: string): boolean {
@@ -251,8 +248,10 @@ export function fuzzyKeywords(value: string, query: string): boolean {
     words.some(
       (candidate) =>
         candidate === word ||
-        (word.length >= 3 && candidate.startsWith(word)) ||
-        (allowedTypos(word) > 0 && editDistance(word, candidate, allowedTypos(word)) <= allowedTypos(word)),
+        // A typo budget must not turn a cut-off word back into a prefix match: "weir" does not find "Weird".
+        (allowedTypos(word) > 0 &&
+          !candidate.startsWith(word) &&
+          editDistance(word, candidate, allowedTypos(word)) <= allowedTypos(word)),
     ),
   );
 }
