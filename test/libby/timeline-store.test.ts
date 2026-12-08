@@ -38,8 +38,8 @@ describe("local timeline cache", () => {
       );
       const capture = vi.fn(() => new Promise<never>(() => {}));
       expect(await timelineForShelf(createTimelineStore(cache, { capture }), 4_000_000)).toEqual(cached);
-      // The refresh asks only for activity since the cached timeline's last update.
-      await vi.waitFor(() => expect(capture).toHaveBeenCalledWith(200));
+      // The cache was written without a complete capture, so the refresh exports every year.
+      await vi.waitFor(() => expect(capture).toHaveBeenCalledWith(undefined));
       expect(capture).toHaveBeenCalledOnce();
     } finally {
       await rm(dir, { recursive: true, force: true });
@@ -55,6 +55,44 @@ describe("local timeline cache", () => {
 
       expect((await timelineForShelf(createTimelineStore(cache, { capture })))?.entries).toEqual(entries);
       expect(capture).toHaveBeenCalledWith(undefined);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("refreshes from the last complete capture, not from an import", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "timeline-cache-"));
+    try {
+      const cache = createTimelineFileCache(join(dir, "timeline.json"), timelineAccountScope("fake-account"));
+      const entry = { title: { titleId: "1", text: "Example" }, timestamp: 100, activity: "Returned" };
+      // An import into an empty cache must not count as a capture, or the all-years backfill would be skipped.
+      await cache.merge([entry], 200);
+      const capture = vi.fn(async () => [entry]);
+      const store = createTimelineStore(cache, { capture });
+
+      const refreshed = await store.refresh();
+      expect(capture).toHaveBeenLastCalledWith(undefined);
+      expect(refreshed.capturedAt).toEqual(expect.any(Number));
+
+      await cache.merge([entry], 300);
+      expect((await cache.read())?.capturedAt).toBe(refreshed.capturedAt);
+      await store.refresh();
+      expect(capture).toHaveBeenLastCalledWith(refreshed.capturedAt);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps the last complete capture when a refresh fails", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "timeline-cache-"));
+    try {
+      const cache = createTimelineFileCache(join(dir, "timeline.json"), timelineAccountScope("fake-account"));
+      const entry = { title: { titleId: "1", text: "Example" }, timestamp: 100, activity: "Returned" };
+      await cache.merge([entry], 200, 150);
+      const store = createTimelineStore(cache, { capture: async () => Promise.reject(new Error("export failed")) });
+
+      await expect(store.refresh()).rejects.toThrow("export failed");
+      expect(await cache.read()).toMatchObject({ updatedAt: 200, capturedAt: 150 });
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

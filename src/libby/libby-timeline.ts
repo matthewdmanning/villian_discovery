@@ -16,8 +16,13 @@ export interface TimelineEntry {
 /** A timeline saved on this device, merged across captures. */
 export interface SavedTimeline {
   version: 1;
-  /** When the newest capture was merged (ms since epoch). */
+  /** When entries were last written, by a capture or an import (ms since epoch). Drives staleness. */
   updatedAt: number;
+  /**
+   * When the last complete browser capture began (ms since epoch). Refreshes export only the years since then; an
+   * import or a partly failed capture leaves it unchanged, so missing years are exported again.
+   */
+  capturedAt?: number;
   entries: TimelineEntry[];
 }
 
@@ -61,8 +66,23 @@ export function timelineFromResponse(response: unknown): TimelineEntry[] {
 
 const entryKey = (entry: TimelineEntry) => `${entry.title.titleId}|${entry.timestamp}|${entry.activity ?? ""}`;
 
-/** Use this function to merge newly captured entries into a saved timeline, newest first, without duplicates. */
-export function mergeTimeline(saved: unknown, incoming: TimelineEntry[], now = Date.now()): SavedTimeline {
+/** Use this function to read a finite `capturedAt` from untrusted `saved` data. */
+function capturedAtOf(saved: unknown): number | undefined {
+  return isRecord(saved) && typeof saved.capturedAt === "number" && Number.isFinite(saved.capturedAt)
+    ? saved.capturedAt
+    : undefined;
+}
+
+/**
+ * Use this function to merge new `incoming` entries into a `saved` timeline, newest first, without duplicates. Pass
+ * `capturedAt` only when a complete browser capture produced `incoming`; otherwise the saved value is kept.
+ */
+export function mergeTimeline(
+  saved: unknown,
+  incoming: TimelineEntry[],
+  now = Date.now(),
+  capturedAt = capturedAtOf(saved),
+): SavedTimeline {
   const existing = isRecord(saved) && Array.isArray(saved.entries) ? saved.entries : [];
   const byKey = new Map<string, TimelineEntry>();
   for (const entry of [...existing.map(entryFrom), ...incoming]) {
@@ -71,6 +91,7 @@ export function mergeTimeline(saved: unknown, incoming: TimelineEntry[], now = D
   return {
     version: 1,
     updatedAt: now,
+    ...(capturedAt === undefined ? {} : { capturedAt }),
     entries: [...byKey.values()].sort((left, right) => right.timestamp - left.timestamp),
   };
 }
@@ -79,8 +100,8 @@ export function mergeTimeline(saved: unknown, incoming: TimelineEntry[], now = D
 export function readSavedTimeline(stored: unknown): SavedTimeline | undefined {
   if (!isRecord(stored) || !Array.isArray(stored.entries)) return undefined;
   const updatedAt = Number(stored.updatedAt) || 0;
-  const { entries } = mergeTimeline(stored, [], updatedAt);
-  return entries.length ? { version: 1, updatedAt, entries } : undefined;
+  const saved = mergeTimeline(stored, [], updatedAt);
+  return saved.entries.length ? saved : undefined;
 }
 
 /** Activity filters of Libby's Timeline page, as its help page names them. */

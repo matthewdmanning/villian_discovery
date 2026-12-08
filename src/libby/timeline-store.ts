@@ -12,7 +12,8 @@ export interface TimelineBrowserSource {
 /** A cache boundary for timeline data; a future cloud store can implement the same two methods. */
 export interface TimelineCache {
   read(): Promise<SavedTimeline | undefined>;
-  merge(entries: readonly TimelineEntry[], now?: number): Promise<SavedTimeline>;
+  /** Pass `capturedAt` only for the entries of a complete browser capture (see `SavedTimeline.capturedAt`). */
+  merge(entries: readonly TimelineEntry[], now?: number, capturedAt?: number): Promise<SavedTimeline>;
 }
 
 /** A timeline cache that knows how to refresh itself from the signed-in browser. */
@@ -62,7 +63,7 @@ export function createTimelineFileCache(path: string, accountScope: string): Tim
     if (saved) return saved;
     // An empty timeline is a valid capture; it should not trigger a browser tab on every Shelf read.
     if (stored.entries.length === 0 && Number.isFinite(stored.updatedAt)) {
-      return { version: 1, updatedAt: stored.updatedAt, entries: [] };
+      return mergeTimeline(stored, [], stored.updatedAt);
     }
     throw new Error("Invalid Libby timeline cache");
   }
@@ -87,11 +88,12 @@ export function createTimelineFileCache(path: string, accountScope: string): Tim
       await writes.catch(() => undefined);
       return readDisk();
     },
-    async merge(entries, now = Date.now()) {
+    async merge(entries, now = Date.now(), capturedAt) {
       const save = writes
         .catch(() => undefined)
         .then(async () => {
-          const next = mergeTimeline(await readDisk(), [...entries], now);
+          const saved = await readDisk();
+          const next = mergeTimeline(saved, [...entries], now, capturedAt ?? saved?.capturedAt);
           await writeDisk(next);
           return next;
         });
@@ -108,12 +110,14 @@ export function createTimelineStore(cache: TimelineCache, source: TimelineBrowse
     read: cache.read,
     merge: cache.merge,
     refresh() {
-      // A saved timeline only needs the activity since its last update; merging keeps the older entries.
+      // Export only the years since the last complete capture; imports do not count, so they cannot skip a backfill.
+      // The capture throws when any page fails, so a partial capture never advances `capturedAt`.
+      const started = Date.now();
       refreshing ??= cache
         .read()
         .catch(() => undefined)
-        .then((saved) => source.capture(saved?.updatedAt))
-        .then((entries) => cache.merge(entries))
+        .then((saved) => source.capture(saved?.capturedAt))
+        .then((entries) => cache.merge(entries, Date.now(), started))
         .finally(() => {
           refreshing = undefined;
         });
