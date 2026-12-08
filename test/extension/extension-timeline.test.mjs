@@ -81,6 +81,22 @@ describe("timelineForShelf", () => {
     expect(tabs.remove).toHaveBeenCalledWith(9);
   });
 
+  it("does not reopen Libby on every read after a capture saved nothing", async () => {
+    tabs.create.mockResolvedValue({ id: 3 });
+
+    const first = timelineForShelf(1_000);
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(await first).toBeUndefined();
+
+    expect(await timelineForShelf(1_000 + TIMELINE_STALE_MS - 1)).toBeUndefined();
+    expect(tabs.create).toHaveBeenCalledTimes(1);
+
+    const retry = timelineForShelf(1_000 + TIMELINE_STALE_MS);
+    await vi.advanceTimersByTimeAsync(25_000);
+    await retry;
+    expect(tabs.create).toHaveBeenCalledTimes(2);
+  });
+
   it("returns nothing when the tab cannot open and no timeline was saved", async () => {
     tabs.create.mockRejectedValue(new Error("No window"));
 

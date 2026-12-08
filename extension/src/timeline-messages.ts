@@ -4,6 +4,8 @@ export const TIMELINE_POST_SOURCE = "libby-shelf-timeline";
 export const TIMELINE_MESSAGE_TYPE = "libby-timeline-capture";
 /** `chrome.storage.local` key of the saved timeline. */
 export const TIMELINE_KEY = "libbyTimeline";
+/** `chrome.storage.local` key of the time (ms since epoch) of the last capture attempt. */
+export const TIMELINE_ATTEMPT_KEY = "libbyTimelineAttempt";
 /** The timeline page; loading it makes Libby deliver the timeline data. */
 export const TIMELINE_URL = "https://libbyapp.com/timeline/all,loans,all";
 

@@ -12,9 +12,14 @@
     window.postMessage({ source: SOURCE, text }, location.origin);
   };
 
+  // Read only text and JSON bodies within the size limit, so media and other large downloads are never copied.
+  const readable = (headers) =>
+    /json|text/i.test(headers.get("content-type") ?? "") && !(Number(headers.get("content-length")) > MAX_CHARS);
+
   const nativeFetch = window.fetch;
   window.fetch = async function patchedFetch(...args) {
     const response = await nativeFetch.apply(this, args);
+    if (!readable(response.headers)) return response;
     response
       .clone()
       .text()

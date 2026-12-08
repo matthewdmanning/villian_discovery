@@ -1,5 +1,5 @@
 import { readSavedTimeline, type SavedTimeline } from "../../src/libby/libby-timeline.ts";
-import { TIMELINE_KEY, TIMELINE_URL } from "./timeline-messages.ts";
+import { TIMELINE_ATTEMPT_KEY, TIMELINE_KEY, TIMELINE_URL } from "./timeline-messages.ts";
 
 /** A saved timeline older than this is refreshed the next time the Shelf is read. */
 export const TIMELINE_STALE_MS = 60 * 60 * 1_000;
@@ -45,10 +45,16 @@ export async function captureTimeline(): Promise<void> {
   }
 }
 
-/** Use this function to get the saved timeline, capturing it first on first run and again when it is stale. */
+/**
+ * Use this function to get the saved timeline, capturing it first on first run and again when it is stale. A capture
+ * is tried at most once per `TIMELINE_STALE_MS`, so a capture that saves nothing does not hold up every Shelf read.
+ */
 export async function timelineForShelf(now = Date.now()): Promise<SavedTimeline | undefined> {
   const saved = await savedTimeline();
   if (saved && now - saved.updatedAt < TIMELINE_STALE_MS) return saved;
+  const lastAttempt = (await chrome.storage.local.get(TIMELINE_ATTEMPT_KEY))[TIMELINE_ATTEMPT_KEY];
+  if (typeof lastAttempt === "number" && now - lastAttempt < TIMELINE_STALE_MS) return saved;
+  await chrome.storage.local.set({ [TIMELINE_ATTEMPT_KEY]: now });
   await captureTimeline();
   return (await savedTimeline()) ?? saved;
 }
