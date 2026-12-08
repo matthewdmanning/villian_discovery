@@ -7,11 +7,14 @@ import { App } from "../../ui/src/app/App.tsx";
 import { StoreProvider } from "../../ui/src/app/store.tsx";
 import { extensionApi, openInLibby } from "./extension-api.ts";
 import { postToFable } from "./fable-review.ts";
+import { chooseLibraryApi } from "./server-api.ts";
 
-createRoot(document.getElementById("root") as HTMLElement).render(
-  <StrictMode>
-    <StoreProvider api={extensionApi}>
-      <App openLoan={openInLibby} postReview={postToFable} showReviewStepNavigation={false} />
-    </StoreProvider>
-  </StrictMode>,
+chooseLibraryApi(extensionApi).then((api) =>
+  createRoot(document.getElementById("root") as HTMLElement).render(
+    <StrictMode>
+      <StoreProvider api={api}>
+        <App openLoan={openInLibby} postReview={postToFable} showReviewStepNavigation={false} />
+      </StoreProvider>
+    </StrictMode>,
+  ),
 );

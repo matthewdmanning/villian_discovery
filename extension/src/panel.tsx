@@ -12,6 +12,7 @@ import { connections, extensionApi, forgetCachedReads, openInLibby } from "./ext
 import { FABLE_SIGN_IN_URL } from "./fable-get.ts";
 import { postToFable } from "./fable-review.ts";
 import { LIBBY_URL } from "./libby-session.ts";
+import { chooseLibraryApi } from "./server-api.ts";
 
 const CHECK_MS = 3_000;
 const APPS = [
@@ -158,11 +159,13 @@ function Panel() {
 
 const root = document.getElementById("root");
 if (root) {
-  createRoot(root).render(
-    <StrictMode>
-      <StoreProvider api={extensionApi}>
-        <Panel />
-      </StoreProvider>
-    </StrictMode>,
+  chooseLibraryApi(extensionApi).then((api) =>
+    createRoot(root).render(
+      <StrictMode>
+        <StoreProvider api={api}>
+          <Panel />
+        </StoreProvider>
+      </StrictMode>,
+    ),
   );
 }

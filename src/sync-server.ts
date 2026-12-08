@@ -33,6 +33,7 @@ import { createReviewFileStore } from "./reviews/review-file-store.js";
 import { createReviewRoutes } from "./reviews/review-routes.js";
 import { ProviderError } from "./shared/errors.js";
 import { createLogger } from "./shared/logger.js";
+import { createExtensionOriginGate } from "./sync/extension-origin.js";
 import { disconnectedAdapter, fableAdapter, libbyAdapter } from "./sync/sync-adapters.js";
 import { resolveSyncSettings } from "./sync/sync-config.js";
 import { createSyncOrchestrator, type SyncOrchestrator } from "./sync/sync-orchestrator.js";
@@ -63,6 +64,8 @@ const publicCatalog = new ThunderClient({
 });
 const SETTINGS_FILE = join(dirname(config.auth.tokenFile), "sync-settings.json");
 const reviews = createReviewFileStore(join(dirname(config.auth.tokenFile), "reviews.json"));
+// The browser extension shares this server's sync data; only the first extension that calls is trusted.
+const extensionOrigin = createExtensionOriginGate(join(dirname(config.auth.tokenFile), "trusted-extension.json"));
 const context = { userId: "local", connectionId: "libby-and-fable" };
 let fable: Promise<FableGet> | undefined;
 let browser: Promise<BrowserSession> | undefined;
@@ -236,9 +239,11 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   const send = (status: number, value: unknown) =>
     response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value));
   if (!route) return send(404, { error: "Not found" });
-  // Another website can post to 127.0.0.1 too; only the app's own page may borrow books or change settings.
+  // Another website can post to 127.0.0.1 too; only the app's own page and the trusted extension may borrow
+  // books or change settings.
   const origin = request.headers.origin;
-  if (origin && origin !== `http://${request.headers.host}`) return send(403, { error: "Forbidden" });
+  if (origin && origin !== `http://${request.headers.host}` && !(await extensionOrigin.allows(origin)))
+    return send(403, { error: "Forbidden" });
   try {
     send(200, await route(await body(request)));
   } catch (error) {
