@@ -50,15 +50,6 @@ export function findTimelineEntries(payload: unknown, depth = 0): TimelineEntry[
   return [];
 }
 
-/**
- * Use this function to read entries from Libby's `timeline/all,loans,all` response, assumed to share the export's
- * `{ timeline: [...] }` envelope. Throws when that list is missing, so a changed shape is reported, not shown as empty.
- */
-export function timelineFromResponse(response: unknown): TimelineEntry[] {
-  if (!isRecord(response) || !Array.isArray(response.timeline)) throw new Error("Libby's timeline had no loan list");
-  return validEntries(response.timeline);
-}
-
 const entryKey = (entry: TimelineEntry) => `${entry.title.titleId}|${entry.timestamp}|${entry.activity ?? ""}`;
 
 /** Use this function to merge newly captured entries into a saved timeline, newest first, without duplicates. */

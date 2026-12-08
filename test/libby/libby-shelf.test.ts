@@ -1,27 +1,32 @@
 import { describe, expect, it, vi } from "vitest";
 import { listShelf, type ShelfTab } from "../../src/libby/libby-shelf.js";
+import type { TimelineEntry } from "../../src/libby/libby-timeline.js";
 
 /** Use this function to read available shelf rows in assertions without weakening the unavailable-state contract. */
 const itemsOf = (tab: ShelfTab) => (tab.status === "available" ? tab.items : []);
 
-/** One entry in the shape of Libby's timeline export. */
-const exported = (titleId: string, text: string, timestamp: number, extra: Record<string, unknown> = {}) => ({
-  title: { text, url: "https://example.test/t", titleId },
+/** One saved timeline entry, as the extension stores it. */
+const saved = (titleId: string, text: string, timestamp: number, author?: string): TimelineEntry => ({
+  title: { text, titleId },
   timestamp,
   activity: "Returned",
-  ...extra,
+  ...(author ? { author } : {}),
 });
 
 describe("listShelf", () => {
   it("exposes current loans and holds and does not invent returned titles", async () => {
-    const shelf = await listShelf({
-      sync: async () => ({
-        cards: [{ cardId: "card-1", cardName: "Main", advantageKey: "library" }],
-        loans: [{ id: "loan-1", cardId: "card-1", title: "Loan", type: { id: "audiobook" } }],
-        holds: [{ id: "hold-1", cardId: "card-1", title: "Hold", holdListPosition: 3 }],
-      }),
-      timelineLoans: async () => ({ timeline: [] }),
-    } as never);
+    const shelf = await listShelf(
+      {
+        sync: async () => ({
+          cards: [{ cardId: "card-1", cardName: "Main", advantageKey: "library" }],
+          loans: [{ id: "loan-1", cardId: "card-1", title: "Loan", type: { id: "audiobook" } }],
+          holds: [{ id: "hold-1", cardId: "card-1", title: "Hold", holdListPosition: 3 }],
+        }),
+      } as never,
+      undefined,
+      undefined,
+      [],
+    );
 
     expect(shelf.checkedOut).toEqual({
       status: "available",
@@ -38,24 +43,26 @@ describe("listShelf", () => {
   });
 
   it("lists returned titles from the loan timeline, leaving out current loans", async () => {
-    const shelf = await listShelf({
-      sync: async () => ({
-        cards: [{ cardId: "card-1", advantageKey: "library" }],
-        loans: [
-          { id: "111", cardId: "card-1", title: "Still Reading" },
-          { id: "333", cardId: "card-1" },
-        ],
-        holds: [],
-      }),
-      timelineLoans: async () => ({
-        timeline: [
-          exported("111", "Still Reading", 4, { author: "Ann Writer" }),
-          exported("222", "Piranesi (earlier loan)", 1, { author: "Susanna Clarke" }),
-          exported("333", "Current loan without a title", 3),
-          exported("222", "Piranesi", 2, { author: "Susanna Clarke" }),
-        ],
-      }),
-    } as never);
+    const shelf = await listShelf(
+      {
+        sync: async () => ({
+          cards: [{ cardId: "card-1", advantageKey: "library" }],
+          loans: [
+            { id: "111", cardId: "card-1", title: "Still Reading" },
+            { id: "333", cardId: "card-1" },
+          ],
+          holds: [],
+        }),
+      } as never,
+      undefined,
+      undefined,
+      [
+        saved("111", "Still Reading", 4, "Ann Writer"),
+        saved("222", "Piranesi (earlier loan)", 1, "Susanna Clarke"),
+        saved("333", "Current loan without a title", 3),
+        saved("222", "Piranesi", 2, "Susanna Clarke"),
+      ],
+    );
 
     expect(shelf.returned).toEqual({
       status: "available",
@@ -63,28 +70,15 @@ describe("listShelf", () => {
     });
   });
 
-  it("reports a timeline response without a loan list instead of showing no returns", async () => {
-    const shelf = await listShelf({
-      sync: async () => ({ loans: [], holds: [] }),
-      timelineLoans: async () => ({ result: "unexpected" }),
-    } as never);
-
-    expect(shelf.returned).toEqual({
-      status: "unavailable",
-      reason: "Could not read Libby's loan timeline: Libby's timeline had no loan list",
-    });
-  });
-
-  it("keeps loans and holds when the loan timeline cannot be read", async () => {
+  it("reports returned titles unavailable without a saved timeline, keeping loans and holds", async () => {
     const shelf = await listShelf({
       sync: async () => ({ loans: [{ id: "a", cardId: "c", title: "A" }], holds: [] }),
-      timelineLoans: async () => Promise.reject(new Error("HTTP 503")),
     } as never);
 
     expect(itemsOf(shelf.checkedOut)).toHaveLength(1);
     expect(shelf.returned).toEqual({
       status: "unavailable",
-      reason: "Could not read Libby's loan timeline: HTTP 503",
+      reason: "Returned titles need Libby's timeline, which only the browser extension can read.",
     });
   });
 
@@ -322,44 +316,10 @@ describe("listShelf", () => {
     expect(itemsOf(shelf.checkedOut).every((item) => !item.narrators)).toBe(true);
   });
 
-  it("reads titles from timeline export entries and takes format from the lookup", async () => {
-    const shelf = await listShelf(
-      {
-        sync: async () => ({ cards: [], loans: [], holds: [] }),
-        timelineLoans: async () => ({
-          version: 1,
-          timeline: [
-            exported("e1", "Exported Audio", 1, {
-              author: "Some Author",
-              cover: { contentType: "image/jpeg", url: "https://example.test/c.jpg" },
-              library: { text: "Library", key: "lib" },
-            }),
-          ],
-        }),
-      } as never,
-      {
-        getLibraryMedia: async () => {
-          throw new Error("No card on the entry");
-        },
-        getMedia: async (id: string) => ({
-          id,
-          type: { id: "audiobook" },
-          creators: [{ name: "Looked Up", role: "Narrator" }],
-        }),
-      } as never,
-    );
-
-    expect(itemsOf(shelf.returned)).toEqual([
-      { id: "e1", title: "Exported Audio", author: "Some Author", mediaType: "audiobook", narrators: ["Looked Up"] },
-    ]);
-  });
-
   it("lists returned titles from a saved timeline, skipping other activity and current loans", async () => {
-    const request = vi.fn();
     const shelf = await listShelf(
       {
         sync: async () => ({ cards: [], loans: [{ id: "onloan", title: "On loan", cardId: "c" }], holds: [] }),
-        timelineLoans: request,
       } as never,
       undefined,
       undefined,
@@ -370,7 +330,6 @@ describe("listShelf", () => {
       ],
     );
 
-    expect(request).not.toHaveBeenCalled();
     expect(itemsOf(shelf.returned)).toEqual([{ id: "r1", title: "Returned", author: "A" }]);
   });
 
@@ -379,11 +338,6 @@ describe("listShelf", () => {
     const shelf = await listShelf(
       {
         sync: async () => ({ loans: [], holds: [] }),
-        timelineLoans: async () => ({
-          timeline: ["audio", "ebook", "missing", "failed", "mismatch"].map((titleId, index) =>
-            exported(titleId, `Timeline ${titleId}`, 5 - index),
-          ),
-        }),
       } as never,
       {
         getMedia: async (id: string) => {
@@ -398,6 +352,10 @@ describe("listShelf", () => {
           };
         },
       } as never,
+      undefined,
+      ["audio", "ebook", "missing", "failed", "mismatch"].map((titleId, index) =>
+        saved(titleId, `Timeline ${titleId}`, 5 - index),
+      ),
     );
 
     expect(lookedUp).toEqual(["audio", "ebook", "missing", "failed", "mismatch"]);
@@ -418,9 +376,6 @@ describe("listShelf", () => {
       const pending = listShelf(
         {
           sync: async () => ({ loans: [], holds: [] }),
-          timelineLoans: async () => ({
-            timeline: ["1", "2", "3", "4", "5"].map((titleId, index) => exported(titleId, titleId, 5 - index)),
-          }),
         } as never,
         {
           getMedia: (id: string, signal: AbortSignal) => {
@@ -430,6 +385,8 @@ describe("listShelf", () => {
             });
           },
         } as never,
+        undefined,
+        ["1", "2", "3", "4", "5"].map((titleId, index) => saved(titleId, titleId, 5 - index)),
       );
       await vi.waitFor(() => expect(calls).toHaveLength(4));
       controller.abort();

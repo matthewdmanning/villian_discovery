@@ -2,10 +2,9 @@ import { mediaAuthors, mediaNarrators } from "../borrow/matcher.js";
 import { type Logger, silentLogger } from "../shared/logger.js";
 import { LOOKUP_CONCURRENCY, mapLimit } from "../shared/map-limit.js";
 import type { ShelfItem, ThunderMedia } from "../shared/types.js";
-import { errorMessage } from "../shared/util.js";
 import { type CatalogReader, verifiedNarrators } from "./libby-audiobooks.js";
 import type { LibbyClient } from "./libby-client.js";
-import { type TimelineEntry, timelineFromResponse } from "./libby-timeline.js";
+import type { TimelineEntry } from "./libby-timeline.js";
 import type { ThunderClient } from "./thunder-client.js";
 
 export interface ShelfEntry {
@@ -90,22 +89,22 @@ const withMetadata = (row: ShelfEntry, { mediaType, narrators }: Metadata): Shel
   ...(narrators.length ? { narrators } : {}),
 });
 
+/**
+ * Libby has no timeline API (`sentry.libbyapp.com/timeline/...` answers 404 `unrecognized_route`), so returned
+ * titles need a timeline saved from Libby's own page, which only the browser extension captures.
+ */
+const timelineUnavailable = "Returned titles need Libby's timeline, which only the browser extension can read.";
+
 /** Returned titles: timeline entries that record a return, newest first, leaving out titles on loan now. */
 async function returnedTab(
-  client: Pick<LibbyClient, "timelineLoans">,
-  saved: TimelineEntry[] | undefined,
+  timeline: TimelineEntry[] | undefined,
   loans: ShelfItem[] | undefined,
   deadline: AbortSignal,
   catalog?: ShelfCatalog,
 ): Promise<ShelfTab> {
   if (!Array.isArray(loans))
     return { status: "unavailable", reason: "Libby did not provide checked-out data to identify returned titles." };
-  let timeline: TimelineEntry[];
-  try {
-    timeline = saved ?? timelineFromResponse(await client.timelineLoans(deadline));
-  } catch (error) {
-    return { status: "unavailable", reason: `Could not read Libby's loan timeline: ${errorMessage(error)}` };
-  }
+  if (!timeline) return { status: "unavailable", reason: timelineUnavailable };
   const onLoan = new Set(loans.map((item) => item.id));
   const rows = new Map<string, ShelfEntry>();
   for (const { title, author, activity } of timeline.toSorted((left, right) => right.timestamp - left.timestamp)) {
@@ -188,8 +187,8 @@ async function shelfTab(
 }
 
 /**
- * Read Libby's current loans and holds, and returned titles from its loan timeline. Pass `savedTimeline` (captured
- * by the extension) to use it instead of requesting the timeline.
+ * Read Libby's current loans and holds, and returned titles from `savedTimeline`, the timeline the extension captured.
+ * Without it, the Returned tab is unavailable.
  */
 export async function listShelf(
   client: LibbyClient,
@@ -208,7 +207,7 @@ export async function listShelf(
   const [checkedOut, holds, returned] = await Promise.all([
     shelfTab(state.loans, "checked-out", cards, deadline, catalog, logger),
     shelfTab(state.holds, "holds", cards, deadline, catalog, logger),
-    returnedTab(client, savedTimeline, state.loans, deadline, catalog),
+    returnedTab(savedTimeline, state.loans, deadline, catalog),
   ]);
   return { checkedOut, holds, returned };
 }
