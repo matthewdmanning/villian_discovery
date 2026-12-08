@@ -1,0 +1,201 @@
+{
+  "$comment": "Key and value-type shape of a timeline output sample (12 records) copied from DevTools; it may not match what Libby actually delivers. Values were removed. A key ending in ? was missing from some records. [T] means an array of T; \"unknown\" marks arrays that were always empty.",
+  "shape": [
+    {
+      "reserveId": "string",
+      "subjects": [
+        {
+          "id": "string",
+          "name": "string"
+        }
+      ],
+      "bisacCodes": ["string"],
+      "bisac": [
+        {
+          "code": "string",
+          "description": "string"
+        }
+      ],
+      "levels": [
+        {
+          "value": "string",
+          "id": "string",
+          "name": "string",
+          "low?": "string",
+          "high?": "string"
+        }
+      ],
+      "creators": [
+        {
+          "id": "number",
+          "name": "string",
+          "role": "string",
+          "sortName": "string",
+          "roleDiscipline": "string",
+          "intelligenceType": "string"
+        }
+      ],
+      "languages": [
+        {
+          "id": "string",
+          "name": "string"
+        }
+      ],
+      "isBundledChild": "boolean",
+      "ratings": {
+        "maturityLevel": {
+          "id": "string",
+          "name": "string"
+        },
+        "naughtyScore": {
+          "id": "string",
+          "name": "string"
+        }
+      },
+      "constraints": {
+        "isDisneyEulaRequired": "boolean"
+      },
+      "reviewCounts": {
+        "premium": "number",
+        "publisherSupplier": "number"
+      },
+      "subtitle?": "string",
+      "isPublicDomain": "boolean",
+      "isPublicPerformanceAllowed": "boolean",
+      "publisher": {
+        "id": "string",
+        "name": "string"
+      },
+      "popularity": "number",
+      "shortDescription": "string",
+      "fullDescription": "string",
+      "description": "string",
+      "keywords": ["string"],
+      "unitsSold": "number",
+      "isBundleChild": "boolean",
+      "sample": {
+        "href": "string"
+      },
+      "isPreReleaseTitle": "boolean",
+      "estimatedReleaseDate": "string",
+      "visitorEligible": "boolean",
+      "juvenileEligible": "boolean",
+      "youngAdultEligible": "boolean",
+      "bundledContentChildrenTitleIds": ["number"],
+      "classifications": {},
+      "type": {
+        "id": "string",
+        "name": "string"
+      },
+      "covers": {
+        "cover150Wide": {
+          "href": "string",
+          "height": "number",
+          "width": "number",
+          "primaryColor": {
+            "hex": "string",
+            "rgb": {
+              "red": "number",
+              "green": "number",
+              "blue": "number"
+            }
+          },
+          "isPlaceholderImage": "boolean"
+        },
+        "cover300Wide": {
+          "href": "string",
+          "height": "number",
+          "width": "number",
+          "primaryColor": {
+            "hex": "string",
+            "rgb": {
+              "red": "number",
+              "green": "number",
+              "blue": "number"
+            }
+          },
+          "isPlaceholderImage": "boolean"
+        },
+        "cover510Wide": {
+          "href": "string",
+          "height": "number",
+          "width": "number",
+          "primaryColor": {
+            "hex": "string",
+            "rgb": {
+              "red": "number",
+              "green": "number",
+              "blue": "number"
+            }
+          },
+          "isPlaceholderImage": "boolean"
+        }
+      },
+      "id": "string",
+      "firstCreatorName": "string",
+      "firstCreatorId": "number",
+      "firstCreatorSortName": "string",
+      "title": "string",
+      "sortTitle": "string",
+      "edition": "string",
+      "publishDate": "string",
+      "publishDateText": "string",
+      "dateContentReceivedUTC": "string",
+      "formats": [
+        {
+          "identifiers": [
+            {
+              "type": "string",
+              "value": "string"
+            }
+          ],
+          "rights": ["unknown"],
+          "fileSize": "number",
+          "onSaleDateUtc": "string",
+          "duration": "string",
+          "hasAudioSynchronizedText": "boolean",
+          "isBundleParent": "boolean",
+          "isbn": "string",
+          "bundledContent": [
+            {
+              "titleId": "number"
+            }
+          ],
+          "sample?": {
+            "href": "string"
+          },
+          "fulfillmentType": "string",
+          "id": "string",
+          "name": "string",
+          "partCount?": "number"
+        }
+      ],
+      "publisherAccount": {
+        "accessId": "number",
+        "id": "string",
+        "name": "string"
+      },
+      "imprint?": {
+        "id": "string",
+        "name": "string"
+      },
+      "awards?": [
+        {
+          "id": "number",
+          "description": "string",
+          "source": "string"
+        }
+      ],
+      "series?": "string",
+      "starRating?": "number",
+      "starRatingCount?": "number",
+      "detailedSeries?": {
+        "seriesId": "number",
+        "seriesName": "string",
+        "readingOrder": "string",
+        "rank": "number"
+      },
+      "publisherRank?": "number"
+    }
+  ]
+}
