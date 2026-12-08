@@ -25,20 +25,22 @@ export function isShareTimelineUrl(raw: string | undefined): raw is string {
 /**
  * Runs inside Libby's Timeline tab through `chrome.scripting.executeScript`, so it must stay self-contained.
  * With `sync`, it first selects Actions → Sync timeline, because Libby keeps the timeline per device; a missing sync
- * control is skipped. Then it clicks Actions → Export Timeline → Data (json), matching visible text or ARIA labels
+ * control is skipped, and the export continues from the menu that is already open. Then it clicks Actions → Export Timeline → Data (json), matching visible text or ARIA labels
  * because Libby's class names change between releases. Returns the export link when the Data control is a link;
  * otherwise it clicks it and the caller catches the tab it opens.
  */
 export async function exportTimelineFromPage(waitMs = 15_000, sync = false): Promise<string | undefined> {
   const labelOf = (element: Element) =>
     (element.getAttribute("aria-label") || element.textContent || "").replace(/\s+/g, " ").trim();
+  const findControl = (pattern: RegExp) =>
+    [...document.querySelectorAll<HTMLElement>("button, a, [role='button'], [role='menuitem']")].find((element) =>
+      pattern.test(labelOf(element)),
+    );
   const waitForControl = (pattern: RegExp, timeoutMs = waitMs) =>
     new Promise<HTMLElement>((resolve, reject) => {
       const start = Date.now();
       const check = () => {
-        const control = [
-          ...document.querySelectorAll<HTMLElement>("button, a, [role='button'], [role='menuitem']"),
-        ].find((element) => pattern.test(labelOf(element)));
+        const control = findControl(pattern);
         if (control) return resolve(control);
         if (Date.now() - start > timeoutMs) return reject(new Error(`Libby control ${pattern} not found`));
         // Background tabs pause animation frames, so poll with a timer.
@@ -54,10 +56,11 @@ export async function exportTimelineFromPage(waitMs = 15_000, sync = false): Pro
       // Libby re-renders the Actions control after a sync; give it a moment before reopening the menu.
       await new Promise((resolve) => setTimeout(resolve, 2_000));
     } catch {
-      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      // No sync control: the Actions menu is still open, and Export Timeline is in it.
     }
   }
-  (await waitForControl(/^actions$/i)).click();
+  // Clicking Actions while its menu is open would close it, so open the menu only when Export Timeline is not shown.
+  if (!findControl(/^export timeline$/i)) (await waitForControl(/^actions$/i)).click();
   (await waitForControl(/^export timeline$/i)).click();
   const data = await waitForControl(/^data(?:\s*\(json\))?$/i);
   const href = data.closest("a")?.href;
@@ -84,6 +87,8 @@ async function findShareUrl(
   const watchTab = (tab: chrome.tabs.Tab) => {
     const url = tab.pendingUrl ?? tab.url;
     if (tab.id === undefined || !isShareTimelineUrl(url)) return;
+    // Only the timeline tab or a tab it opened is the export; a share link the user opens elsewhere is left alone.
+    if (tab.id !== timelineTabId && tab.openerTabId !== timelineTabId) return;
     if (tab.id !== timelineTabId) exportTabs.add(tab.id);
     found(url);
   };

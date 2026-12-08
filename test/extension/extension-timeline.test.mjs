@@ -112,6 +112,23 @@ describe("timelineForShelf", () => {
     expect(tabs.remove).toHaveBeenCalledWith(8);
   });
 
+  it("leaves a share link the user opens in another tab alone", async () => {
+    scripting.executeScript.mockImplementation(async () => {
+      // The user opens their own export elsewhere while the capture runs; then the capture's export tab opens.
+      for (const listener of listeners.created) listener({ id: 20, pendingUrl: `${SHARE_URL}?mine` });
+      for (const listener of listeners.created) listener({ id: 8, openerTabId: 7, pendingUrl: SHARE_URL });
+      return [{ result: undefined }];
+    });
+    fetchMock.mockResolvedValue(exportResponse("1"));
+
+    await timelineForShelf();
+
+    expect(fetchMock).not.toHaveBeenCalledWith(`${SHARE_URL}?mine`);
+    expect(fetchMock).toHaveBeenCalledWith(SHARE_URL);
+    expect(tabs.remove).not.toHaveBeenCalledWith(20);
+    expect(tabs.remove).toHaveBeenCalledWith(8);
+  });
+
   it("ignores export links outside share.libbyapp.com", async () => {
     scripting.executeScript.mockResolvedValue([{ result: "https://example.com/timeline.json" }]);
     storage.set(TIMELINE_KEY, mergeTimeline(undefined, entries("1"), 1_000));
@@ -172,15 +189,39 @@ describe("exportTimelineFromPage", () => {
     expect(data).toHaveBeenCalledOnce();
   });
 
-  it("syncs the timeline before exporting when asked", async () => {
+  /**
+   * Builds a Libby-like Actions control that toggles its menu, as Libby's does: clicking Actions while the menu is
+   * open closes it. Choosing a menu item also closes it. `withSync` adds the Sync timeline item.
+   */
+  const actionsMenu = (withSync) => {
     const clicks = [];
-    button("Actions", () => clicks.push("Actions"));
-    button("Sync timeline", () => clicks.push("Sync timeline"));
-    button("Export Timeline", () => clicks.push("Export Timeline"));
-    const link = document.createElement("a");
-    link.href = SHARE_URL;
-    link.textContent = "Data (json)";
-    document.body.append(link);
+    const menu = document.createElement("div");
+    const item = (label, onClick) => {
+      const element = document.createElement(label === "Data (json)" ? "a" : "button");
+      element.textContent = label;
+      element.addEventListener("click", () => {
+        clicks.push(label);
+        onClick();
+      });
+      return element;
+    };
+    const dataLink = item("Data (json)", () => {});
+    dataLink.href = SHARE_URL;
+    const close = () => menu.replaceChildren();
+    const open = () =>
+      menu.replaceChildren(
+        ...(withSync ? [item("Sync timeline", close)] : []),
+        item("Export Timeline", () => menu.replaceChildren(dataLink)),
+      );
+    document.body.append(
+      item("Actions", () => (menu.childElementCount ? close() : open())),
+      menu,
+    );
+    return clicks;
+  };
+
+  it("syncs the timeline, then reopens Actions to export", async () => {
+    const clicks = actionsMenu(true);
 
     const pending = exportTimelineFromPage(1_000, true);
     await vi.advanceTimersByTimeAsync(2_500);
@@ -189,17 +230,15 @@ describe("exportTimelineFromPage", () => {
     expect(clicks).toEqual(["Actions", "Sync timeline", "Actions", "Export Timeline"]);
   });
 
-  it("exports without syncing when Libby shows no sync control", async () => {
-    const clicks = [];
-    button("Actions", () => clicks.push("Actions"));
-    button("Export Timeline", () => clicks.push("Export Timeline"));
-    button("Data", () => clicks.push("Data"));
+  it("exports from the open menu when Libby shows no sync control", async () => {
+    const clicks = actionsMenu(false);
 
     const pending = exportTimelineFromPage(1_000, true);
     await vi.advanceTimersByTimeAsync(4_000);
 
-    expect(await pending).toBeUndefined();
-    expect(clicks).toEqual(["Actions", "Actions", "Export Timeline", "Data"]);
+    // Clicking Actions again would close the menu and lose Export Timeline.
+    expect(await pending).toBe(SHARE_URL);
+    expect(clicks).toEqual(["Actions", "Export Timeline"]);
   });
 
   it("rejects when Libby shows no Actions control", async () => {
