@@ -38,7 +38,23 @@ describe("local timeline cache", () => {
       );
       const capture = vi.fn(() => new Promise<never>(() => {}));
       expect(await timelineForShelf(createTimelineStore(cache, { capture }), 4_000_000)).toEqual(cached);
+      // The refresh asks only for activity since the cached timeline's last update.
+      await vi.waitFor(() => expect(capture).toHaveBeenCalledWith(200));
       expect(capture).toHaveBeenCalledOnce();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("reads the whole timeline when nothing is cached", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "timeline-cache-"));
+    try {
+      const cache = createTimelineFileCache(join(dir, "timeline.json"), timelineAccountScope("fake-account"));
+      const entries = [{ title: { titleId: "1", text: "Example" }, timestamp: 100, activity: "Returned" }];
+      const capture = vi.fn(async () => entries);
+
+      expect((await timelineForShelf(createTimelineStore(cache, { capture })))?.entries).toEqual(entries);
+      expect(capture).toHaveBeenCalledWith(undefined);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

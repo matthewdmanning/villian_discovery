@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { createTimelineBrowserSource, TIMELINE_URLS } from "../../src/libby/timeline-browser.js";
+import { timelineUrls } from "../../src/libby/libby-timeline.js";
+import { createTimelineBrowserSource } from "../../src/libby/timeline-browser.js";
+
+const [LOANS_URL, RETURNS_URL] = timelineUrls() as [string, string];
 
 const entry = (titleId: string, timestamp: number) => ({
   title: { titleId, text: `Title ${titleId}` },
@@ -52,7 +55,7 @@ describe("browser timeline source", () => {
     const { page, listeners, source } = fakeSession({
       startUrl: "https://libbyapp.com/shelf",
       served: (url) =>
-        url === TIMELINE_URLS[0]
+        url === LOANS_URL
           ? [
               response("https://sentry.libbyapp.com/chip/sync", JSON.stringify({ loans: [] })),
               response("https://libbyapp.com/some/data", timelineJson(entry("1", 10), entry("2", 20))),
@@ -77,22 +80,43 @@ describe("browser timeline source", () => {
 
     const entries = await source.capture();
 
-    expect(entries.map((item) => item.title.titleId)).toEqual(["3"]);
-    // Found on the first route, so the second is not loaded.
-    expect(page.goto).not.toHaveBeenCalledWith(TIMELINE_URLS[1], expect.anything());
+    // Storage is read on both filtered pages; the repeat is removed when the entries are merged.
+    expect(entries.map((item) => item.title.titleId)).toEqual(["3", "3"]);
+    expect(page.goto).toHaveBeenCalledWith(RETURNS_URL, expect.anything());
   });
 
-  it("tries the second timeline route when the first holds no timeline", async () => {
+  it("reads loans and returns from their filtered pages on the first read", async () => {
     const { page, source } = fakeSession({
       startUrl: "https://libbyapp.com/",
-      served: (url) =>
-        url === TIMELINE_URLS[1] ? [response("https://libbyapp.com/timeline", timelineJson(entry("4", 40)))] : [],
+      served: (url) => [
+        response("https://libbyapp.com/timeline", timelineJson(entry(url === LOANS_URL ? "4" : "5", 40))),
+      ],
     });
 
     const entries = await source.capture();
 
-    expect(entries.map((item) => item.title.titleId)).toEqual(["4"]);
-    expect(page.goto).toHaveBeenCalledWith(TIMELINE_URLS[1], expect.objectContaining({ waitUntil: "load" }));
+    expect(entries.map((item) => item.title.titleId)).toEqual(["4", "5"]);
+    expect(page.goto.mock.calls.map(([url]) => url)).toEqual([LOANS_URL, RETURNS_URL, "https://libbyapp.com/"]);
+  });
+
+  it("refreshes only the years since the previous update", async () => {
+    const since = Date.now() - 1_000;
+    const { page, source } = fakeSession({
+      startUrl: "https://libbyapp.com/",
+      served: () => [response("https://libbyapp.com/timeline", timelineJson(entry("6", 60)))],
+    });
+
+    await source.capture(since);
+
+    const loaded = page.goto.mock.calls.map(([url]) => url).slice(0, -1);
+    expect(loaded).toEqual(timelineUrls(since));
+    expect(loaded.every((url) => !url.includes("/all,"))).toBe(true);
+  });
+
+  it("treats a refresh with no new activity as empty, not as a failure", async () => {
+    const { source } = fakeSession({ startUrl: "https://libbyapp.com/" });
+
+    expect(await source.capture(Date.now() - 1_000)).toEqual([]);
   });
 
   it("ignores responses that do not declare JSON", async () => {

@@ -1,16 +1,12 @@
 import type { Page, Response } from "playwright-core";
 import { type BrowserSession, openSite } from "../discovery/browser.js";
-import type { TimelineEntry } from "./libby-timeline.js";
+import { type TimelineEntry, timelineUrls } from "./libby-timeline.js";
 import { MAX_TIMELINE_CHARS, mayHoldTimeline, readTimelineStorage, timelineFromTexts } from "./timeline-page.js";
 import type { TimelineBrowserSource } from "./timeline-store.js";
 
 // Libby's timeline has no API (GET sentry.libbyapp.com/timeline/... answers 404 unrecognized_route). The data is
 // read from the signed-in libbyapp.com page in the shared browser session, which is assumed to stay open and signed
-// in. Public sources cite two routes for the timeline page, so both are tried in order.
-export const TIMELINE_URLS = [
-  "https://libbyapp.com/shelf/timeline/all,loans,all",
-  "https://libbyapp.com/timeline/activities",
-] as const;
+// in. The Timeline page's route fields (year, activity, library) narrow a refresh to the years since the last one.
 
 /** How long one timeline page may take to load and go quiet. */
 const LOAD_TIMEOUT_MS = 20_000;
@@ -38,13 +34,13 @@ function isLibbyJson(response: Response): boolean {
 }
 
 /**
- * Use this function to read the timeline through `open`, the shared browser session. It loads Libby's timeline page
- * in the open Libby tab (or opens one), keeps timeline-shaped JSON the page receives, then reads the page's storage.
- * The tab is returned to the page the user was on.
+ * Use this function to read the timeline through `open`, the shared browser session. It loads each filtered Timeline
+ * page from `timelineUrls` in the open Libby tab (or opens one), keeps timeline-shaped JSON the page receives, then
+ * reads the page's storage. The tab is returned to the page the user was on.
  */
 export function createTimelineBrowserSource(open: () => Promise<BrowserSession>): TimelineBrowserSource {
   return {
-    async capture(): Promise<readonly TimelineEntry[]> {
+    async capture(since?: number): Promise<readonly TimelineEntry[]> {
       let stage = "opening the browser session";
       let page: Page | undefined;
       let originalUrl: string | undefined;
@@ -53,12 +49,13 @@ export function createTimelineBrowserSource(open: () => Promise<BrowserSession>)
       try {
         const browser = await open();
         const existing = browser.context.pages().find(isLibbyPage);
+        const urls = timelineUrls(since);
         if (existing) {
           page = existing;
           originalUrl = existing.url();
         } else {
           stage = "opening Libby";
-          page = await openSite(browser, TIMELINE_URLS[0]);
+          page = await openSite(browser, urls[0] as string);
         }
 
         let received = 0;
@@ -80,19 +77,21 @@ export function createTimelineBrowserSource(open: () => Promise<BrowserSession>)
         detach = () => browser.context.off("response", onResponse);
 
         const loaded = page;
-        for (const url of TIMELINE_URLS) {
+        const entries: TimelineEntry[] = [];
+        for (const url of urls) {
           stage = "loading Libby's timeline";
           // A full load makes the page request its data again; a page that never goes quiet is read as it stands.
           await loaded.goto(url, { waitUntil: "load", timeout: LOAD_TIMEOUT_MS }).catch(() => undefined);
           await loaded.waitForLoadState("networkidle", { timeout: LOAD_TIMEOUT_MS }).catch(() => undefined);
 
           stage = "reading Libby's timeline";
-          const texts = (await Promise.all(bodies)).filter((text): text is string => !!text);
+          const texts = (await Promise.all(bodies.splice(0))).filter((text): text is string => !!text);
           texts.push(...(await loaded.evaluate(readTimelineStorage, MAX_TIMELINE_CHARS)));
-          const entries = timelineFromTexts(texts);
-          if (entries.length) return entries;
+          entries.push(...timelineFromTexts(texts));
         }
-        throw new Error("No timeline data found.");
+        // A first read that finds nothing means the data was not found; a refresh may have no new activity.
+        if (!entries.length && since === undefined) throw new Error("No timeline data found.");
+        return entries;
       } catch {
         // Raw Playwright errors can echo page URLs; report only the failing stage.
         throw new Error(`Could not read Libby's timeline from the browser while ${stage}.`);

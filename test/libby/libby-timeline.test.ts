@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findTimelineEntries, mergeTimeline, readSavedTimeline } from "../../src/libby/libby-timeline.js";
+import { findTimelineEntries, mergeTimeline, readSavedTimeline, timelineUrls } from "../../src/libby/libby-timeline.js";
 
 const entry = (titleId: string, timestamp: number, activity = "Returned") => ({
   title: { text: `Title ${titleId}`, url: "https://example.test", titleId },
@@ -40,5 +40,32 @@ describe("libby timeline", () => {
     expect(readSavedTimeline(JSON.parse(JSON.stringify(saved)))?.updatedAt).toBe(50);
     expect(readSavedTimeline({ entries: [] })).toBeUndefined();
     expect(readSavedTimeline("nope")).toBeUndefined();
+  });
+});
+
+describe("timelineUrls", () => {
+  const page = "https://libbyapp.com/shelf/timeline/";
+  const now = Date.UTC(2026, 11, 8, 12);
+
+  it("reads every year of loans and returns without a previous update", () => {
+    expect(timelineUrls(undefined, now)).toEqual([`${page}all,loans,all`, `${page}all,returns,all`]);
+  });
+
+  it("reads only the years since the previous update, newest first", () => {
+    expect(timelineUrls(Date.UTC(2025, 5, 1, 12), now)).toEqual([
+      `${page}2026,loans,all`,
+      `${page}2026,returns,all`,
+      `${page}2025,loans,all`,
+      `${page}2025,returns,all`,
+    ]);
+  });
+
+  it("reads the current year when the previous update was this year or claims a future time", () => {
+    expect(timelineUrls(Date.UTC(2026, 0, 2), now, ["returns"])).toEqual([`${page}2026,returns,all`]);
+    expect(timelineUrls(now + 1e12, now, ["returns"])).toEqual([`${page}2026,returns,all`]);
+  });
+
+  it("treats a missing update time as no previous update", () => {
+    expect(timelineUrls(0, now, ["loans"])).toEqual([`${page}all,loans,all`]);
   });
 });

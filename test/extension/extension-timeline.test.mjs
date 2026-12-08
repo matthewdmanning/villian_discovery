@@ -4,7 +4,7 @@ import { mergeTimeline } from "../../src/libby/libby-timeline.ts";
 
 const storage = new Map();
 const changeListeners = new Set();
-const tabs = { create: vi.fn(), remove: vi.fn(async () => undefined) };
+const tabs = { create: vi.fn(), update: vi.fn(async () => undefined), remove: vi.fn(async () => undefined) };
 
 vi.stubGlobal("chrome", {
   storage: {
@@ -23,7 +23,9 @@ vi.stubGlobal("chrome", {
 });
 
 const { TIMELINE_STALE_MS, timelineForShelf } = await import("../../extension/src/timeline-store.ts");
-const { TIMELINE_KEY, TIMELINE_POST_SOURCE, TIMELINE_URL } = await import("../../extension/src/timeline-messages.ts");
+const { TIMELINE_KEY, TIMELINE_POST_SOURCE } = await import("../../extension/src/timeline-messages.ts");
+const { timelineUrls } = await import("../../src/libby/libby-timeline.ts");
+const [LOANS_URL, RETURNS_URL] = timelineUrls();
 
 const entries = (...ids) =>
   ids.map((titleId, index) => ({
@@ -37,6 +39,7 @@ beforeEach(() => {
   storage.clear();
   changeListeners.clear();
   tabs.create.mockReset();
+  tabs.update.mockClear();
   tabs.remove.mockClear();
 });
 afterEach(() => vi.useRealTimers());
@@ -64,21 +67,31 @@ describe("timelineForShelf", () => {
     const pending = timelineForShelf();
     await vi.advanceTimersByTimeAsync(5_000);
 
-    expect(tabs.create).toHaveBeenCalledWith({ url: TIMELINE_URL, active: false });
+    // Loans were saved and went quiet, so the same tab moves on to returns.
+    expect(tabs.create).toHaveBeenCalledWith({ url: LOANS_URL, active: false });
+    expect(tabs.update).toHaveBeenCalledWith(7, { url: RETURNS_URL });
+    expect(tabs.remove).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(15_000);
     expect(tabs.remove).toHaveBeenCalledWith(7);
     expect((await pending)?.entries).toHaveLength(2);
     expect(changeListeners.size).toBe(0);
   });
 
-  it("gives up after a timeout, closes the tab and keeps the stale timeline", async () => {
-    storage.set(TIMELINE_KEY, mergeTimeline(undefined, entries("1"), 1_000));
+  it("refreshes a stale timeline from the years since its update, then keeps it when nothing arrives", async () => {
+    const updatedAt = Date.UTC(2025, 5, 1);
+    const now = Date.UTC(2026, 0, 2);
+    storage.set(TIMELINE_KEY, mergeTimeline(undefined, entries("1"), updatedAt));
     tabs.create.mockResolvedValue({ id: 9 });
 
-    const pending = timelineForShelf(1_000 + TIMELINE_STALE_MS);
-    await vi.advanceTimersByTimeAsync(25_000);
+    const pending = timelineForShelf(now);
+    await vi.advanceTimersByTimeAsync(4 * 15_000);
 
     expect((await pending)?.entries).toHaveLength(1);
+    const visited = [tabs.create.mock.calls[0][0].url, ...tabs.update.mock.calls.map(([, change]) => change.url)];
+    expect(visited).toEqual(timelineUrls(updatedAt));
+    expect(visited.every((url) => !url.includes("/all,"))).toBe(true);
     expect(tabs.remove).toHaveBeenCalledWith(9);
+    expect(changeListeners.size).toBe(0);
   });
 
   it("shares one capture between concurrent Shelf reads", async () => {
@@ -86,7 +99,7 @@ describe("timelineForShelf", () => {
 
     const first = timelineForShelf();
     const second = timelineForShelf();
-    await vi.advanceTimersByTimeAsync(25_000);
+    await vi.advanceTimersByTimeAsync(2 * 15_000);
     await Promise.all([first, second]);
 
     expect(tabs.create).toHaveBeenCalledTimes(1);

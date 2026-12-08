@@ -82,3 +82,33 @@ export function readSavedTimeline(stored: unknown): SavedTimeline | undefined {
   const { entries } = mergeTimeline(stored, [], updatedAt);
   return entries.length ? { version: 1, updatedAt, entries } : undefined;
 }
+
+/** Activity filters of Libby's Timeline page, as its help page names them. */
+export type TimelineActivity = "loans" | "holds" | "returns" | "renewals";
+
+/** Activities the Shelf reads: loans for checked-out titles, returns for returned ones. */
+export const SHELF_TIMELINE_ACTIVITIES: readonly TimelineActivity[] = ["loans", "returns"];
+
+const TIMELINE_PAGE = "https://libbyapp.com/shelf/timeline/";
+
+/**
+ * Use this function to list the Timeline page URLs that show activity since `since` (ms since epoch), newest year
+ * first. The route's three fields filter the page: year, activity and library (`all,loans,all` shows every loan).
+ * Without `since` every year is shown. The page has no month field, so a refresh rereads the whole year of `since`;
+ * merging removes the repeated entries. The `returns` and year values follow Libby's filter dialog and have not been
+ * checked against a live session.
+ */
+export function timelineUrls(
+  since?: number,
+  now = Date.now(),
+  activities: readonly TimelineActivity[] = SHELF_TIMELINE_ACTIVITIES,
+): string[] {
+  if (since === undefined || !Number.isFinite(since) || since <= 0)
+    return activities.map((activity) => `${TIMELINE_PAGE}all,${activity},all`);
+  const first = new Date(Math.min(since, now)).getFullYear();
+  const urls: string[] = [];
+  for (let year = new Date(now).getFullYear(); year >= first; year--) {
+    for (const activity of activities) urls.push(`${TIMELINE_PAGE}${year},${activity},all`);
+  }
+  return urls;
+}

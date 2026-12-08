@@ -5,7 +5,8 @@ import { mergeTimeline, readSavedTimeline, type SavedTimeline, type TimelineEntr
 // Libby's timeline has no API; its entries must be read by interacting with the browser.
 // The Libby browser session is assumed to remain open.
 export interface TimelineBrowserSource {
-  capture(): Promise<readonly TimelineEntry[]>;
+  /** Reads activity since `since` (ms since epoch), or the whole timeline when it is absent. */
+  capture(since?: number): Promise<readonly TimelineEntry[]>;
 }
 
 /** A cache boundary for timeline data; a future cloud store can implement the same two methods. */
@@ -107,8 +108,11 @@ export function createTimelineStore(cache: TimelineCache, source: TimelineBrowse
     read: cache.read,
     merge: cache.merge,
     refresh() {
-      refreshing ??= source
-        .capture()
+      // A saved timeline only needs the activity since its last update; merging keeps the older entries.
+      refreshing ??= cache
+        .read()
+        .catch(() => undefined)
+        .then((saved) => source.capture(saved?.updatedAt))
         .then((entries) => cache.merge(entries))
         .finally(() => {
           refreshing = undefined;
