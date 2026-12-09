@@ -1,15 +1,7 @@
 ---
 
 name: award-sources
-description: >
-Single source of truth for the literary award sources in src/awards/ (LibraryThing Awards feed, Wikidata):
-how to find a book's awards by ISBN, title and author, or a LibraryThing, Wikidata, Open Library or Goodreads
-work ID; search by award, stage (winner, shortlist, longlist, nominee) and year; pick the right source; and add
-a new one. Use this skill whenever a task touches literary awards, prizes,
-winners, nominees, shortlists or longlists; the `libby-shelf awards` command; `createAwardSocket`,
-`AwardLookup` or `AwardSource`; LibraryThing feeds such as awards.xml or works_to_isbn.xml; Wikidata SPARQL
-queries for awards; or adding, testing or debugging any award data source, even if the user doesn't say "award
-source".
+description: "Single source of truth for the literary award sources in src/awards/ (LibraryThing Awards feed, Wikidata): how to find a book's awards by ISBN, title and author, or a LibraryThing, Wikidata, Open Library or Goodreads work ID; search by award, stage (winner, shortlist, longlist, nominee) and year; pick the right source; and add a new one. Use this skill whenever a task touches literary awards, prizes, winners, nominees, shortlists or longlists; the `libby-shelf awards` command; createAwardSocket, AwardLookup or AwardSource; LibraryThing feeds such as awards.xml or works_to_isbn.xml; Wikidata SPARQL queries for awards; or adding, testing or debugging any award data source, even if the user doesn't say award source."
 ---
 
 # Award sources
