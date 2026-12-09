@@ -198,7 +198,9 @@ cd ui && npm install && npm run dev -- --mode demo
 
 Runs on built-in demo data (`demo` badge): nothing reaches Libby. Screenshots of every screen and key state: [docs/screenshots](docs/screenshots/README.md).
 
-Visible screens: **Sync**, **Shelf**, **Search**, **Audiobook player**. **Library cards** sit in Sync's **Settings** tab. The Connect Libby screen is gone; sign in with `libby-shelf login`. The Book list screen is hidden and the Rules screen is deprecated; set run rules in `libby.config.json`. Audiobook player bookmark tags accept emoji.
+Visible screens: **Sync**, **Shelf**, **Search**, **Awards**, **Audiobook player**. **Library cards** sit in Sync's **Settings** tab. The Connect Libby screen is gone; sign in with `libby-shelf login`. The Book list screen is hidden and the Rules screen is deprecated; set run rules in `libby.config.json`. Audiobook player bookmark tags accept emoji.
+
+The Awards tab searches through the unified award connector. Enter part of an award name, then select awards and expand each award to filter its results by winner, shortlist, longlist, or nominee. The local server always includes Wikidata and also includes a downloaded LibraryThing feed when `LIBRARYTHING_AWARDS_PATH` points to `awards.xml` or `awards.xml.gz`. Set `LIBRARYTHING_ISBN_PATH` to the optional works-to-ISBN feed for ISBN matching. Source failures are displayed alongside results returned by other sources.
 
 Search shows your tagged books when you open it. Use the Include and Exclude tag buttons to filter the list. Enter text to search the library catalog, or narrow the tagged list when tag filters are selected. You can search by title, author, or ISBN, and use optional fields such as `title:Hail Mary author:Weir`. Fields filter the catalog by title and creator before it limits results. Plain text matches the phrase as typed and, for a line such as `Dune by Frank Herbert`, as title by author. Title and author matching tolerates small typos; ISBNs and title IDs must match exactly.
 

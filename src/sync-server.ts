@@ -14,6 +14,9 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { dirname, extname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { type AwardQuery, createAwardSocket, createIndexedAwardLookup } from "./awards/award-source.js";
+import { createLibraryThingAwardSource } from "./awards/librarything-awards.js";
+import { createWikidataAwardLookup } from "./awards/wikidata-awards.js";
 import { createBookMetadata } from "./books/book-metadata.js";
 import { bookSourcesFromEnv, createBookRoutes } from "./books/book-routes.js";
 import type { BookRequest } from "./borrow/input.js";
@@ -41,6 +44,7 @@ import {
 import { createReviewFileStore } from "./reviews/review-file-store.js";
 import { createReviewRoutes } from "./reviews/review-routes.js";
 import { ProviderError } from "./shared/errors.js";
+import { createNodeGatewayFetch } from "./shared/gateway/node-gateway.js";
 import { createLogger } from "./shared/logger.js";
 import { disconnectedAdapter, fableAdapter, libbyAdapter } from "./sync/sync-adapters.js";
 import { resolveSyncSettings } from "./sync/sync-config.js";
@@ -68,6 +72,19 @@ const bookMetadata = createBookMetadata([], {
   ...(metadataSearchLimit ? { searchLimit: Number(metadataSearchLimit) } : {}),
 });
 const bookRoutes = createBookRoutes(bookSourcesFromEnv(process.env, (message) => logger.warn(message)));
+const awards = createAwardSocket([
+  ...(process.env.LIBRARYTHING_AWARDS_PATH
+    ? [
+        createIndexedAwardLookup(
+          createLibraryThingAwardSource({
+            awardsPath: process.env.LIBRARYTHING_AWARDS_PATH,
+            ...(process.env.LIBRARYTHING_ISBN_PATH ? { worksToIsbnPath: process.env.LIBRARYTHING_ISBN_PATH } : {}),
+          }),
+        ),
+      ]
+    : []),
+  createWikidataAwardLookup({ fetch: createNodeGatewayFetch() }),
+]);
 const publicCatalog = new ThunderClient({
   ...http,
   timeoutMs: Math.min(http.timeoutMs, 8_000),
@@ -237,6 +254,12 @@ const apiRoutes: Record<string, Handler> = {
     const { runner, cfg, libby } = await liveRunner(settings);
     return runner.searchMatches(book, selectCards((await libby.sync()).cards ?? [], cfg));
   },
+  "POST /api/awards/search": async (input) => {
+    const query = (input as { query?: AwardQuery } | null)?.query;
+    if (typeof query?.award !== "string" || !query.award.trim() || query.award.length > 160)
+      throw new Error("Enter an award name (up to 160 characters).");
+    return awards.search({ award: query.award.trim() });
+  },
   "POST /api/run": async (input) => {
     const { books, config: settings } = input as { books: BookRequest[]; config?: unknown };
     return (await liveRunner(settings)).runner.run(books);
@@ -272,6 +295,7 @@ const routes = withCooldown(
       "POST /api/ratings",
       "POST /api/recommendations",
       "POST /api/search",
+      "POST /api/awards/search",
       "POST /api/sync/preview",
     ],
     // Anything that changes an account or settings makes kept reads stale.

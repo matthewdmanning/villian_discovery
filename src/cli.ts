@@ -37,6 +37,7 @@ import {
 } from "./libby/config.js";
 import { LibbyClient } from "./libby/libby-client.js";
 import { LibbyError } from "./shared/errors.js";
+import { createNodeGatewayFetch } from "./shared/gateway/node-gateway.js";
 import { createLogger } from "./shared/logger.js";
 import { errorMessage } from "./shared/util.js";
 
@@ -310,7 +311,12 @@ program
     if (o.author && !o.title) throw new InvalidArgumentError("--author needs --title");
     const lookups: AwardLookup[] = [
       ...(o.wikidata
-        ? [createWikidataAwardLookup(o.openLibrary ? { openLibrary: createOpenLibraryClient() } : {})]
+        ? [
+            createWikidataAwardLookup({
+              fetch: createNodeGatewayFetch(),
+              ...(o.openLibrary ? { openLibrary: createOpenLibraryClient() } : {}),
+            }),
+          ]
         : []),
       ...(o.feed
         ? [

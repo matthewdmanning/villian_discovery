@@ -18,6 +18,7 @@ export default defineManifest({
     "https://thunder.api.overdrive.com/*",
     "https://openlibrary.org/*",
     "https://books.googleapis.com/*",
+    "https://query.wikidata.org/*",
 
     "https://fable.co/*",
   ],

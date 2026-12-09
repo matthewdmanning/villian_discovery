@@ -66,8 +66,8 @@ describe("Sync screen layout", () => {
     expect(button("Preview changes")).toBeUndefined();
   });
 
-  it("shows only the simplified screens in the navigation", () => {
-    expect(screens.map((s) => s.id)).toEqual(["sync", "reviews", "shelf", "search", "player"]);
+  it("shows the enabled screens in the navigation", () => {
+    expect(screens.map((s) => s.id)).toEqual(["sync", "reviews", "shelf", "awards", "search", "player"]);
   });
 
   it("keeps library cards in the Settings tab", async () => {

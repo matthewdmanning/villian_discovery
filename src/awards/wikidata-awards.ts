@@ -13,7 +13,8 @@
 import { z } from "zod";
 import { canonicalIsbn } from "../books/book-metadata.js";
 import type { OpenLibraryClient } from "../books/open-library.js";
-import { ProviderError } from "../shared/errors.js";
+import { ConfigError, ProviderError } from "../shared/errors.js";
+import type { GatewayFetch } from "../shared/gateway/gateway.js";
 import type {
   AwardEntry,
   AwardLookup,
@@ -46,10 +47,8 @@ type LinkedScheme = keyof typeof WORK_ID_PROPERTIES;
 const LINKED_SCHEMES = Object.keys(WORK_ID_PROPERTIES) as LinkedScheme[];
 
 export interface WikidataAwardOptions {
-  fetch?: typeof fetch;
-  /** Wikimedia asks clients to identify themselves, ideally with contact details. */
-  userAgent?: string;
-  timeoutMs?: number;
+  /** Use the gateway `fetch`: it sets the User-Agent and the timeout, and queues and caches requests. */
+  fetch?: GatewayFetch;
   /** A search whose award text matches more awards than this fails and asks for more specific text. Default 50. */
   maxAwards?: number;
   /** A search that finds more statements than this fails and asks for a narrower search. Default 2000. */
@@ -322,14 +321,15 @@ export function createWikidataAwardLookup(options: WikidataAwardOptions = {}): A
         headers: {
           Accept: "application/sparql-results+json",
           "Content-Type": "application/x-www-form-urlencoded",
-          "User-Agent": options.userAgent ?? "libby-shelf-awards/0.1",
         },
         body: new URLSearchParams({ query: sparql }),
         credentials: "omit",
         referrerPolicy: "no-referrer",
-        signal: AbortSignal.timeout(options.timeoutMs ?? 65_000),
+        // Queries only read, so a rate limited one is safe to send again.
+        retryOnRateLimit: true,
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof ConfigError || error instanceof ProviderError) throw error;
       throw new ProviderError("The Wikidata Query Service could not be reached.");
     }
     if (response.status === 429) {

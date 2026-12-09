@@ -1,0 +1,68 @@
+{
+  "awards": [
+    {
+      "id": "booker-prize",
+      "name": "Booker Prize",
+      "aliases": ["Man Booker Prize", "Man Booker Prize for Fiction"],
+      "type": "Literary fiction",
+      "lists": ["longlist", "shortlist"],
+      "sources": [{ "query": "Booker Prize" }]
+    },
+    {
+      "id": "womens-prize-for-fiction",
+      "name": "Women's Prize for Fiction",
+      "aliases": ["Orange Prize for Fiction", "Baileys Women's Prize for Fiction"],
+      "type": "Literary fiction",
+      "lists": ["longlist", "shortlist"],
+      "sources": [{ "query": "Women's Prize for Fiction" }]
+    },
+    {
+      "id": "national-book-award-fiction",
+      "name": "National Book Award for Fiction",
+      "aliases": [],
+      "type": "Literary fiction",
+      "lists": ["longlist", "shortlist"],
+      "sources": [{ "query": "National Book Award for Fiction" }]
+    },
+    {
+      "id": "pulitzer-prize-fiction",
+      "name": "Pulitzer Prize for Fiction",
+      "aliases": ["Pulitzer Prize for the Novel"],
+      "type": "Literary fiction",
+      "lists": ["nominee"],
+      "sources": [{ "query": "Pulitzer Prize for Fiction" }]
+    },
+    {
+      "id": "hugo-award-best-novel",
+      "name": "Hugo Award for Best Novel",
+      "aliases": [],
+      "type": "Science fiction and fantasy",
+      "lists": ["nominee"],
+      "sources": [{ "query": "Hugo Award for Best Novel" }]
+    },
+    {
+      "id": "nebula-award-best-novel",
+      "name": "Nebula Award for Best Novel",
+      "aliases": [],
+      "type": "Science fiction and fantasy",
+      "lists": ["nominee"],
+      "sources": [{ "query": "Nebula Award for Best Novel" }]
+    },
+    {
+      "id": "edgar-award-best-novel",
+      "name": "Edgar Award for Best Novel",
+      "aliases": [],
+      "type": "Mystery",
+      "lists": ["nominee"],
+      "sources": [{ "query": "Edgar Award for Best Novel" }]
+    },
+    {
+      "id": "newbery-medal",
+      "name": "Newbery Medal",
+      "aliases": [],
+      "type": "Children's literature",
+      "lists": [],
+      "sources": [{ "query": "Newbery Medal" }]
+    }
+  ]
+}

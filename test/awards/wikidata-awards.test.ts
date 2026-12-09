@@ -12,7 +12,7 @@ import {
   wikidataStage,
 } from "../../src/awards/wikidata-awards.js";
 import { createOpenLibraryClient } from "../../src/books/open-library.js";
-import { ProviderError } from "../../src/shared/errors.js";
+import { ConfigError, ProviderError } from "../../src/shared/errors.js";
 
 // Responses recorded from the Wikidata Query Service and Open Library for the requests these lookups send
 // (December 2026). The numbered files are one lookup's answers, in order.
@@ -90,7 +90,7 @@ describe("Wikidata matching helpers", () => {
 describe("Wikidata awards for a book", () => {
   it("finds the work through its edition's ISBN and keeps one entry when book and author both state it", async () => {
     const { fetch, queries } = service(...recorded("isbn-shortlist", 2));
-    const entries = await createWikidataAwardLookup({ fetch, userAgent: "test-agent" }).forBook({ isbn: "0593416120" });
+    const entries = await createWikidataAwardLookup({ fetch }).forBook({ isbn: "0593416120" });
     expect(entries).toEqual([
       {
         source: "wikidata",
@@ -110,8 +110,9 @@ describe("Wikidata awards for a book", () => {
     expect(input).toBe("https://query.wikidata.org/sparql");
     expect(init).toMatchObject({
       method: "POST",
-      headers: { Accept: "application/sparql-results+json", "User-Agent": "test-agent" },
+      headers: { Accept: "application/sparql-results+json" },
       credentials: "omit",
+      retryOnRateLimit: true,
     });
   });
 
@@ -291,6 +292,15 @@ describe("Wikidata award search", () => {
     await expect(lookup.forBook({ isbn: "9780802148049" })).rejects.toThrow("retry after 30 seconds");
     await expect(lookup.forBook({ isbn: "9780802148049" })).rejects.toThrow("HTTP 500");
     await expect(lookup.forBook({ isbn: "9780802148049" })).rejects.toBeInstanceOf(ProviderError);
+  });
+
+  it("passes a gateway ConfigError through instead of calling it a network failure", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => {
+      throw new ConfigError("Create contact.json with a contact.");
+    });
+    await expect(createWikidataAwardLookup({ fetch }).forBook({ isbn: "9780802148049" })).rejects.toThrow(
+      "Create contact.json",
+    );
   });
 });
 

@@ -111,7 +111,7 @@ import {
 const awards = createAwardSocket([
   createIndexedAwardLookup(createLibraryThingAwardSource({ awardsPath, worksToIsbnPath })),
   createWikidataAwardLookup({
-    userAgent: "my-app/1.0 (me@example.org)",
+    fetch: createNodeGatewayFetch(), // in this repo: src/shared/gateway/node-gateway.ts; see docs/gateway.md
     openLibrary: createOpenLibraryClient(), // optional ISBN fallback
   }),
 ]);
@@ -135,14 +135,15 @@ table above. That keeps this skill the single place where award sources are expl
 
 ## Where things are
 
-| Path                                                          | What                                                                      |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `src/awards/award-source.ts`                                  | Entry model, stage mapping, query matching, index, socket                 |
-| `src/awards/librarything-awards.ts`, `src/awards/xml-feed.ts` | LibraryThing feed readers; streaming XML, plain or gzipped                |
-| `src/awards/wikidata-awards.ts`                               | Wikidata SPARQL queries, book matching and result grouping                |
-| `src/books/open-library.ts`                                   | Open Library client, shared with book ratings; used for the ISBN fallback |
-| `src/shared/text.ts`                                          | Title and name normalization, shared with the borrow matcher              |
-| `src/awards/award-report.ts`                                  | One-line text format used by the CLI                                      |
-| `test/awards/`                                                | Unit tests; `fixtures/` holds excerpts of real provider data              |
-| `test/awards/wikidata-awards.live.test.mjs`                   | Opt-in live check: `AWARDS_LIVE_WIKIDATA_TEST=1`                          |
-| GitHub issues #86, #87                                        | Agreed scope and acceptance criteria                                      |
+| Path                                                          | What                                                                                |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `src/awards/award-source.ts`                                  | Entry model, stage mapping, query matching, index, socket                           |
+| `src/awards/librarything-awards.ts`, `src/awards/xml-feed.ts` | LibraryThing feed readers; streaming XML, plain or gzipped                          |
+| `src/awards/wikidata-awards.ts`                               | Wikidata SPARQL queries, book matching and result grouping                          |
+| `src/shared/gateway/`                                         | Request gateway for Wikidata: contact, queue, cache, timeout; see `docs/gateway.md` |
+| `src/books/open-library.ts`                                   | Open Library client, shared with book ratings; used for the ISBN fallback           |
+| `src/shared/text.ts`                                          | Title and name normalization, shared with the borrow matcher                        |
+| `src/awards/award-report.ts`                                  | One-line text format used by the CLI                                                |
+| `test/awards/`                                                | Unit tests; `fixtures/` holds excerpts of real provider data                        |
+| `test/awards/wikidata-awards.live.test.mjs`                   | Opt-in live check: `AWARDS_LIVE_WIKIDATA_TEST=1`                                    |
+| GitHub issues #86, #87                                        | Agreed scope and acceptance criteria                                                |
