@@ -57,6 +57,11 @@ Not every award has every stage. Search by the stages the user asked for and rep
 don't infer a missing stage. In particular, `nominee` means "nominated, stage unknown" when a source can't say
 whether the book reached the shortlist or longlist.
 
+**An award belongs to the work, so it applies to every edition**: hardcover, paperback, ebook, translations, and
+audiobooks too. A Booker shortlisting annotates the audiobook as much as the first edition. That is why sources
+match an edition (by ISBN or edition item) and then report the awards of its work. When annotating a library
+item, don't filter award entries by format, and don't skip a book because the ISBN in hand is an audiobook's.
+
 ## Matching a book
 
 A `BookRef` holds whatever is known about the book: `isbn`, `title`, `author`, and `ids` keyed by catalog. Each
