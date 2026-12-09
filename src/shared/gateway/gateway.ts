@@ -9,7 +9,23 @@ export interface HostPolicy {
   cacheTtlMs: number;
   /** The host asks clients to identify themselves with contact details. */
   contactRequired: boolean;
+  /** How long one request may take once it leaves the queue. Time spent waiting in the queue does not count. */
+  timeoutMs: number;
 }
+
+/** What a connector may pass to the gateway `fetch`, beyond the standard options. */
+export interface GatewayInit extends RequestInit {
+  /**
+   * After HTTP 429, wait and send the request once more. Pass this only for requests that are safe to repeat.
+   * Without it the 429 goes back to the caller. A wait longer than 60 seconds is never taken.
+   */
+  retryOnRateLimit?: boolean;
+}
+
+export type GatewayFetch = (input: Parameters<typeof fetch>[0], init?: GatewayInit) => Promise<Response>;
+
+/** The longest `Retry-After` the gateway waits out for a retry. */
+export const MAX_RETRY_WAIT_MS = 60_000;
 
 export interface StoredResponse {
   storedAt: number;
@@ -22,6 +38,8 @@ export interface StoredResponse {
 export interface ResponseCache {
   get(key: string): Promise<StoredResponse | undefined>;
   set(key: string, value: StoredResponse): Promise<void>;
+  /** Drop an answer that is no longer fresh. */
+  delete?(key: string): Promise<void>;
 }
 
 export interface GatewayOptions {
@@ -59,20 +77,20 @@ const bodyText = (body: RequestInit["body"]) =>
  * user's contact details, runs requests to each host one at a time, pauses a host after HTTP 429, and stores
  * successful answers to queries the user made. Connectors hold no rate, contact or cache code.
  */
-export function createGatewayFetch(options: GatewayOptions): typeof fetch {
+export function createGatewayFetch(options: GatewayOptions): GatewayFetch {
   const policies = new Map(options.policies.map((policy) => [policy.host, policy]));
   const send = options.fetch ?? globalThis.fetch.bind(globalThis);
   const now = options.now ?? Date.now;
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const hosts = new Map<string, { tail: Promise<unknown>; readyAt: number }>();
 
-  return async (input, init) => {
+  return async (input, { retryOnRateLimit, ...init } = {}) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     const policy = policies.get(url.host);
     if (!policy) throw new ProviderError(`Requests to ${url.host} are not allowed.`);
     const request = input instanceof Request ? input : undefined;
-    const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
-    const body = init?.body !== undefined ? bodyText(init.body) : request ? await request.clone().text() : "";
+    const method = (init.method ?? request?.method ?? "GET").toUpperCase();
+    const body = init.body !== undefined ? bodyText(init.body) : request ? await request.clone().text() : "";
     const key = body === undefined ? undefined : `${method} ${url.href} ${body}`;
     const cacheable = options.cache && key !== undefined && policy.cacheTtlMs > 0;
 
@@ -83,24 +101,40 @@ export function createGatewayFetch(options: GatewayOptions): typeof fetch {
         ...(stored.contentType ? { headers: { "Content-Type": stored.contentType } } : {}),
       });
     }
+    if (stored) await options.cache?.delete?.(key as string).catch(() => undefined);
 
     const state = hosts.get(url.host) ?? { tail: Promise.resolve(), readyAt: 0 };
     hosts.set(url.host, state);
     const turn = state.tail.then(async () => {
       const wait = state.readyAt - now();
       if (wait > 0) await sleep(wait);
-      const headers = new Headers(init?.headers ?? request?.headers);
+      const headers = new Headers(init.headers ?? request?.headers);
       if (policy.contactRequired) headers.set("User-Agent", `${options.clientName} (${await options.contact()})`);
-      try {
-        const response = await send(input, { ...init, headers });
-        const retryAfter =
-          response.status === 429 ? retryAfterMs(response.headers.get("Retry-After"), now()) : undefined;
-        state.readyAt = now() + (retryAfter ?? policy.minGapMs);
-        return response;
-      } catch (error) {
-        state.readyAt = now() + policy.minGapMs;
-        throw error;
+      // The timeout starts here, after the queue and the contact prompt, so waiting never aborts a request.
+      const attempt = async () => {
+        const timeout = AbortSignal.timeout(policy.timeoutMs);
+        const caller = init.signal ?? request?.signal;
+        try {
+          const response = await send(input, {
+            ...init,
+            headers,
+            signal: caller ? AbortSignal.any([caller, timeout]) : timeout,
+          });
+          const retryAfter =
+            response.status === 429 ? retryAfterMs(response.headers.get("Retry-After"), now()) : undefined;
+          state.readyAt = now() + (retryAfter ?? policy.minGapMs);
+          return { response, retryAfter };
+        } catch (error) {
+          state.readyAt = now() + policy.minGapMs;
+          throw error;
+        }
+      };
+      const first = await attempt();
+      if (first.response.status !== 429 || !retryOnRateLimit || (first.retryAfter ?? 0) > MAX_RETRY_WAIT_MS) {
+        return first.response;
       }
+      await sleep(Math.max(0, state.readyAt - now()));
+      return (await attempt()).response;
     });
     state.tail = turn.catch(() => undefined);
     const response = await turn;

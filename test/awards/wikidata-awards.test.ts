@@ -90,7 +90,7 @@ describe("Wikidata matching helpers", () => {
 describe("Wikidata awards for a book", () => {
   it("finds the work through its edition's ISBN and keeps one entry when book and author both state it", async () => {
     const { fetch, queries } = service(...recorded("isbn-shortlist", 2));
-    const entries = await createWikidataAwardLookup({ fetch, userAgent: "test-agent" }).forBook({ isbn: "0593416120" });
+    const entries = await createWikidataAwardLookup({ fetch }).forBook({ isbn: "0593416120" });
     expect(entries).toEqual([
       {
         source: "wikidata",
@@ -110,8 +110,9 @@ describe("Wikidata awards for a book", () => {
     expect(input).toBe("https://query.wikidata.org/sparql");
     expect(init).toMatchObject({
       method: "POST",
-      headers: { Accept: "application/sparql-results+json", "User-Agent": "test-agent" },
+      headers: { Accept: "application/sparql-results+json" },
       credentials: "omit",
+      retryOnRateLimit: true,
     });
   });
 

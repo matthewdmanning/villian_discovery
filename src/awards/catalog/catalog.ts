@@ -16,8 +16,8 @@ const CatalogSchema = z.strictObject({
       type: z.string().min(1),
       /** The lists besides "winner" that exist for this award. Empty when only winners are known. */
       lists: z.array(ListSchema),
-      /** Where to ask for the award's entries, and the text to ask with. */
-      sources: z.array(z.strictObject({ source: z.string().min(1), query: z.string().min(1) })).min(1),
+      /** The text to ask the award sources with. More than one when the award is listed under several names. */
+      sources: z.array(z.strictObject({ query: z.string().min(1) })).min(1),
     }),
   ),
 });

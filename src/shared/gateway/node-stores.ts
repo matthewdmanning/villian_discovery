@@ -1,4 +1,5 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -29,25 +30,20 @@ export function createContactFile(path = join(configDir(), "contact.json")): Con
   return { location: path, read: () => readIfPresent(path), write: (text) => writeAtomic(path, text) };
 }
 
-/** Answers kept in one JSON file under the user's cache folder. */
-export function createResponseCacheFile(path = join(cacheDir(), "http-cache.json")): ResponseCache {
-  let writes: Promise<unknown> = Promise.resolve();
-  const read = async (): Promise<Record<string, StoredResponse>> => {
-    try {
-      return JSON.parse((await readIfPresent(path)) ?? "{}") as Record<string, StoredResponse>;
-    } catch {
-      return {};
-    }
-  };
+/** Answers kept as one file per request, named by a hash of the request, under the user's cache folder. */
+export function createResponseCacheDirectory(directory = join(cacheDir(), "http")): ResponseCache {
+  const fileFor = (key: string) => join(directory, `${createHash("sha256").update(key).digest("hex")}.json`);
   return {
     async get(key) {
-      return (await read())[key];
+      try {
+        const text = await readIfPresent(fileFor(key));
+        return text === undefined ? undefined : (JSON.parse(text) as StoredResponse);
+      } catch {
+        return undefined;
+      }
     },
-    set(key, value) {
-      const next = writes.then(async () => writeAtomic(path, JSON.stringify({ ...(await read()), [key]: value })));
-      writes = next.catch(() => undefined);
-      return next;
-    },
+    set: (key, value) => writeAtomic(fileFor(key), JSON.stringify(value)),
+    delete: (key) => rm(fileFor(key), { force: true }),
   };
 }
 

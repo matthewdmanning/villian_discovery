@@ -6,7 +6,7 @@
       "aliases": ["Man Booker Prize", "Man Booker Prize for Fiction"],
       "type": "Literary fiction",
       "lists": ["longlist", "shortlist"],
-      "sources": [{ "source": "wikidata", "query": "Booker Prize" }]
+      "sources": [{ "query": "Booker Prize" }]
     },
     {
       "id": "womens-prize-for-fiction",
@@ -14,7 +14,7 @@
       "aliases": ["Orange Prize for Fiction", "Baileys Women's Prize for Fiction"],
       "type": "Literary fiction",
       "lists": ["longlist", "shortlist"],
-      "sources": [{ "source": "wikidata", "query": "Women's Prize for Fiction" }]
+      "sources": [{ "query": "Women's Prize for Fiction" }]
     },
     {
       "id": "national-book-award-fiction",
@@ -22,7 +22,7 @@
       "aliases": [],
       "type": "Literary fiction",
       "lists": ["longlist", "shortlist"],
-      "sources": [{ "source": "wikidata", "query": "National Book Award for Fiction" }]
+      "sources": [{ "query": "National Book Award for Fiction" }]
     },
     {
       "id": "pulitzer-prize-fiction",
@@ -30,7 +30,7 @@
       "aliases": ["Pulitzer Prize for the Novel"],
       "type": "Literary fiction",
       "lists": ["nominee"],
-      "sources": [{ "source": "wikidata", "query": "Pulitzer Prize for Fiction" }]
+      "sources": [{ "query": "Pulitzer Prize for Fiction" }]
     },
     {
       "id": "hugo-award-best-novel",
@@ -38,7 +38,7 @@
       "aliases": [],
       "type": "Science fiction and fantasy",
       "lists": ["nominee"],
-      "sources": [{ "source": "wikidata", "query": "Hugo Award for Best Novel" }]
+      "sources": [{ "query": "Hugo Award for Best Novel" }]
     },
     {
       "id": "nebula-award-best-novel",
@@ -46,7 +46,7 @@
       "aliases": [],
       "type": "Science fiction and fantasy",
       "lists": ["nominee"],
-      "sources": [{ "source": "wikidata", "query": "Nebula Award for Best Novel" }]
+      "sources": [{ "query": "Nebula Award for Best Novel" }]
     },
     {
       "id": "edgar-award-best-novel",
@@ -54,7 +54,7 @@
       "aliases": [],
       "type": "Mystery",
       "lists": ["nominee"],
-      "sources": [{ "source": "wikidata", "query": "Edgar Award for Best Novel" }]
+      "sources": [{ "query": "Edgar Award for Best Novel" }]
     },
     {
       "id": "newbery-medal",
@@ -62,7 +62,7 @@
       "aliases": [],
       "type": "Children's literature",
       "lists": [],
-      "sources": [{ "source": "wikidata", "query": "Newbery Medal" }]
+      "sources": [{ "query": "Newbery Medal" }]
     }
   ]
 }
