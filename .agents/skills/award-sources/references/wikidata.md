@@ -16,13 +16,17 @@ Tier 3: a rate-limited API, queried on demand. Code: `src/awards/wikidata-awards
 
 - Endpoint: `POST https://query.wikidata.org/sparql`, form field `query`, `Accept: application/sparql-results+json`.
   POST keeps long `VALUES` lists out of the URL.
-- No key. Send a descriptive `User-Agent`, ideally with contact details: pass `userAgent` to
-  `createWikidataAwardLookup`. The default, `libby-shelf-awards/0.1`, carries none.
-- The service stops any query after 60 seconds and throttles heavy clients with HTTP 429 and `Retry-After`. The
-  lookup reports a 429 as a `ProviderError` that says how long to wait. It does not retry by itself.
+- No key. Wikimedia asks clients for a descriptive `User-Agent` with contact details. Pass the
+  [request gateway](../../../../docs/gateway.md) `fetch` to `createWikidataAwardLookup`. The gateway sends the
+  user's contact details, and the lookup sets no `User-Agent` of its own.
+- The gateway runs queries one at a time, with a 1 second gap, and gives each query 65 seconds after it leaves the
+  queue. The service stops any query after 60 seconds.
+- The service throttles heavy clients with HTTP 429 and `Retry-After`. The lookup asks the gateway to send a
+  limited query once more (`retryOnRateLimit`), because queries only read. If the wait is over 60 seconds, or the
+  second try also gets a 429, the lookup reports a `ProviderError` that says how long to wait.
 - Don't use the MediaWiki Action API (`www.wikidata.org/w/api.php`) for this; it is throttled separately and
   answered our test searches with "too many requests". Everything here goes through the query service.
-- Results are not cached yet. If lookups repeat, add a cache (tier 1) before adding more queries.
+- The gateway keeps each successful answer for 7 days, so a repeat query makes no request.
 
 ## Data model
 

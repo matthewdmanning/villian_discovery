@@ -27,6 +27,7 @@ Agent context: specs, configs, preferences and rules for this repo.
 
 - The `award-sources` skill (`.agents/skills/award-sources/`) is the single source of truth for award sources: access, data models, matching, quirks and how to add a source. Update it with any change to a source.
 - Prefer, in order: downloaded or cached files, open APIs, rate-limited APIs, scraping. Online sources answer each lookup with a few targeted queries; never harvest a dataset through an API.
+- Online sources call their host through the request gateway (`src/shared/gateway/`, documented in [docs/gateway.md](gateway.md)). Add a host policy there before a new connector calls a new host.
 
 ## Web UI (`ui/`)
 
