@@ -2,4 +2,5 @@
 
 - **Endpoint:** `GET https://thunder.api.overdrive.com/v2/libraries/{library_key}/media`.
 - **Use:** Search a library catalog for titles and formats.
+- **Quota:** None published on the linked page; this Thunder route is undocumented.
 - **Documentation:** [OverDrive Discovery APIs](https://developer.overdrive.com/api-docs/discovery-apis) (general; this Thunder URL is not documented there).
