@@ -1,0 +1,5 @@
+# Libby Sentry Loan
+
+- **Endpoint:** `POST https://sentry.libbyapp.com/card/{card_id}/loan/{title_id}`.
+- **Use:** Borrow a title on a card.
+- **Documentation:** No public endpoint contract; observed in the provider’s web app or its export flow.
