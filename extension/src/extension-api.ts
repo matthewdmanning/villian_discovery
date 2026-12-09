@@ -211,6 +211,7 @@ export const extensionApi: LibraryApi = {
   },
   tags: cachedRead(reads, "tags", tags),
   lookupIsbn: cachedRead(reads, "lookupIsbn", (isbn: string) => bookMetadata.byIsbn(isbn)),
+  resolveIsbn: cachedRead(reads, "resolveIsbn", (isbn: string) => bookMetadata.resolveIsbn(isbn)),
   listAvailability: cachedRead(reads, "listAvailability", async (titleId: string) => {
     const client = await libbyClient();
     if (!client) throw new Error(libbyProblem() || "Connect Libby first");

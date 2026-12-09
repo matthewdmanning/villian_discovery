@@ -25,6 +25,18 @@ describe("ISBN lookup message", () => {
 
   it("explains an unknown ISBN and a book with no author to match tagged books against", () => {
     expect(isbnLookupMessage("9780000000002", null)).toBe("No book metadata found for this ISBN.");
+    expect(isbnLookupMessage("9780000000002", null, 2)).toBe(
+      "No exact ISBN match for 9780000000002. The possible results below may be other editions.",
+    );
+    expect(
+      isbnLookupMessage("9780000000002", null, 0, {
+        title: "Piranesi",
+        authors: ["Susanna Clarke"],
+        source: "open-library",
+      }),
+    ).toBe(
+      "No exact ISBN match. Open Library lists ISBN 9780000000002 under the work Piranesi by Susanna Clarke; it may be another edition.",
+    );
     expect(isbnLookupMessage("9781635575637", { ...piranesi, authors: [] })).toBe(
       "The ISBN lookup returned no author to match against tagged books.",
     );

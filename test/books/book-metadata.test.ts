@@ -116,6 +116,47 @@ describe("Open Library", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it("searches ISBN fallback candidates with the documented work search query and configured cap", async () => {
+    const fetch = fetchOf({
+      docs: [
+        {
+          key: "/works/OL123W",
+          title: "Project Hail Mary",
+          author_name: ["Andy Weir"],
+          isbn: [ISBN13, "9780593395561"],
+        },
+        { title: "Other edition", isbn: ["9780593395561"] },
+      ],
+    });
+    const candidates = await createOpenLibrarySource({ fetch }).searchByIsbn!(ISBN13, 1);
+
+    expect(String(urlOf(fetch))).toBe(
+      "https://openlibrary.org/search.json?isbn=9780593135204&limit=1&fields=key%2Ctitle%2Cauthor_name%2Cisbn%2Cpublisher%2Cfirst_publish_year",
+    );
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0]).toMatchObject({
+      title: "Project Hail Mary",
+      workId: "/works/OL123W",
+      isbns: [ISBN13, "9780593395561"],
+    });
+  });
+
+  it("keeps the queried ISBN when a work has more than forty identifiers", async () => {
+    const isbn13 = (index: number) => {
+      const body = `9780000000${String(index).padStart(2, "0")}`;
+      const sum = [...body].reduce((total, digit, position) => total + Number(digit) * (position % 2 ? 3 : 1), 0);
+      return `${body}${(10 - (sum % 10)) % 10}`;
+    };
+    const queried = isbn13(49);
+    const fetch = fetchOf({
+      docs: [{ key: "/works/OL49W", title: "Large Work", isbn: Array.from({ length: 50 }, (_, i) => isbn13(i)) }],
+    });
+    const [candidate] = await createOpenLibrarySource({ fetch }).searchByIsbn!(queried, 5);
+    expect(candidate!.isbns).toHaveLength(40);
+    expect(candidate!.isbns[0]).toBe(queried);
+    expect(candidate!.isbns).toContain(queried);
+  });
+
   it("lists every edition of the looked-up ISBN's work, with formats", async () => {
     const fetch = fetchOf(
       { key: "/books/OL1M", works: [{ key: "/works/OL1W" }] },
@@ -175,6 +216,20 @@ describe("Google Books", () => {
     const source = createGoogleBooksSource({ fetch });
     await expect(source.byIsbn(ISBN13)).resolves.toMatchObject({ title: "With author" });
     await expect(source.byIsbn(ISBN13)).resolves.toBeNull();
+  });
+
+  it("returns a capped list of possible volumes from the documented ISBN query", async () => {
+    const fetch = fetchOf({
+      totalItems: 6,
+      items: Array.from({ length: 6 }, (_, index) =>
+        googleVolume(`97805933955${index}1`, { title: `Candidate ${index}` }),
+      ),
+    });
+    const candidates = await createGoogleBooksSource({ fetch }).searchByIsbn!(ISBN13, 3);
+
+    expect(urlOf(fetch).searchParams.get("q")).toBe(`isbn:${ISBN13}`);
+    expect(urlOf(fetch).searchParams.get("maxResults")).toBe("3");
+    expect(candidates).toHaveLength(3);
   });
 
   it("lists a volume's own ISBNs as its editions, having no work grouping", async () => {
@@ -251,7 +306,97 @@ describe("combined metadata", () => {
     expect(unused.byIsbn).not.toHaveBeenCalled();
   });
 
-  it("takes editions from the first source that answers", async () => {
+  it("searches fallback providers only after exact lookup misses and keeps search results unconfirmed", async () => {
+    const candidate = record({ workId: "/works/OL123W", isbns: [ISBN13, "9780593395561"] });
+    const exact = source({
+      byIsbn: vi.fn(async () => record()),
+      searchByIsbn: vi.fn(async () => [candidate]),
+    });
+    await expect(createBookMetadata([exact]).resolveIsbn(ISBN13)).resolves.toEqual({
+      exact: record(),
+      work: null,
+      suggestions: [],
+    });
+    expect(exact.searchByIsbn).not.toHaveBeenCalled();
+
+    const miss = source({
+      searchByIsbn: vi.fn(async (_isbn: string, limit: number) => [
+        candidate,
+        ...Array.from({ length: limit + 2 }, (_, i) =>
+          record({ title: `Suggestion ${i}`, isbns: [`97805933955${i}1`] }),
+        ),
+      ]),
+    });
+    const resolution = await createBookMetadata([miss], { searchLimit: 2 }).resolveIsbn(ISBN13);
+    expect(miss.searchByIsbn).toHaveBeenCalledExactlyOnceWith(ISBN13, 2);
+    expect(resolution).toMatchObject({ exact: null, work: candidate });
+    expect(resolution.suggestions).toHaveLength(1);
+    expect(resolution.suggestions[0]!.isbns).not.toContain(ISBN13);
+    expect(resolution.work!.isbns).toContain(ISBN13);
+  });
+
+  it("accepts a unique work-level ISBN result without claiming an exact edition, and leaves ambiguous works unselected", async () => {
+    const first = record({ workId: "/works/OL123W", isbns: [ISBN13, "9780593395561"] });
+    const unique = source({ searchByIsbn: vi.fn(async () => [first]) });
+    await expect(createBookMetadata([unique]).resolveIsbn(ISBN13)).resolves.toEqual({
+      exact: null,
+      work: first,
+      suggestions: [],
+    });
+
+    const second = record({
+      workId: "/works/OL456W",
+      title: "Project Hail Mary: Another Work",
+      isbns: [ISBN13, "9780593135211"],
+    });
+    const ambiguous = source({ searchByIsbn: vi.fn(async () => [first, second]) });
+    const result = await createBookMetadata([ambiguous]).resolveIsbn(ISBN13);
+    expect(result.exact).toBeNull();
+    expect(result.work).toBeNull();
+    expect(result.suggestions).toHaveLength(2);
+  });
+
+  it("confirms an exact edition from Google volume identifiers returned by fallback search", async () => {
+    const exactVolume = record({ source: "google-books", isbns: [ISBN13] });
+    const google = source({ id: "google-books", searchByIsbn: vi.fn(async () => [exactVolume]) });
+
+    await expect(createBookMetadata([google]).resolveIsbn(ISBN13)).resolves.toEqual({
+      exact: exactVolume,
+      work: null,
+      suggestions: [],
+    });
+  });
+
+  it("runs fallback search when every exact lookup fails", async () => {
+    const work = record({ workId: "/works/OL123W", isbns: [ISBN13, "9780593395561"] });
+    const failing = source({
+      byIsbn: vi.fn(async () => {
+        throw new Error("Open Library and Google Books are unavailable.");
+      }),
+      searchByIsbn: vi.fn(async () => [work]),
+    });
+
+    await expect(createBookMetadata([failing]).resolveIsbn(ISBN13)).resolves.toEqual({
+      exact: null,
+      work,
+      suggestions: [],
+    });
+    expect(failing.searchByIsbn).toHaveBeenCalledExactlyOnceWith(ISBN13, 5);
+  });
+
+  it("defaults the fallback suggestion limit to five", async () => {
+    const searchByIsbn = vi.fn(async (_isbn: string, limit: number) =>
+      Array.from({ length: limit + 1 }, (_, index) =>
+        record({ title: `Suggestion ${index}`, isbns: [`97805933955${index}1`] }),
+      ),
+    );
+    const resolution = await createBookMetadata([source({ searchByIsbn })]).resolveIsbn(ISBN13);
+
+    expect(searchByIsbn).toHaveBeenCalledExactlyOnceWith(ISBN13, 5);
+    expect(resolution.suggestions).toHaveLength(5);
+  });
+
+  it("merges edition records from each source that answers", async () => {
     const audio = { isbn: "9780593395561", format: "audiobook" as const };
     const first = source({
       editions: vi.fn(async () => {
@@ -261,10 +406,20 @@ describe("combined metadata", () => {
     const second = source({ id: "google-books", editions: vi.fn(async () => [{ isbn: ISBN13 }, audio]) });
     await expect(createBookMetadata([first, second]).editions(ISBN10)).resolves.toEqual([{ isbn: ISBN13 }, audio]);
     expect(first.editions).toHaveBeenCalledWith(ISBN13);
-    const answered = source({ editions: vi.fn(async () => [audio]) });
-    const unused = source();
-    await createBookMetadata([answered, unused]).editions(ISBN13);
-    expect(unused.editions).not.toHaveBeenCalled();
+    const incomplete = source({ editions: vi.fn(async () => [{ isbn: ISBN13 }]) });
+    const supplement = source({ id: "google-books", editions: vi.fn(async () => [{ isbn: ISBN10 }, audio]) });
+    await expect(createBookMetadata([incomplete, supplement]).editions(ISBN13)).resolves.toEqual([
+      { isbn: ISBN13 },
+      audio,
+    ]);
+    expect(supplement.editions).toHaveBeenCalledWith(ISBN13);
+
+    const firstFormat = source({ editions: vi.fn(async () => [{ isbn: ISBN13, format: "ebook" as const }]) });
+    const conflict = source({
+      id: "google-books",
+      editions: vi.fn(async () => [{ isbn: ISBN13, format: "print" as const }]),
+    });
+    await expect(createBookMetadata([firstFormat, conflict]).editions(ISBN13)).resolves.toEqual([{ isbn: ISBN13 }]);
     await expect(createBookMetadata([first, first]).editions(ISBN13)).rejects.toThrow("could not be reached");
   });
 

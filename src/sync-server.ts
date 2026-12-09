@@ -62,7 +62,11 @@ const config = parseConfig(mergeConfig(configFromEnv()));
 const logger = createLogger(config.logLevel);
 const http = { ...config.http, logger };
 const googleApiKey = process.env.GOOGLE_BOOKS_API_KEY?.trim();
-const bookMetadata = createBookMetadata([], googleApiKey ? { googleApiKey } : {});
+const metadataSearchLimit = process.env.BOOK_METADATA_SEARCH_LIMIT?.trim();
+const bookMetadata = createBookMetadata([], {
+  ...(googleApiKey ? { googleApiKey } : {}),
+  ...(metadataSearchLimit ? { searchLimit: Number(metadataSearchLimit) } : {}),
+});
 const bookRoutes = createBookRoutes(bookSourcesFromEnv(process.env, (message) => logger.warn(message)));
 const publicCatalog = new ThunderClient({
   ...http,
@@ -221,6 +225,11 @@ const apiRoutes: Record<string, Handler> = {
     const isbn = (input as { isbn?: unknown } | null)?.isbn;
     if (typeof isbn !== "string") throw new Error("Enter a valid ISBN-10 or ISBN-13.");
     return bookMetadata.byIsbn(isbn);
+  },
+  "POST /api/isbn/resolve": async (input) => {
+    const isbn = (input as { isbn?: unknown } | null)?.isbn;
+    if (typeof isbn !== "string") throw new Error("Enter a valid ISBN-10 or ISBN-13.");
+    return bookMetadata.resolveIsbn(isbn);
   },
   ...bookRoutes,
   "POST /api/search": async (input) => {

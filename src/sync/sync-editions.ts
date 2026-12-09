@@ -1,7 +1,7 @@
 import type { BookMetadataSource } from "../books/book-metadata.js";
 import { isbn13 } from "../borrow/matcher.js";
 import { LOOKUP_CONCURRENCY, mapLimit } from "../shared/map-limit.js";
-import { type BookSnapshot, formatsCompatible } from "./sync.js";
+import type { BookSnapshot } from "./sync.js";
 
 /** Use this function to normalize an edition ISBN-10 or ISBN-13 to ISBN-13 before exact edition matching; unlike `normalizeIsbn` in `borrow/input`, it does not keep ISBN-10 form. */
 export function editionIsbn(isbn?: string): string | undefined {
@@ -13,9 +13,9 @@ export const EDITION_WORK_PREFIX = "editions:";
 
 /**
  * Check Libby loans against Fable books through public edition data. When a loan's ISBN differs from every
- * Fable ISBN, look up the editions of the loan's work. If exactly one format-compatible Fable book carries one
- * of those edition ISBNs, it is the same book in another edition: both get one shared `workId`, so sync matches
- * them by verified identity rather than by title. Ambiguous or failed lookups change nothing.
+ * Fable ISBN, look up the editions of the loan's work. If exactly one Fable book carries an ISBN in that work's
+ * edition list, both get one shared `workId`. This verifies work identity across editions; each book keeps its
+ * own ISBN and format, which remain separate edition evidence. Ambiguous or failed lookups change nothing.
  * Mutates and returns `snapshots`. Sends only the loans' ISBNs to the metadata services.
  */
 export async function linkEditions(
@@ -37,8 +37,8 @@ export async function linkEditions(
     const editions = await metadata.editions(isbn).catch(() => []);
     const candidates = new Set(
       editions
-        .flatMap((edition) => fableByIsbn.get(edition.isbn) ?? [])
-        .filter((fable) => !fable.workId && formatsCompatible(book.format, fable.format)),
+        .flatMap((edition) => fableByIsbn.get(editionIsbn(edition.isbn) ?? "") ?? [])
+        .filter((fable) => !fable.workId),
     );
     return { book, isbn, candidates: [...candidates] };
   });

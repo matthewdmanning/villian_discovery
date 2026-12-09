@@ -44,6 +44,7 @@ export const liveApi: LibraryApi = {
   pastCheckouts: () => call("GET", "past-checkouts"),
   listAvailability: (titleId) => call("POST", "lists/availability", { titleId }),
   lookupIsbn: (isbn) => call("POST", "isbn", { isbn }),
+  resolveIsbn: (isbn) => call("POST", "isbn/resolve", { isbn }),
   search: (book, config) => call("POST", "search", { book, config }),
   run: (books, config) => call("POST", "run", { books, config }, false),
   previewSync: (options) => call("POST", "sync/preview", options ?? {}),

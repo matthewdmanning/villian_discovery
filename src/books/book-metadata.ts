@@ -1,8 +1,7 @@
 /**
  * Public book metadata for books that Libby or Fable already returned: one interface, `BookMetadataSource`,
- * with an Open Library and a Google Books implementation, and a combined source that falls back between them.
- * It resolves and checks ISBNs; it is not a search engine. Requests send only the ISBN being checked, with no
- * cookies or referrer.
+ * with Open Library and Google Books implementations. It resolves exact ISBNs and can return fallback search
+ * suggestions when exact lookup misses. Requests send only the ISBN being checked, with no cookies or referrer.
  */
 import { z } from "zod";
 import { normalizeIsbn } from "../borrow/input.js";
@@ -26,6 +25,8 @@ export interface BookRecord {
   coverUrl?: string;
   /** The service's own page for the book. */
   infoUrl?: string;
+  /** Provider-specific work identity, when a search result is a work rather than an edition. */
+  workId?: string;
   source: BookMetadataSourceId;
 }
 
@@ -46,6 +47,22 @@ export interface BookMetadataSource {
    * same book in different editions. Only the looked-up edition when the service has no work grouping.
    */
   editions(isbn: string): Promise<Edition[]>;
+  /** Search results are candidates only; search identifiers alone do not prove an exact edition match. */
+  searchByIsbn?(isbn: string, limit: number): Promise<BookRecord[]>;
+}
+
+export interface IsbnResolution {
+  /** A record carrying the requested ISBN, or null when no provider confirms it. */
+  exact: BookRecord | null;
+  /** A unique Open Library work whose ISBN list includes the request; this does not confirm the edition. */
+  work: BookRecord | null;
+  /** Search candidates that may describe another edition or a work containing multiple editions. */
+  suggestions: BookRecord[];
+}
+
+export interface BookMetadataResolver extends BookMetadataSource {
+  searchByIsbn(isbn: string): Promise<BookRecord[]>;
+  resolveIsbn(isbn: string): Promise<IsbnResolution>;
 }
 
 /** Resolve one ISBN to its book; the shape `LibraryApi.lookupIsbn` exposes to the UI. */
@@ -56,11 +73,15 @@ export interface BookMetadataOptions {
   timeoutMs?: number;
   /** Optional Google Books API key; without one, Google's shared keyless quota applies. */
   googleApiKey?: string;
+  /** Maximum fallback ISBN search suggestions. Defaults to five; provider page sizes support values up to 40. */
+  searchLimit?: number;
 }
 
 const MAX_ISBNS = 40;
 const MAX_EDITIONS = 500;
 const CACHED_ISBNS = 500;
+const DEFAULT_SEARCH_LIMIT = 5;
+const MAX_SEARCH_LIMIT = 40;
 
 const nonempty = z.string().trim().min(1);
 const named = z.object({ name: nonempty });
@@ -87,6 +108,23 @@ const openLibraryEditions = z.object({
         isbn_13: z.array(z.string()).optional(),
         isbn_10: z.array(z.string()).optional(),
         physical_format: z.string().optional(),
+      }),
+    )
+    .default([]),
+});
+const openLibrarySearchResults = z.object({
+  docs: z
+    .array(
+      z.object({
+        title: nonempty,
+        key: z
+          .string()
+          .regex(/^\/works\/OL\d+W$/)
+          .optional(),
+        author_name: z.array(nonempty).optional(),
+        isbn: z.array(z.string()).optional(),
+        publisher: z.array(nonempty).optional(),
+        first_publish_year: z.number().int().optional(),
       }),
     )
     .default([]),
@@ -211,6 +249,28 @@ export function createOpenLibrarySource(options: BookMetadataOptions = {}): Book
         source: "open-library" as const,
       });
     },
+    async searchByIsbn(value, limit) {
+      const { canonical } = requireIsbn(value);
+      const url = new URL("https://openlibrary.org/search.json");
+      url.search = new URLSearchParams({
+        isbn: canonical,
+        limit: String(limit),
+        fields: "key,title,author_name,isbn,publisher,first_publish_year",
+      }).toString();
+      const response = openLibrarySearchResults.safeParse(await getJson(url, service, options));
+      if (!response.success) throw new Error(`${service} returned invalid search data.`);
+      return response.data.docs.slice(0, limit).map((book) =>
+        stripUndefined({
+          title: book.title,
+          authors: book.author_name ?? [],
+          isbns: isbnList(book.isbn ?? [], canonical),
+          publisher: book.publisher?.[0],
+          publishedDate: book.first_publish_year ? String(book.first_publish_year) : undefined,
+          workId: book.key,
+          source: "open-library" as const,
+        }),
+      );
+    },
     async editions(value) {
       const { canonical } = requireIsbn(value);
       // The edition record names its work; the work lists every edition with its ISBNs and format.
@@ -284,6 +344,10 @@ export function createGoogleBooksSource(options: BookMetadataOptions = {}): Book
   return {
     id: "google-books",
     byIsbn,
+    async searchByIsbn(value, limit) {
+      const { isbn } = requireIsbn(value);
+      return (await volumes(`isbn:${isbn}`, limit)).slice(0, limit);
+    },
     async editions(value) {
       // Google Books has no work grouping: a volume lists only its own ISBN-10 and ISBN-13.
       const { canonical } = requireIsbn(value);
@@ -294,17 +358,52 @@ export function createGoogleBooksSource(options: BookMetadataOptions = {}): Book
 
 /**
  * Combine sources, in order (default: Open Library, then Google Books). An ISBN lookup tries each until one
- * names an author, falling back to an authorless result, and fails only when no source answered. Editions come
- * from the first source that answers, so Google Books, which has no work grouping, is asked only when Open
- * Library fails. Successful answers are cached per ISBN.
+ * names an author, falling back to an authorless result, and fails only when no source answered. Edition records
+ * from every answering source are merged; this lets a later source supplement an incomplete first response.
+ * Google Books only identifies ISBNs carried by one volume and does not provide work grouping. Successful answers
+ * are cached per ISBN.
  */
 export function createBookMetadata(
   sources: readonly BookMetadataSource[] = [],
   options: BookMetadataOptions = {},
-): BookMetadataSource {
+): BookMetadataResolver {
   const chain = sources.length ? sources : [createOpenLibrarySource(options), createGoogleBooksSource(options)];
+  const searchLimit = options.searchLimit ?? DEFAULT_SEARCH_LIMIT;
+  if (!Number.isInteger(searchLimit) || searchLimit < 1 || searchLimit > MAX_SEARCH_LIMIT)
+    throw new Error(`Book metadata search limit must be 1–${MAX_SEARCH_LIMIT}.`);
   const books = boundedCache<BookRecord | null>();
   const editionLists = boundedCache<Edition[]>();
+  const searchLists = boundedCache<BookRecord[]>();
+  const collectFallbacks = async (canonical: string): Promise<BookRecord[]> =>
+    searchLists(canonical, async () => {
+      const errors: string[] = [];
+      const candidates: BookRecord[] = [];
+      const seen = new Set<string>();
+      for (const source of chain) {
+        if (!source.searchByIsbn) continue;
+        try {
+          const results = await source.searchByIsbn(canonical, searchLimit);
+          for (const candidate of results) {
+            const identity = candidate.workId
+              ? `work:${candidate.workId}`
+              : candidate.isbns
+                  .map(canonicalIsbn)
+                  .filter((identifier): identifier is string => Boolean(identifier))
+                  .sort()
+                  .join(",") ||
+                `${candidate.title.toLocaleLowerCase()}|${candidate.authors.join(",").toLocaleLowerCase()}`;
+            const sourceIdentity = `${candidate.source}|${identity}`;
+            if (seen.has(sourceIdentity)) continue;
+            seen.add(sourceIdentity);
+            candidates.push(candidate);
+          }
+        } catch (error) {
+          errors.push(errorMessage(error));
+        }
+      }
+      if (!candidates.length && errors.length) throw new Error(errors.join(" "));
+      return candidates;
+    });
   return {
     id: "combined",
     async byIsbn(isbn) {
@@ -330,15 +429,75 @@ export function createBookMetadata(
       const { canonical } = requireIsbn(isbn);
       return editionLists(canonical, async () => {
         const errors: string[] = [];
+        const editions = new Map<string, Edition>([[canonical, { isbn: canonical }]]);
+        const conflictedFormats = new Set<string>();
+        let answered = false;
         for (const source of chain) {
           try {
-            return await source.editions(canonical);
+            const result = await source.editions(canonical);
+            answered = true;
+            for (const edition of result) {
+              const normalized = canonicalIsbn(edition.isbn);
+              if (!normalized) continue;
+              const current = editions.get(normalized);
+              const currentFormat = conflictedFormats.has(normalized) ? undefined : current?.format;
+              if (currentFormat && edition.format && currentFormat !== edition.format) {
+                conflictedFormats.add(normalized);
+                editions.set(normalized, { isbn: normalized });
+              } else if (!currentFormat && edition.format && !conflictedFormats.has(normalized)) {
+                editions.set(normalized, { isbn: normalized, format: edition.format });
+              } else if (!current) {
+                editions.set(normalized, { isbn: normalized, ...(edition.format ? { format: edition.format } : {}) });
+              }
+            }
           } catch (error) {
             errors.push(errorMessage(error));
           }
         }
-        throw new Error(errors.join(" "));
+        if (!answered) throw new Error(errors.join(" "));
+        return [...editions.values()];
       });
+    },
+    async searchByIsbn(isbn) {
+      const { canonical } = requireIsbn(isbn);
+      return (await collectFallbacks(canonical)).slice(0, searchLimit);
+    },
+    async resolveIsbn(isbn) {
+      const { canonical } = requireIsbn(isbn);
+      let exact: BookRecord | null = null;
+      let exactError: unknown;
+      try {
+        exact = await this.byIsbn(canonical);
+      } catch (error) {
+        exactError = error;
+      }
+      if (exact) return { exact, work: null, suggestions: [] };
+      try {
+        const candidates = await collectFallbacks(canonical);
+        if (!candidates.length && exactError) throw exactError;
+        const exactFallback = candidates.find(
+          (candidate) =>
+            candidate.source === "google-books" &&
+            candidate.isbns.some((identifier) => canonicalIsbn(identifier) === canonical),
+        );
+        if (exactFallback) return { exact: exactFallback, work: null, suggestions: [] };
+        const workMatches = candidates.filter(
+          (candidate) =>
+            candidate.source === "open-library" &&
+            Boolean(candidate.workId) &&
+            candidate.isbns.some((identifier) => canonicalIsbn(identifier) === canonical),
+        );
+        const workIds = new Set(workMatches.map((candidate) => candidate.workId));
+        const work = workIds.size === 1 ? workMatches[0]! : null;
+        const suggestions = candidates
+          .filter((candidate) => candidate !== work)
+          .slice(0, Math.max(0, searchLimit - (work ? 1 : 0)));
+        return { exact: null, work, suggestions };
+      } catch (error) {
+        if (exactError && error === exactError) throw error;
+        if (exactError) throw new Error(`${errorMessage(exactError)} ${errorMessage(error)}`);
+        throw error;
+      }
     },
   };
 }

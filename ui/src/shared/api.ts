@@ -1,4 +1,4 @@
-import type { IsbnLookup } from "../../../src/books/book-metadata.js";
+import type { IsbnLookup, IsbnResolution } from "../../../src/books/book-metadata.js";
 import type { BookRequest } from "../../../src/borrow/input.js";
 import type { BookResult, ResultStatus } from "../../../src/borrow/runner.js";
 import { Runner, selectCards } from "../../../src/borrow/runner.js";
@@ -40,6 +40,7 @@ export interface LibraryApi {
   pastCheckouts(): Promise<PastCheckouts>;
   listAvailability(titleId: string): Promise<ListLibraryAvailability[]>;
   lookupIsbn: IsbnLookup;
+  resolveIsbn(isbn: string): Promise<IsbnResolution>;
   search(book: BookRequest, config: Config): Promise<Match[]>;
   run(books: BookRequest[], config: Config): Promise<BookResult[]>;
   previewSync(options?: SyncPreviewOptions): Promise<SyncPlan>;
@@ -187,6 +188,28 @@ export const demoApi: LibraryApi = {
     return isbn === "9781635575637" || isbn === "163557563X"
       ? { title: "Piranesi", authors: ["Susanna Clarke"], isbns: ["9781635575637"], source: "open-library" }
       : null;
+  },
+  async resolveIsbn(isbn) {
+    await wait(250);
+    const exact =
+      isbn === "9781635575637" || isbn === "163557563X"
+        ? { title: "Piranesi", authors: ["Susanna Clarke"], isbns: ["9781635575637"], source: "open-library" as const }
+        : null;
+    return {
+      exact,
+      work: null,
+      suggestions:
+        !exact && isbn === "9780593135204"
+          ? [
+              {
+                title: "Project Hail Mary",
+                authors: ["Andy Weir"],
+                isbns: ["9780593395561"],
+                source: "google-books",
+              },
+            ]
+          : [],
+    };
   },
   async listAvailability(titleId) {
     await wait(250);

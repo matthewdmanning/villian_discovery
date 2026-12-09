@@ -379,24 +379,24 @@ Dependencies: `historySchema`, `SyncPlan`, `SyncApplyReport`.
 
 ## `BookMetadataSource` - src/books/book-metadata.ts
 
-The common interface for public book metadata about books that Libby or Fable return; not a search engine. `byIsbn` resolves an ISBN-10 or ISBN-13 to its edition (title, subtitle, authors, edition ISBNs, publisher, date, pages, language, description, cover and page link), or null when unknown. `editions` lists every known edition of the same work, with formats when known, so two ISBNs can be checked as one book.
+The common interface for public book metadata about books that Libby or Fable return. `byIsbn` resolves an ISBN-10 or ISBN-13 to an exact edition or null; `editions` lists every known edition of the same work. `searchByIsbn` returns fallback candidates only. `resolveIsbn` tries exact lookup first; after a miss, a Google Books volume listing the queried ISBN can establish an exact match, while a unique Open Library work listing the ISBN is work-level evidence, not an exact edition. Other results remain suggestions. Open Library search is work-level and Google Books search may return near matches, so the ISBN identifier on the returned record must be checked.
 Implementations: `createOpenLibrarySource`, `createGoogleBooksSource`, and the combined `createBookMetadata`.
 
 ## `createOpenLibrarySource` - src/books/book-metadata.ts
 
-Use this function to read Open Library: `byIsbn` through `/api/books` (`jscmd=data`); `editions` through `/isbn/{isbn}.json` (the edition's work) and `/works/{id}/editions.json`, with formats from `physical_format`.
+Use this function to read Open Library: `byIsbn` through `/api/books` (`jscmd=data`); `editions` through `/isbn/{isbn}.json` (the edition's work) and `/works/{id}/editions.json`, with formats from `physical_format`; fallback suggestions through [`/search.json?isbn=...`](https://openlibrary.org/dev/docs/api/search) (work-level results that may list several editions).
 Inputs: `options` - optional `fetch` and `timeoutMs`.
 Dependencies: `getJson`, `canonicalIsbn`, `isbnList`, `editionFormat`, `zod` schemas.
 
 ## `createGoogleBooksSource` - src/books/book-metadata.ts
 
-Use this function to read Google Books volumes: `byIsbn` through `q=isbn:`, keeping only volumes that carry that exact edition. Google has no work grouping, so `editions` lists only the volume's own ISBNs.
+Use this function to read Google Books volumes: `byIsbn` through `q=isbn:`, keeping only volumes that carry that exact edition; fallback search returns possible volume results from the same ISBN query. Google has no work grouping, so `editions` lists only the volume's own ISBNs. See the [official Volumes list documentation](https://developers.google.com/books/docs/v1/reference/volumes/list).
 Inputs: `options` - optional `fetch`, `timeoutMs` and `googleApiKey`.
 Dependencies: `getJson`, `canonicalIsbn`, `isbnList`, `zod` schemas.
 
 ## `createBookMetadata` - src/books/book-metadata.ts
 
-Use this function to combine sources in order (default: Open Library, then Google Books). `byIsbn` returns the first result that names an author, else an authorless one, and fails only when no source answered. `editions` returns the first source's answer, so Google is asked only when Open Library fails. Answers are cached per ISBN (up to 500); failures are not.
+Use this function to combine sources in order (default: Open Library, then Google Books). `byIsbn` returns the first result that names an author, else an authorless one. `resolveIsbn` falls back to provider search only after exact lookup misses or fails. One Open Library work result listing the requested ISBN is work-level evidence; it can support title-and-author matching but does not assert edition identity. The default candidate cap is five; `BookMetadataOptions.searchLimit` or the local server's `BOOK_METADATA_SEARCH_LIMIT` environment variable configures a cap from 1 to 40. `editions` merges ISBN and format records from every source that answers. If sources disagree about an edition's format, its format is left unknown. Google Books only reports identifiers on one volume; it does not group editions by work. Answers are cached per ISBN (up to 500); failures are not.
 Inputs: `sources` - sources to combine; `options` - used to build the default sources.
 Dependencies: `createOpenLibrarySource`, `createGoogleBooksSource`, `boundedCache`.
 
@@ -408,7 +408,7 @@ Dependencies: none.
 
 ## `linkEditions` - src/sync/sync-editions.ts
 
-Use this function to check Libby loans against Fable books by edition. For a loan whose ISBN matches no Fable ISBN, it asks `editions`; if exactly one format-compatible Fable book, claimed by no other loan, carries one of those ISBNs, both get the work ID `editions:{loan ISBN}`. Ambiguous or failed checks change nothing.
+Use this function to check Libby loans against Fable books by work. For a loan whose ISBN matches no Fable ISBN, it asks `editions`; if exactly one Fable book, claimed by no other loan, carries an ISBN listed under the same work, both get the work ID `editions:{loan ISBN}` regardless of format. Their ISBN and format fields remain unchanged so downstream matching can keep editions distinct. Ambiguous or failed checks change nothing.
 Inputs: `snapshots` - both providers' books, mutated; `metadata` - a `BookMetadataSource`.
 Dependencies: `isbn13`, `formatsCompatible`, `mapLimit`.
 

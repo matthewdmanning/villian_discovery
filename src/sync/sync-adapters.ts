@@ -263,6 +263,8 @@ async function searchFableBooks(
     );
     if (sameIsbn) exactIsbns.add(candidate.id);
     if (
+      !isbn &&
+      !candidateIsbn &&
       fullTitle &&
       book.format === format &&
       normalizeTitle(candidate.title, false) === fullTitle &&
