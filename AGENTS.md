@@ -3,7 +3,7 @@
 ## Project Structure
 
 - The code is organized by feature, not by layer. Put new code in the feature it serves; code used by two or more features goes in `shared/`.
-- `src/` holds the entry points (`cli.ts`, `index.ts`, `sync-server.ts`) and one folder per feature: `libby/` (client, auth, shelf, lists, tags), `borrow/` (CLI planner, runner, matcher, input), `books/` (metadata, ratings, recommendations, Recombee), `sync/`, `reviews/`, `discovery/`, and `shared/` (errors, HTTP, logger, types, utilities).
+- `src/` holds the entry points (`cli.ts`, `index.ts`, `sync-server.ts`) and one folder per feature: `libby/` (client, auth, shelf, lists, tags), `borrow/` (CLI planner, runner, matcher, input), `books/` (metadata, ratings, recommendations, Recombee), `awards/` (literary award sources, stages, search), `sync/`, `reviews/`, `discovery/`, and `shared/` (errors, HTTP, logger, types, utilities).
 - `test/` mirrors those folders (`test/<feature>/`), plus `test/ui/`, `test/extension/` and `test/tooling/`; shared fixtures live in `test/fixtures.ts`.
 - `ui/` is the web interface, and `extension/` is the browser extension. Each has its own package scripts and lockfile. `ui/src/` has `app/` (shell, store, theme), `features/<feature>/` (screens, components and hooks for one feature), `shared/` and `shims/`.
 - `scripts/` holds smoke checks and repository tooling. `docs/`, `examples/`, and `fable-lists/` contain documentation, sample inputs, and list data.

@@ -44,6 +44,7 @@ libby-shelf run -b "Dune by Frank Herbert" -a hold --placement all
 cat list.txt | libby-shelf run - -o ndjson
 libby-shelf config                                  # effective merged config
 libby-shelf schema > libby.config.schema.json       # JSON Schema for editor completion
+libby-shelf awards --wikidata --title "shuggie bain"   # literary awards for a book
 ```
 
 Exit codes: `0` ok · `1` some books errored · `2` fatal (config, auth, input).
@@ -173,6 +174,19 @@ Create a **Ranked List, Items to Item** scenario in the Recombee Admin UI and se
 `createBookRecommendationSocket` connects Big Book's Similar Books and Recombee's Items to Item recommendations behind one ISBN-based interface. `POST /api/recommendations` accepts `{"isbn":"9780593135204","count":10}` and an optional real `userId` for Recombee personalization. It returns an array of source-attributed results, one per available provider. `BIG_BOOK_API_KEY` enables Big Book recommendations. The server passes one `createBigBookClient` to both Big Book sources, so a book's ratings and recommendations share a single ISBN search, reused for an hour; failed searches are not reused. The Recombee settings above enable its recommendations. At least one provider must be configured. If Recombee settings are present without `RECOMBEE_ENABLED=true`, only one Recombee credential is set, or `RECOMBEE_SCENARIO` is missing, the server logs a warning and starts without that part of Recombee.
 
 Each result has the input `isbn`, a provider-specific source `itemId`, and related `items`. Big Book returns titles and cover URLs, but its similar-book response does not include ISBNs. Recombee returns catalog item IDs and any available `title` and `isbn` properties. Only Recombee results have a `recommId`; keep it if you later record an interaction from a recommendation. Without `userId`, Recombee receives `null` for a non-personalized request. See the [Big Book Similar Books docs](https://bigbookapi.com/docs/) and [Recombee recommendations docs](https://docs.recombee.com/api/recommendations).
+
+### Literary awards
+
+`libby-shelf awards` lists a book's literary awards, or searches an award by stage (winner, shortlist, longlist, nominee) and year. It reads two sources: Wikidata, queried on demand with no key, and LibraryThing's Awards feed, read from files you download (LibraryThing emails approved users the location and password).
+
+```sh
+libby-shelf awards --wikidata --title "never let me go" --author "Ishiguro, Kazuo"
+libby-shelf awards --wikidata --isbn 9780802148049
+libby-shelf awards --wikidata --feed awards.xml.gz --work librarything:115
+libby-shelf awards --wikidata -a "booker prize" -s shortlist,longlist -y 2005
+```
+
+How each source works, what it covers, and how to add another: [award-sources skill](.agents/skills/award-sources/SKILL.md).
 
 ## Web UI (preview)
 

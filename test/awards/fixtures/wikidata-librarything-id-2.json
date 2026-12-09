@@ -1,0 +1,206 @@
+{
+  "head": {
+    "vars": [
+      "work",
+      "workLabel",
+      "statement",
+      "won",
+      "award",
+      "awardLabel",
+      "time",
+      "stage",
+      "stageLabel",
+      "librarything",
+      "openlibrary",
+      "goodreads"
+    ]
+  },
+  "results": {
+    "bindings": [
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q11722414"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Locus Award for Best Young Adult Book"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q80817"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Harry Potter and the Order of the Phoenix"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q34660-3E5AB259-1DA0-47FE-A314-EF6A5ACEB9B4"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2004-01-01T00:00:00Z"
+        },
+        "librarything": {
+          "type": "literal",
+          "value": "115"
+        },
+        "openlibrary": {
+          "type": "literal",
+          "value": "OL82548W"
+        },
+        "goodreads": {
+          "type": "literal",
+          "value": "2809203"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q572811"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Anthony Award"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q80817"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Harry Potter and the Order of the Phoenix"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q34660-7d2cbe36-49c9-62eb-1b99-37ce0991abbb"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "true"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2004-01-01T00:00:00Z"
+        },
+        "librarything": {
+          "type": "literal",
+          "value": "115"
+        },
+        "openlibrary": {
+          "type": "literal",
+          "value": "OL82548W"
+        },
+        "goodreads": {
+          "type": "literal",
+          "value": "2809203"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q1043985"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Carnegie Medal"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q80817"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Harry Potter and the Order of the Phoenix"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q34660-D3F059B5-394B-4313-A195-B8B0EA8E7A88"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2003-01-01T00:00:00Z"
+        },
+        "librarything": {
+          "type": "literal",
+          "value": "115"
+        },
+        "openlibrary": {
+          "type": "literal",
+          "value": "OL82548W"
+        },
+        "goodreads": {
+          "type": "literal",
+          "value": "2809203"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q11722414"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Locus Award for Best Young Adult Book"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q80817"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Harry Potter and the Order of the Phoenix"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q80817-43D813E1-A3AC-40CE-9581-F2EE89E78DDB"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2004-01-01T00:00:00Z"
+        },
+        "librarything": {
+          "type": "literal",
+          "value": "115"
+        },
+        "openlibrary": {
+          "type": "literal",
+          "value": "OL82548W"
+        },
+        "goodreads": {
+          "type": "literal",
+          "value": "2809203"
+        }
+      }
+    ]
+  }
+}

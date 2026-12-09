@@ -1,0 +1,43 @@
+{
+  "publishers": ["TBS/GBS/Transworld"],
+  "source_records": ["bwb:9780571224142"],
+  "title": "Never Let Me Go",
+  "number_of_pages": 304,
+  "languages": [
+    {
+      "key": "/languages/eng"
+    }
+  ],
+  "full_title": "Never Let Me Go",
+  "publish_date": "2006",
+  "key": "/books/OL28966383M",
+  "authors": [
+    {
+      "key": "/authors/OL28493A"
+    }
+  ],
+  "works": [
+    {
+      "key": "/works/OL59038W"
+    }
+  ],
+  "type": {
+    "key": "/type/edition"
+  },
+  "subjects": ["England, fiction", "Fiction, psychological", "Fiction, science fiction, general"],
+  "identifiers": {},
+  "isbn_13": ["9780571224142"],
+  "classifications": {},
+  "lc_classifications": ["PR6059.S5"],
+  "covers": [11965762],
+  "latest_revision": 5,
+  "revision": 5,
+  "created": {
+    "type": "/type/datetime",
+    "value": "2020-08-19T15:43:48.921446"
+  },
+  "last_modified": {
+    "type": "/type/datetime",
+    "value": "2021-09-15T18:22:20.662795"
+  }
+}

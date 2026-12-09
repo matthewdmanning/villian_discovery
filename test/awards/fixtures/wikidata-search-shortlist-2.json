@@ -1,0 +1,1225 @@
+{
+  "head": {
+    "vars": ["work", "workLabel", "statement", "won", "award", "time", "stage", "stageLabel"]
+  },
+  "results": {
+    "bindings": [
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q140052-c7902b90-4c28-6988-8f69-c4a4759cd2b3"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q1994900"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "On Beauty"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010579"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize shortlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q178100-ce5f5cc9-4bc5-9d83-ed54-2fe03fcc61b2"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q4657918"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "A Long Long Way"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010579"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize shortlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q190379-9a2c7f77-41bf-9ebc-45ec-0717de343402"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q1723053"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Saturday"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010563"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize longlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q270487-86E6B740-D65E-4402-9C74-E50D0DA21046"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q3549380"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "A Short History of Tractors in Ukrainian"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010563"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize longlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q272855-e1fb2bf5-4d92-5f8c-2641-f3f19a2f1997"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q951587"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Never Let Me Go"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010579"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize shortlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q295431-3E85789E-AD48-4EAD-8991-C07ACAB0D412"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q4797751"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Arthur & George"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010579"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize shortlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q328745-4DAF58BC-0997-4BB5-AD1B-2184FEBE454F"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q21012627"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "This Thing of Darkness"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010563"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize longlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q465700-0815abdd-4d2e-5986-0ed7-b8d8c155e687"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q4899939"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Beyond Black"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010563"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize longlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q468523-59d7c365-4e51-4eda-27e7-0be9c5538d42"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q4015968"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "The Accidental"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010579"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize shortlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q687357-71D7D92D-1282-4BF1-A0C0-07DE475D5598"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q687357"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Slow Man"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010563"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize longlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q951587-d960399c-4b3c-4af4-4314-04f645899a07"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q951587"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Never Let Me Go"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010579"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize shortlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q1723053-85425131-3AF1-4E3D-8BEC-C73E1BCCC376"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q1723053"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Saturday"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010563"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize longlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q1994900-3459A645-E08F-421C-9AE3-AC91A7969AB0"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q1994900"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "On Beauty"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010579"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize shortlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q2394979-2CB115DB-7DB5-4AAE-BE78-2922EB385308"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q7738923"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "The Harmony Silk Factory"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010563"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize longlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q3090602-2BA64444-361E-46A7-AB0F-E7CA38256DBA"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q3090602"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Shalimar the Clown"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010563"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize longlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q3416087-C6A59CFA-2BB9-4950-9065-32F6A6DA4E29"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q114761858"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "In the Fold"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010563"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize longlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q3549380-AD24D8F7-F240-494C-A5DD-297D14175D7B"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q3549380"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "A Short History of Tractors in Ukrainian"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010563"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize longlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q4015968-9B5BBE11-21A0-42F3-9F67-3FF0D6E9DBC9"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q4015968"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "The Accidental"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010579"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize shortlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q4388838-C677106E-7949-45DB-8428-9C0A2CDA18E6"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q114761859"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "All For Love"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010563"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize longlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q4657918-0591F22F-B6FF-4F07-B528-6B172917EDA9"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q4657918"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "A Long Long Way"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010579"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize shortlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q4797751-F1A8A267-F980-4F81-B777-486EADD79150"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q4797751"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Arthur & George"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010579"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize shortlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q4899939-716DC6D5-DF50-49BB-B1FD-CA666B20BE85"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q4899939"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Beyond Black"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010563"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize longlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q6139597-C27C5CBF-5291-496D-8C0F-B12EDFCE4F64"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q114761860"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "The People's Act of Love"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010563"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize longlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q7738923-9F80EC76-085C-4BC1-B574-11774171E403"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q7738923"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "The Harmony Silk Factory"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010563"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize longlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q8019919-FAAABACF-F8EB-4ACE-A1A2-A8CC53C2C94B"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q114761861"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "This is the Country"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010563"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize longlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q21012627-187BAF4E-240C-4A0C-B5C2-267DA94DF6A6"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q21012627"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "This Thing of Darkness"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010563"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize longlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q114761858-6BE6CFFA-63E1-41BB-964F-474953116B3E"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q114761858"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "In the Fold"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010563"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize longlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q114761859-DF215CD2-BAF4-4FC6-AD6C-29F229019C61"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q114761859"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "All For Love"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010563"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize longlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q114761860-77644C04-CDC3-4E77-82A4-20F5D5D248EE"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q114761860"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "The People's Act of Love"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010563"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize longlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q114761861-265ECDB2-B46C-42DE-B78C-76AC002D3E5F"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q114761861"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "This is the Country"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010563"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize longlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q43293-f44190cd-40ae-6f08-807f-c91f825cb0a7"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q687357"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Slow Man"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010563"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize longlist"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q44306-0130820c-420b-f401-7c2b-2b2de1cc60b5"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q3090602"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Shalimar the Clown"
+        },
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010563"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize longlist"
+        }
+      }
+    ]
+  }
+}

@@ -23,6 +23,11 @@ Agent context: specs, configs, preferences and rules for this repo.
 - Do not build crawlers or probes that run without login. Do not look for login workarounds.
 - Usage and output format: [fable-discovery.md](fable-discovery.md).
 
+## Literary awards (`src/awards/`)
+
+- The `award-sources` skill (`.agents/skills/award-sources/`) is the single source of truth for award sources: access, data models, matching, quirks and how to add a source. Update it with any change to a source.
+- Prefer, in order: downloaded or cached files, open APIs, rate-limited APIs, scraping. Online sources answer each lookup with a few targeted queries; never harvest a dataset through an API.
+
 ## Web UI (`ui/`)
 
 - Stack: Vite + React + Tailwind 4 + daisyUI 5. Own `package.json`; imports library code from `../src`.
