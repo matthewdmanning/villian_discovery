@@ -147,7 +147,7 @@ export const bookMatchQuery = (book: { isbn?: string; title?: string; author?: s
     const id = book.ids?.[scheme];
     if (id)
       branches.push(
-        `{ VALUES ?${scheme} { ${stringLiteral(id)} } ?item wdt:${WORK_ID_PROPERTIES[scheme]} ?${scheme} }`,
+        `{ VALUES ?match_${scheme} { ${stringLiteral(id)} } ?item wdt:${WORK_ID_PROPERTIES[scheme]} ?match_${scheme} }`,
       );
   }
   const titles = book.title ? titleSpellings(book.title) : [];

@@ -62,7 +62,7 @@ match query, as `UNION` branches:
 | Given                                                  | Matched on                             | How                                                                                     |
 | ------------------------------------------------------ | -------------------------------------- | --------------------------------------------------------------------------------------- |
 | `isbn`                                                 | P212 or P957                           | Every hyphen spelling, exact match (see Queries)                                        |
-| `ids.wikidata`                                         | The item itself                        | No match query needed; must look like `Q123`                                            |
+| `ids.wikidata`                                         | The item itself                        | Exact item match; must look like `Q123`                                                 |
 | `ids.librarything`, `ids.openlibrary`, `ids.goodreads` | P1085, P648, P8383                     | Exact match                                                                             |
 | `title`                                                | English or multilingual label or alias | `titleSpellings`: as given, title case, sentence case                                   |
 | `title` and `author`                                   | Also the item's author (P50)           | English or multilingual label or alias, case-insensitive; "Last, First" is turned round |

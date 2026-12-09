@@ -1,5 +1,8 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
+import { createAwardSocket, createIndexedAwardLookup } from "../../src/awards/award-source.js";
+import { createLibraryThingAwardSource } from "../../src/awards/librarything-awards.js";
 import {
   authorKey,
   bookMatchQuery,
@@ -68,8 +71,9 @@ describe("Wikidata matching helpers", () => {
       ids: { librarything: "23737379", goodreads: "72463055" },
     });
     expect(query).toContain('"978-0-8021-4804-9"');
-    expect(query).toContain('VALUES ?librarything { "23737379" } ?item wdt:P1085 ?librarything');
-    expect(query).toContain('VALUES ?goodreads { "72463055" } ?item wdt:P8383 ?goodreads');
+    expect(query).toContain('VALUES ?match_librarything { "23737379" } ?item wdt:P1085 ?match_librarything');
+    expect(query).toContain('VALUES ?match_goodreads { "72463055" } ?item wdt:P8383 ?match_goodreads');
+    expect(query).toContain("OPTIONAL { ?matchedWork wdt:P1085 ?librarything }");
     expect(query).toContain('"Shuggie Bain"@en');
     expect(query).toContain('LCASE(STR(?authorName)) = "douglas stuart"');
     expect(query).toContain('hint:Query hint:optimizer "None"');
@@ -141,7 +145,7 @@ describe("Wikidata awards for a book", () => {
   it("matches another catalog's work ID", async () => {
     const { fetch, queries } = service(...recorded("librarything-id", 2));
     const entries = await createWikidataAwardLookup({ fetch }).forBook({ ids: { librarything: "115" } });
-    expect(queries[0]).toContain('VALUES ?librarything { "115" } ?item wdt:P1085 ?librarything');
+    expect(queries[0]).toContain('VALUES ?match_librarything { "115" } ?item wdt:P1085 ?match_librarything');
     expect(entries.map(({ title }) => title)).toContain("Harry Potter and the Order of the Phoenix");
   });
 
@@ -161,7 +165,7 @@ describe("Wikidata awards for a book", () => {
     const openLibrary = createOpenLibraryClient({ fetch, minIntervalMs: 0 });
     const entries = await createWikidataAwardLookup({ fetch, openLibrary }).forBook({ isbn: "9780571224142" });
     expect(String(fetch.mock.calls[1]![0])).toBe("https://openlibrary.org/isbn/9780571224142.json");
-    expect(queries[2]).toContain('VALUES ?openlibrary { "OL59038W" } ?item wdt:P648 ?openlibrary');
+    expect(queries[2]).toContain('VALUES ?match_openlibrary { "OL59038W" } ?item wdt:P648 ?match_openlibrary');
     expect(entries.find(({ award }) => award.name === "Booker Prize")).toMatchObject({
       title: "Never Let Me Go",
       isbns: ["9780571224142"],
@@ -196,6 +200,36 @@ describe("Wikidata awards for a book", () => {
     const lookup = createWikidataAwardLookup({ fetch });
     const result = await lookup.matchBook!({ title: "Example" });
     expect(result).toEqual({ entries: [], workIds: [{ wikidata: "Q123", librarything: "115" }] });
+  });
+
+  it("finds feed awards through an award-free Wikidata match", async () => {
+    const match = {
+      results: {
+        bindings: [
+          {
+            item: { type: "uri", value: "http://www.wikidata.org/entity/Q80817" },
+            librarything: { type: "literal", value: "115" },
+          },
+        ],
+      },
+    };
+    const { fetch } = service(match, { results: { bindings: [] } });
+    const feed = createIndexedAwardLookup(
+      createLibraryThingAwardSource({
+        awardsPath: fileURLToPath(new URL("./fixtures/librarything-awards.xml", import.meta.url)),
+      }),
+    );
+    const socket = createAwardSocket([createWikidataAwardLookup({ fetch }), feed]);
+    const result = await socket.forBook({ title: "Harry Potter and the Order of the Phoenix" });
+    expect(result.failures).toEqual([]);
+    expect(result.entries).toEqual([
+      expect.objectContaining({
+        source: "librarything",
+        workId: "115",
+        award: expect.objectContaining({ name: "WH Smith Literary Award" }),
+      }),
+    ]);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it("asks nothing more when nothing matches and no fallback is set", async () => {
