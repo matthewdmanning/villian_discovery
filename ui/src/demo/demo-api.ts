@@ -146,6 +146,28 @@ export const demoApi: LibraryApi = {
       ? { title: "Piranesi", authors: ["Susanna Clarke"], isbns: ["9781635575637"], source: "open-library" }
       : null;
   },
+  async resolveIsbn(isbn) {
+    await wait(250);
+    const exact =
+      isbn === "9781635575637" || isbn === "163557563X"
+        ? { title: "Piranesi", authors: ["Susanna Clarke"], isbns: ["9781635575637"], source: "open-library" as const }
+        : null;
+    return {
+      exact,
+      work: null,
+      suggestions:
+        !exact && isbn === "9780593135204"
+          ? [
+              {
+                title: "Project Hail Mary",
+                authors: ["Andy Weir"],
+                isbns: ["9780593395561"],
+                source: "google-books",
+              },
+            ]
+          : [],
+    };
+  },
   async listAvailability(titleId) {
     await wait(250);
     return CARDS.map((card, index) => ({

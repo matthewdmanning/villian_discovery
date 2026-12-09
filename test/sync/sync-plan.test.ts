@@ -540,7 +540,7 @@ describe("sync plan preview and apply", () => {
     expect(plan.conflicts).toHaveLength(0);
   });
 
-  it("offers each unmatched checked-out book its own relevant Fable editions", async () => {
+  it("matches a dropped subtitle and offers an unmatched book its own relevant Fable editions", async () => {
     const { plan } = await preview({
       libby: [
         { bookId: "loan-a", title: "Alchemised", author: "SenLinYu", fields: { checkedOut: field(true) } },
@@ -552,12 +552,14 @@ describe("sync plan preview and apply", () => {
         { bookId: "piranesi", title: "Piranesi", author: "Susanna Clarke", fields: {} },
       ],
     });
-    expect(plan.conflicts).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ libbyBookIds: ["loan-a"], fableBookIds: ["alchemised"] }),
-        expect.objectContaining({ libbyBookIds: ["loan-b"], fableBookIds: ["piranesi"] }),
-      ]),
+    // Only the subtitle differs and the author matches, so Alchemised is matched rather than offered.
+    expect(plan.groups).toContainEqual(
+      expect.objectContaining({
+        libby: [expect.objectContaining({ bookId: "loan-a" })],
+        fable: [expect.objectContaining({ bookId: "alchemised" })],
+      }),
     );
+    expect(plan.conflicts).toEqual([expect.objectContaining({ libbyBookIds: ["loan-b"], fableBookIds: ["piranesi"] })]);
   });
 });
 

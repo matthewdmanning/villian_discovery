@@ -1,7 +1,8 @@
 import type { BookRecord } from "../../../../src/books/book-metadata.ts";
 import { type BookRequest, parseBookLine } from "../../../../src/borrow/input.ts";
-import { fuzzyKeywords, normalizeName, normalizeTitle } from "../../../../src/borrow/matcher.ts";
+import { fuzzyKeywords } from "../../../../src/borrow/matcher.ts";
 import type { ListItem } from "../../../../src/libby/libby-lists.ts";
+import { sameWork } from "../../../../src/shared/work-identity.ts";
 
 /**
  * Parse the text used by the list/search UI.
@@ -47,20 +48,10 @@ export function matchesListSearch(item: ListItem, query: BookRequest): boolean {
   );
 }
 
-/** Use title and author identity because Libby taggings carry no edition ISBN. */
+/** Use the shared work-identity rule, because Libby taggings carry no edition ISBN. */
 export function matchesIsbnBook(item: ListItem, book: Pick<BookRecord, "title" | "subtitle" | "authors">): boolean {
-  const title = normalizeTitle(item.title, false);
-  const bookTitle = normalizeTitle(book.title, false);
-  const fullTitle = book.subtitle ? normalizeTitle(`${book.title} ${book.subtitle}`, false) : bookTitle;
-  const author = item.author ? normalizeName(item.author) : "";
-  // Either side may carry a subtitle the other lacks ("Piranesi" vs "Piranesi: A Novel").
-  const mainTitle = normalizeTitle(item.title, true);
-  return Boolean(
-    title &&
-      (title === bookTitle || title === fullTitle || (mainTitle && mainTitle === normalizeTitle(book.title, true))) &&
-      author &&
-      book.authors.some((name) => normalizeName(name) === author),
-  );
+  if (!item.author) return false;
+  return sameWork({ title: item.title, authors: [item.author] }, book);
 }
 
 type ExplicitFields = { title?: string; author?: string };

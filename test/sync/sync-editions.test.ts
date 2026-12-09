@@ -18,12 +18,13 @@ const loan = (over: Partial<BookSnapshot> = {}): BookSnapshot => ({
   fields: { checkedOut: { value: true }, readingProgress: { value: 40 } },
   ...over,
 });
-// Fable's title differs, so only the edition check can match it.
+// The loan has no author to match by title, so only the edition check can match it.
 const fableBook = (over: Partial<BookSnapshot> = {}): BookSnapshot => ({
   bookId: "fable:9",
   title: "Piranesi: A Novel",
   author: "S. Clarke",
   isbn: PRINT,
+  format: "ebook",
   fields: { readingProgress: { value: 10 } },
   ...over,
 });
@@ -35,7 +36,11 @@ const metadataOf = (editions: Edition[] | Error): BookMetadataSource => ({
     return editions;
   }),
 });
-const work = [{ isbn: EBOOK, format: "ebook" as const }, { isbn: PRINT, format: "print" as const }, { isbn: AUDIO }];
+const work = [
+  { isbn: EBOOK, format: "ebook" as const },
+  { isbn: PRINT, format: "print" as const },
+  { isbn: AUDIO, format: "audiobook" as const },
+];
 
 describe("linkEditions", () => {
   it("links a loan to the one Fable book that is another edition of its work", async () => {
@@ -44,6 +49,49 @@ describe("linkEditions", () => {
     expect(libby[0]!.workId).toBe(`${EDITION_WORK_PREFIX}${EBOOK}`);
     expect(fable[0]!.workId).toBe(libby[0]!.workId);
     expect(metadata.editions).toHaveBeenCalledExactlyOnceWith(EBOOK);
+  });
+
+  it("links a verified audiobook edition without conflating another format", async () => {
+    const editions: Edition[] = [
+      { isbn: AUDIO, format: "audiobook" },
+      { isbn: PRINT, format: "audiobook" },
+      { isbn: EBOOK, format: "ebook" },
+    ];
+    const metadata = metadataOf(editions);
+    const audiobook = loan({ isbn: AUDIO, format: "audiobook" });
+    const fableAudio = fableBook({ isbn: PRINT, format: "audiobook" });
+    const { libby, fable } = await linkEditions({ libby: [audiobook], fable: [fableAudio] }, metadata);
+
+    expect(libby[0]!.workId).toBe(`${EDITION_WORK_PREFIX}${AUDIO}`);
+    expect(fable[0]!.workId).toBe(libby[0]!.workId);
+  });
+
+  it("verifies work identity when edition format is unknown without changing snapshot formats", async () => {
+    const unknownFormats: Edition[] = [{ isbn: EBOOK }, { isbn: PRINT, format: "ebook" }];
+    const snapshots = { libby: [loan()], fable: [fableBook()] };
+
+    await linkEditions(snapshots, metadataOf(unknownFormats));
+
+    expect(snapshots.libby[0]!.workId).toBe(`${EDITION_WORK_PREFIX}${EBOOK}`);
+    expect(snapshots.fable[0]!.workId).toBe(snapshots.libby[0]!.workId);
+    expect(snapshots.libby[0]!.format).toBe("ebook");
+    expect(snapshots.fable[0]!.format).toBe("ebook");
+  });
+
+  it("never links different known formats, even within one work", async () => {
+    const editions: Edition[] = [
+      { isbn: EBOOK, format: "ebook" },
+      { isbn: PRINT, format: "print" },
+    ];
+    const mismatchedFable = { libby: [loan()], fable: [fableBook({ format: "print" })] };
+    await linkEditions(mismatchedFable, metadataOf(editions));
+    expect(mismatchedFable.libby[0]!.workId).toBeUndefined();
+    expect(mismatchedFable.fable[0]!.workId).toBeUndefined();
+
+    const mismatchedLoan = { libby: [loan({ format: "audiobook" })], fable: [fableBook()] };
+    await linkEditions(mismatchedLoan, metadataOf(editions));
+    expect(mismatchedLoan.libby[0]!.workId).toBeUndefined();
+    expect(mismatchedLoan.fable[0]!.workId).toBeUndefined();
   });
 
   it("asks nothing when an ISBN already matches, or when no book can be checked", async () => {
@@ -56,19 +104,27 @@ describe("linkEditions", () => {
   });
 
   it("leaves ambiguous, incompatible and failed checks unlinked", async () => {
-    const twoCopies = { libby: [loan()], fable: [fableBook(), fableBook({ bookId: "fable:10", isbn: AUDIO })] };
+    const twoCopies = { libby: [loan()], fable: [fableBook(), fableBook({ bookId: "fable:10" })] };
     await linkEditions(twoCopies, metadataOf(work));
     expect(twoCopies.fable.map((book) => book.workId)).toEqual([undefined, undefined]);
 
     const audiobook = { libby: [loan()], fable: [fableBook({ format: "audiobook" })] };
     await linkEditions(audiobook, metadataOf(work));
     expect(audiobook.libby[0]!.workId).toBeUndefined();
+    expect(audiobook.fable[0]!.workId).toBeUndefined();
 
     const claimedTwice = {
-      libby: [loan(), loan({ bookId: "libby:2", isbn: AUDIO, format: undefined })],
-      fable: [fableBook()],
+      libby: [loan(), loan({ bookId: "libby:2", isbn: PRINT })],
+      fable: [fableBook({ isbn: AUDIO, format: "ebook" })],
     };
-    await linkEditions(claimedTwice, metadataOf(work));
+    await linkEditions(
+      claimedTwice,
+      metadataOf([
+        { isbn: EBOOK, format: "ebook" },
+        { isbn: PRINT, format: "ebook" },
+        { isbn: AUDIO, format: "ebook" },
+      ]),
+    );
     expect(claimedTwice.fable[0]!.workId).toBeUndefined();
 
     const failed = { libby: [loan()], fable: [fableBook()] };
@@ -94,6 +150,20 @@ describe("sync with edition checks", () => {
     expect(linked.groups.filter((group) => group.libby.length && group.fable.length)).toHaveLength(1);
     const unlinked = await previewSync({ context, settings, adapters });
     expect(unlinked.groups.filter((group) => group.libby.length && group.fable.length)).toHaveLength(0);
+  });
+
+  it("keeps a verified work's other-format edition unmatched in the sync preview", async () => {
+    const fablePrint = fableBook({ format: "print" });
+    const adapters = { libby: adapter(() => [loan()]), fable: adapter(() => [fablePrint]) };
+    const preview = await previewSync({
+      context,
+      settings: resolveSyncSettings(),
+      adapters,
+      metadata: metadataOf(work),
+    });
+    const joined = preview.groups.filter((group) => group.libby.length && group.fable.length);
+
+    expect(joined).toEqual([]);
   });
 
   it("does not read a failed edition check on apply as a change in the library", async () => {

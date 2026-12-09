@@ -110,9 +110,18 @@ describe("ISBN book matching", () => {
     expect(matchesIsbnBook(piranesi, book({ title: "Jonathan Strange" }))).toBe(false);
   });
 
-  it("lets either side carry a subtitle the other lacks", () => {
+  it("lets either side drop a subtitle the other has, but not change it", () => {
+    const withSubtitle = item({ title: "Piranesi: A Novel", author: "Susanna Clarke" });
+    expect(matchesIsbnBook(withSubtitle, book({ subtitle: "A Novel" }))).toBe(true);
     expect(matchesIsbnBook(piranesi, book({ subtitle: "A Novel" }))).toBe(true);
-    expect(matchesIsbnBook(item({ title: "Piranesi: A Novel", author: "Susanna Clarke" }), book())).toBe(true);
+    expect(matchesIsbnBook(withSubtitle, book())).toBe(true);
+    expect(matchesIsbnBook(withSubtitle, book({ subtitle: "A Memoir" }))).toBe(false);
+  });
+
+  it("accepts an abbreviated given name but not a misspelling", () => {
+    expect(matchesIsbnBook(item({ title: "Piranesi", author: "S. Clarke" }), book())).toBe(true);
+    expect(matchesIsbnBook(item({ title: "Piranesi", author: "Susana Clarke" }), book())).toBe(false);
+    expect(matchesIsbnBook(item({ title: "Piranesy", author: "Susanna Clarke" }), book())).toBe(false);
   });
 
   it("never matches without an author to compare", () => {

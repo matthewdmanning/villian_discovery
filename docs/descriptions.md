@@ -65,11 +65,15 @@ Use this function to list only identities that adapters may verify across provid
 Inputs: `book` — a provider snapshot carrying shared work or ISBN identity.
 Dependencies: `isbn13For`.
 
-## `workKey` — src/sync/sync.ts
+## `sameWork`, `sameTitle`, `sameAuthor`, `workBucket` — src/shared/work-identity.ts
 
-Use this function to compute the exact fallback key for work matching.
-Inputs: `book` — a snapshot whose full title and author are compared.
-Dependencies: `normalizeTitle`, `normalizeName` from the matcher module.
+The single source of truth for whether two records name the same work. Matching is tight: the title must agree after normalization, and authors must match. One side may drop a subtitle the other has; two different subtitles never match. Abbreviations are allowed: a given name may be its initial (`S. Clarke`, `Susanna Clarke`), names may be written surname first, and `Dr`, `Mr`, `St`, `Vol` and `Pt` expand in titles. Misspellings never match. A side listing fewer authors must have each on the other side. `workBucket` is an index key that two records of one work always share. Sync's title fallback, `exactWorkEdition`, `linkWorks` and Search's `matchesIsbnBook` all use it.
+Inputs: `WorkRef` - title, optional separate subtitle, and authors.
+Dependencies: `normalizeTitle`, `normalizeName`, `fold` from `src/shared/text.ts`.
+
+## `snapshotWork` — src/sync/sync.ts
+
+Use this function to describe a snapshot as a `WorkRef` for `sameWork`.
 
 ## `findRoot` — src/sync/sync.ts
 
@@ -93,7 +97,7 @@ Dependencies: `findRoot`.
 
 Use this function to group snapshots using canonical IDs, verified shared identities, and optional exact work fallback.
 Inputs: `libbyInput` and `fableInput` — provider snapshot arrays; `matching` — identifier-only or work policy.
-Dependencies: `parseSnapshots`, `sharedIdentityKeys`, `workKey`, and union-find helpers.
+Dependencies: `parseSnapshots`, `sharedIdentityKeys`, `workBucket`, `sameWork`, and union-find helpers.
 
 ## `valuesEqual` — src/sync/sync.ts
 
@@ -363,7 +367,12 @@ Dependencies: `formatLabels`.
 
 Use this function to offer authenticated Fable catalog editions for a Libby checkout.
 Inputs: `get` - authenticated transport; `book` - source title, author, format, and ISBN; `minTitleScore` - suggestion threshold.
-Dependencies: `isbn13`, `fableBookFormat`, `syncEditionScore`, `normalizeTitle`, `normalizeName`.
+Dependencies: `editionIsbn`, `fableBookFormat`, `syncEditionScore`, `exactWorkEdition`.
+
+## `exactWorkEdition` - src/sync/sync-adapters.ts
+
+Use this function to decide whether a catalog edition is a loan's book without an ISBN: `sameWork` and the same format. A loan with an ISBN is confirmed only by that ISBN.
+Dependencies: `editionIsbn`, `sameWork`, `sameTitle`.
 
 ## `syncEditionScore` - src/sync/sync.ts
 
@@ -379,24 +388,24 @@ Dependencies: `historySchema`, `SyncPlan`, `SyncApplyReport`.
 
 ## `BookMetadataSource` - src/books/book-metadata.ts
 
-The common interface for public book metadata about books that Libby or Fable return; not a search engine. `byIsbn` resolves an ISBN-10 or ISBN-13 to its edition (title, subtitle, authors, edition ISBNs, publisher, date, pages, language, description, cover and page link), or null when unknown. `editions` lists every known edition of the same work, with formats when known, so two ISBNs can be checked as one book.
+The common interface for public book metadata about books that Libby or Fable return. `byIsbn` resolves an ISBN-10 or ISBN-13 to an exact edition or null; `editions` lists every known edition of the same work. `searchByIsbn` returns fallback candidates only. `resolveIsbn` tries exact lookup first; after a miss, a Google Books volume listing the queried ISBN can establish an exact match, while a unique Open Library work listing the ISBN is work-level evidence, not an exact edition. Other results remain suggestions. Open Library search is work-level and Google Books search may return near matches, so the ISBN identifier on the returned record must be checked.
 Implementations: `createOpenLibrarySource`, `createGoogleBooksSource`, and the combined `createBookMetadata`.
 
 ## `createOpenLibrarySource` - src/books/book-metadata.ts
 
-Use this function to read Open Library: `byIsbn` through `/api/books` (`jscmd=data`); `editions` through `/isbn/{isbn}.json` (the edition's work) and `/works/{id}/editions.json`, with formats from `physical_format`.
+Use this function to read Open Library: `byIsbn` through `/api/books` (`jscmd=data`); `editions` through `/isbn/{isbn}.json` (the edition's work) and `/works/{id}/editions.json`, with formats from `physical_format`; fallback suggestions through [`/search.json?isbn=...`](https://openlibrary.org/dev/docs/api/search) (work-level results that may list several editions).
 Inputs: `options` - optional `fetch` and `timeoutMs`.
 Dependencies: `getJson`, `canonicalIsbn`, `isbnList`, `editionFormat`, `zod` schemas.
 
 ## `createGoogleBooksSource` - src/books/book-metadata.ts
 
-Use this function to read Google Books volumes: `byIsbn` through `q=isbn:`, keeping only volumes that carry that exact edition. Google has no work grouping, so `editions` lists only the volume's own ISBNs.
+Use this function to read Google Books volumes: `byIsbn` through `q=isbn:`, keeping only volumes that carry that exact edition; fallback search returns possible volume results from the same ISBN query. Google has no work grouping, so `editions` lists only the volume's own ISBNs. See the [official Volumes list documentation](https://developers.google.com/books/docs/v1/reference/volumes/list).
 Inputs: `options` - optional `fetch`, `timeoutMs` and `googleApiKey`.
 Dependencies: `getJson`, `canonicalIsbn`, `isbnList`, `zod` schemas.
 
 ## `createBookMetadata` - src/books/book-metadata.ts
 
-Use this function to combine sources in order (default: Open Library, then Google Books). `byIsbn` returns the first result that names an author, else an authorless one, and fails only when no source answered. `editions` returns the first source's answer, so Google is asked only when Open Library fails. Answers are cached per ISBN (up to 500); failures are not.
+Use this function to combine sources in order (default: Open Library, then Google Books). `byIsbn` returns the first result that names an author, else an authorless one. `resolveIsbn` falls back to provider search only after exact lookup misses or fails. One Open Library work result listing the requested ISBN is work-level evidence; it can support title-and-author matching but does not assert edition identity. The default candidate cap is five; `BookMetadataOptions.searchLimit` or the local server's `BOOK_METADATA_SEARCH_LIMIT` environment variable configures a cap from 1 to 40. `editions` merges ISBN and format records from each source that answers until one lists other editions of the work, so Google Books is not asked once Open Library returns the work's editions. If sources disagree about an edition's format, its format is left unknown. Google Books only reports identifiers on one volume; it does not group editions by work. Answers are cached per ISBN (up to 500); failures are not.
 Inputs: `sources` - sources to combine; `options` - used to build the default sources.
 Dependencies: `createOpenLibrarySource`, `createGoogleBooksSource`, `boundedCache`.
 
@@ -408,9 +417,15 @@ Dependencies: none.
 
 ## `linkEditions` - src/sync/sync-editions.ts
 
-Use this function to check Libby loans against Fable books by edition. For a loan whose ISBN matches no Fable ISBN, it asks `editions`; if exactly one format-compatible Fable book, claimed by no other loan, carries one of those ISBNs, both get the work ID `editions:{loan ISBN}`. Ambiguous or failed checks change nothing.
+Use this function to check Libby loans against Fable books by edition. For a loan whose ISBN matches no Fable ISBN, it asks `editions`; if exactly one format-compatible Fable book, claimed by no other loan, carries one of those ISBNs, both get the work ID `editions:{loan ISBN}`. Every format belongs to the same work, so work-level data such as awards applies to all of them; sync links only format-compatible editions because reading progress applies within one format. Ambiguous or failed checks change nothing.
 Inputs: `snapshots` - both providers' books, mutated; `metadata` - a `BookMetadataSource`.
 Dependencies: `isbn13`, `formatsCompatible`, `mapLimit`.
+
+## `linkWorks` - src/sync/sync-works.ts
+
+Use this function to set `crossFormatWorkId` on every snapshot, from either provider and in any format, that names one work by `sameWork`. The link is for work-level data such as awards, which apply to every edition. Sync never groups by it, so reading progress stays within one format. A cluster links only when every pair in it matches, so an initial that fits two authors links nothing. Preview stale-data checks ignore it.
+Inputs: `snapshots` - both providers' books, mutated.
+Dependencies: `sameWork`, `workBucket`, `snapshotWork`.
 
 ## `canonicalIsbn` - src/books/book-metadata.ts
 
@@ -432,9 +447,9 @@ Dependencies: `ThunderClient.searchLibrary`.
 
 ## `parseSearchQuery`, `matchesListSearch`, `matchesIsbnBook` - ui/src/features/search/search-query.ts
 
-Use these functions to read Search input and filter tagged items. Plain text keeps the literal phrase (`text`) and any title-by-author split; `title:`/`author:` fields become a keyword query. Titles and authors match with `fuzzyKeywords`; title IDs exactly; ISBNs never match a tagged item directly. `matchesIsbnBook` matches a tagged item to an ISBN's resolved book by normalized title (either side may carry a subtitle) and author.
+Use these functions to read Search input and filter tagged items. Plain text keeps the literal phrase (`text`) and any title-by-author split; `title:`/`author:` fields become a keyword query. Titles and authors match with `fuzzyKeywords`; title IDs exactly; ISBNs never match a tagged item directly. `matchesIsbnBook` matches a tagged item to an ISBN's resolved book with `sameWork`: the title (either side may drop a subtitle) and an author, allowing abbreviations but not misspellings.
 Inputs: `text` - the Search box; `item` - a tagged title; `query` - a parsed request; `book` - a resolved `BookRecord`.
-Dependencies: `parseBookLine`, `fuzzyKeywords`, `normalizeTitle`, `normalizeName`.
+Dependencies: `parseBookLine`, `fuzzyKeywords`, `sameWork`.
 
 ## `loanTimeLeft` - ui/src/features/sync/Sync.tsx
 

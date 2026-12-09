@@ -15,7 +15,9 @@ export const EDITION_WORK_PREFIX = "editions:";
  * Check Libby loans against Fable books through public edition data. When a loan's ISBN differs from every
  * Fable ISBN, look up the editions of the loan's work. If exactly one format-compatible Fable book carries one
  * of those edition ISBNs, it is the same book in another edition: both get one shared `workId`, so sync matches
- * them by verified identity rather than by title. Ambiguous or failed lookups change nothing.
+ * them by verified identity rather than by title. Formats share one work, so work-level data such as awards applies
+ * to all of them, but reading progress applies only within one format; sync therefore links only format-compatible
+ * editions. Ambiguous or failed lookups change nothing.
  * Mutates and returns `snapshots`. Sends only the loans' ISBNs to the metadata services.
  */
 export async function linkEditions(
@@ -37,7 +39,7 @@ export async function linkEditions(
     const editions = await metadata.editions(isbn).catch(() => []);
     const candidates = new Set(
       editions
-        .flatMap((edition) => fableByIsbn.get(edition.isbn) ?? [])
+        .flatMap((edition) => fableByIsbn.get(editionIsbn(edition.isbn) ?? "") ?? [])
         .filter((fable) => !fable.workId && formatsCompatible(book.format, fable.format)),
     );
     return { book, isbn, candidates: [...candidates] };

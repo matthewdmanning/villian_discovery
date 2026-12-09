@@ -16,6 +16,7 @@ import {
 } from "./sync.js";
 import { resolveSyncSettings, type SyncSettings } from "./sync-config.js";
 import { EDITION_WORK_PREFIX, linkEditions } from "./sync-editions.js";
+import { linkWorks } from "./sync-works.js";
 
 export type SyncContext = { userId: string; connectionId: string };
 export type FableCatalogMatch = {
@@ -166,7 +167,9 @@ async function readBoth(
   const [libby, fable] = await Promise.all([adapters.libby.read(context), adapters.fable.read(context)]);
   const snapshots = { libby: toSchema(libby, adapters.libby.fields), fable: toSchema(fable, adapters.fable.fields) };
   // Public edition data can show a loan and a Fable book are one work in different editions.
-  return metadata ? linkEditions(snapshots, metadata) : snapshots;
+  const linked = metadata ? await linkEditions(snapshots, metadata) : snapshots;
+  // Title and author link every format of a work for work-level data such as awards; progress ignores this link.
+  return linkWorks(linked);
 }
 
 /** Use this function to classify explicit clears and reductions in string-array membership for mandatory removal review. */
@@ -469,11 +472,14 @@ function snapshotKey(snapshots: Record<SyncProvider, BookSnapshot[]>): string {
   });
 }
 
-/** Drop a work ID that `linkEditions` set: it comes from a best-effort lookup, not from either library. */
-function withoutEditionLink<T extends { workId?: string | undefined }>(book: T): T {
-  if (!book.workId?.startsWith(EDITION_WORK_PREFIX)) return book;
-  const { workId: _workId, ...rest } = book;
-  return rest as T;
+/** Drop work links this module derives (`linkEditions`, `linkWorks`): they come from lookups and other books, not either library. */
+function withoutEditionLink<T extends { workId?: string | undefined; crossFormatWorkId?: string | undefined }>(
+  book: T,
+): T {
+  const { crossFormatWorkId: _crossFormatWorkId, ...rest } = book;
+  if (!rest.workId?.startsWith(EDITION_WORK_PREFIX)) return rest as T;
+  const { workId: _workId, ...withoutWork } = rest;
+  return withoutWork as T;
 }
 
 /** Index each provider's snapshots by book ID for constant-time lookups. */
