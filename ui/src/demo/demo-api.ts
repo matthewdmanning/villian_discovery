@@ -93,6 +93,9 @@ const demoReviews: ReviewDrafts = {};
 
 export const demoApi: LibraryApi = {
   demo: true,
+  async searchAwards() {
+    return { entries: [], failures: [] };
+  },
   reviews: {
     async read() {
       return structuredClone(demoReviews);

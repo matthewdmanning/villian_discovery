@@ -4,6 +4,22 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { Command, InvalidArgumentError, Option } from "commander";
 import { z } from "zod";
+import { formatAwardEntry } from "./awards/award-report.js";
+import {
+  AWARD_STAGES,
+  type AwardLookup,
+  type AwardQuery,
+  type AwardStage,
+  type BookRef,
+  createAwardSocket,
+  createIndexedAwardLookup,
+  matchesAwardQuery,
+  WORK_ID_SCHEMES,
+  type WorkIds,
+} from "./awards/award-source.js";
+import { createLibraryThingAwardSource } from "./awards/librarything-awards.js";
+import { createWikidataAwardLookup } from "./awards/wikidata-awards.js";
+import { createOpenLibraryClient } from "./books/open-library.js";
 import { type BookRequest, type InputFormat, parseBookLine, readBooksFile } from "./borrow/input.js";
 import { formatTable, summarize } from "./borrow/report.js";
 import { type BookResult, cardLabel, Runner, selectCards } from "./borrow/runner.js";
@@ -243,6 +259,85 @@ program
         ].join("\n")}\n`,
       );
     }
+  });
+
+program
+  .command("awards")
+  .description("Search literary awards, or list one book's awards, in Wikidata or LibraryThing's feed.")
+  .option("--wikidata", "query Wikidata's SPARQL service")
+  .option("--feed <path>", "LibraryThing awards.xml or awards.xml.gz you downloaded")
+  .option("--isbn-map <path>", "LibraryThing works_to_isbn.xml or .gz, to match --isbn in the feed")
+  .option("--no-open-library", "don't ask Open Library for a book Wikidata can't find by ISBN")
+  .option("-a, --award <text>", "text in the award's name (required for Wikidata searches)")
+  .addOption(
+    new Option("-s, --stage <stages>", `stages to include: ${AWARD_STAGES.join(", ")}`).argParser(
+      (value, prev: string[]) => {
+        const stages = collect(value, prev);
+        const unknown = stages.find((stage) => !(AWARD_STAGES as readonly string[]).includes(stage));
+        if (unknown) throw new InvalidArgumentError(`unknown stage "${unknown}"`);
+        return stages;
+      },
+    ),
+  )
+  .option("-y, --year <year>", "award year", int)
+  .option("--category <text>", "text in the award category")
+  .option("--isbn <isbn>", "list the awards of the book with this ISBN")
+  .option("--title <title>", "list the awards of the book with this title")
+  .option("--author <name>", "the book's author, to tell apart books that share a title")
+  .addOption(
+    new Option("--work <scheme:id>", `a work ID, such as librarything:115 (${WORK_ID_SCHEMES.join(", ")})`).argParser(
+      (value, prev: WorkIds = {}) => {
+        const [scheme, id] = value.split(/:(.*)/s);
+        if (!scheme || !id || !(WORK_ID_SCHEMES as readonly string[]).includes(scheme)) {
+          throw new InvalidArgumentError(`use one of ${WORK_ID_SCHEMES.join(", ")}, then a colon and the ID`);
+        }
+        return { ...prev, [scheme]: id.trim() };
+      },
+    ),
+  )
+  .option("--json", "print JSON")
+  .action(async (o) => {
+    if (!o.wikidata && !o.feed) throw new InvalidArgumentError("choose --wikidata, --feed <path>, or both");
+    if (o.isbnMap && !o.feed) throw new InvalidArgumentError("--isbn-map needs --feed");
+    if (o.isbn && o.feed && !o.wikidata && !o.isbnMap) {
+      throw new InvalidArgumentError("--isbn with only --feed needs --isbn-map");
+    }
+    if (o.author && !o.title) throw new InvalidArgumentError("--author needs --title");
+    const lookups: AwardLookup[] = [
+      ...(o.wikidata
+        ? [createWikidataAwardLookup(o.openLibrary ? { openLibrary: createOpenLibraryClient() } : {})]
+        : []),
+      ...(o.feed
+        ? [
+            createIndexedAwardLookup(
+              createLibraryThingAwardSource({
+                awardsPath: o.feed,
+                ...(o.isbnMap ? { worksToIsbnPath: o.isbnMap } : {}),
+              }),
+            ),
+          ]
+        : []),
+    ];
+    const query: AwardQuery = {
+      ...(o.award ? { award: o.award as string } : {}),
+      ...(o.stage ? { stages: o.stage as AwardStage[] } : {}),
+      ...(o.year !== undefined ? { year: o.year as number } : {}),
+      ...(o.category ? { category: o.category as string } : {}),
+    };
+    const socket = createAwardSocket(lookups);
+    const book: BookRef = {
+      ...(o.isbn ? { isbn: o.isbn as string } : {}),
+      ...(o.title ? { title: o.title as string } : {}),
+      ...(o.author ? { author: o.author as string } : {}),
+      ...(o.work ? { ids: o.work as WorkIds } : {}),
+    };
+    const forBook = Object.keys(book).length > 0;
+    const { entries, failures } = forBook ? await socket.forBook(book) : await socket.search(query);
+    const shown = forBook ? entries.filter((entry) => matchesAwardQuery(entry, query)) : entries;
+    for (const { source, message } of failures) process.stderr.write(`warning: ${source}: ${message}\n`);
+    if (o.json) return void process.stdout.write(`${JSON.stringify(shown, null, 2)}\n`);
+    if (!shown.length) return void process.stdout.write("No awards.\n");
+    process.stdout.write(`${shown.map(formatAwardEntry).join("\n")}\n`);
   });
 
 program

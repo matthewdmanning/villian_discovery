@@ -1,7 +1,7 @@
 import raw from "../../../docs/wireframes/libby-ui.wireframe.json";
 
 /** Typed view of docs/wireframes/libby-ui.wireframe.json. The UI follows its options and screen list. */
-export type ScreenId = "books" | "shelf" | "settings" | "search" | "results" | "sync" | "reviews" | "player";
+export type ScreenId = "books" | "shelf" | "settings" | "search" | "awards" | "results" | "sync" | "reviews" | "player";
 
 export interface SpecComponent {
   type: string;

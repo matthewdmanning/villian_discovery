@@ -1,0 +1,408 @@
+{
+  "head": {
+    "vars": [
+      "work",
+      "workLabel",
+      "statement",
+      "won",
+      "award",
+      "awardLabel",
+      "time",
+      "stage",
+      "stageLabel",
+      "librarything",
+      "openlibrary",
+      "goodreads"
+    ]
+  },
+  "results": {
+    "bindings": [
+      {
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010579"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize shortlist"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q272855-e1fb2bf5-4d92-5f8c-2641-f3f19a2f1997"
+        },
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q951587"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Never Let Me Go"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "librarything": {
+          "type": "literal",
+          "value": "7244"
+        },
+        "openlibrary": {
+          "type": "literal",
+          "value": "OL59038W"
+        },
+        "goodreads": {
+          "type": "literal",
+          "value": "1499998"
+        }
+      },
+      {
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010579"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize shortlist"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q951587-d960399c-4b3c-4af4-4314-04f645899a07"
+        },
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q951587"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Never Let Me Go"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "librarything": {
+          "type": "literal",
+          "value": "7244"
+        },
+        "openlibrary": {
+          "type": "literal",
+          "value": "OL59038W"
+        },
+        "goodreads": {
+          "type": "literal",
+          "value": "1499998"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q708830"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Arthur C. Clarke Award"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q951587"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Never Let Me Go"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q272855-25C22126-D8E9-47C9-BB6A-0D56327C83AF"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2006-01-01T00:00:00Z"
+        },
+        "librarything": {
+          "type": "literal",
+          "value": "7244"
+        },
+        "openlibrary": {
+          "type": "literal",
+          "value": "OL59038W"
+        },
+        "goodreads": {
+          "type": "literal",
+          "value": "1499998"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q2576795"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Locus Award for Best Science Fiction Novel"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q951587"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Never Let Me Go"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q272855-68C6A697-4629-42B0-882B-D6ACD67D5D38"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2006-01-01T00:00:00Z"
+        },
+        "librarything": {
+          "type": "literal",
+          "value": "7244"
+        },
+        "openlibrary": {
+          "type": "literal",
+          "value": "OL59038W"
+        },
+        "goodreads": {
+          "type": "literal",
+          "value": "1499998"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q2576795"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Locus Award for Best Science Fiction Novel"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q951587"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Never Let Me Go"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q951587-466598eb-4aa2-3ea4-8fcf-b151596efbaf"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2006-01-01T00:00:00Z"
+        },
+        "librarything": {
+          "type": "literal",
+          "value": "7244"
+        },
+        "openlibrary": {
+          "type": "literal",
+          "value": "OL59038W"
+        },
+        "goodreads": {
+          "type": "literal",
+          "value": "1499998"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q896335"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Corine Literature Prize"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q951587"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Never Let Me Go"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q951587-4bfbf358-4148-fd21-6a0e-0c22620dc99f"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "true"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2006-01-01T00:00:00Z"
+        },
+        "librarything": {
+          "type": "literal",
+          "value": "7244"
+        },
+        "openlibrary": {
+          "type": "literal",
+          "value": "OL59038W"
+        },
+        "goodreads": {
+          "type": "literal",
+          "value": "1499998"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q109554372"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "National Book Critics Circle Award for Fiction"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q951587"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Never Let Me Go"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q951587-8e735a80-4e5e-796a-0c21-d51b2c1549db"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2005-01-01T00:00:00Z"
+        },
+        "librarything": {
+          "type": "literal",
+          "value": "7244"
+        },
+        "openlibrary": {
+          "type": "literal",
+          "value": "OL59038W"
+        },
+        "goodreads": {
+          "type": "literal",
+          "value": "1499998"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q708830"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Arthur C. Clarke Award"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q951587"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Never Let Me Go"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q951587-c26c2881-422a-dc31-79c2-f6dab8dbb8b7"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2006-01-01T00:00:00Z"
+        },
+        "librarything": {
+          "type": "literal",
+          "value": "7244"
+        },
+        "openlibrary": {
+          "type": "literal",
+          "value": "OL59038W"
+        },
+        "goodreads": {
+          "type": "literal",
+          "value": "1499998"
+        }
+      }
+    ]
+  }
+}

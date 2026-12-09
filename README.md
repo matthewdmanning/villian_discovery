@@ -44,6 +44,7 @@ libby-shelf run -b "Dune by Frank Herbert" -a hold --placement all
 cat list.txt | libby-shelf run - -o ndjson
 libby-shelf config                                  # effective merged config
 libby-shelf schema > libby.config.schema.json       # JSON Schema for editor completion
+libby-shelf awards --wikidata --title "shuggie bain"   # literary awards for a book
 ```
 
 Exit codes: `0` ok · `1` some books errored · `2` fatal (config, auth, input).
@@ -174,6 +175,19 @@ Create a **Ranked List, Items to Item** scenario in the Recombee Admin UI and se
 
 Each result has the input `isbn`, a provider-specific source `itemId`, and related `items`. Big Book returns titles and cover URLs, but its similar-book response does not include ISBNs. Recombee returns catalog item IDs and any available `title` and `isbn` properties. Only Recombee results have a `recommId`; keep it if you later record an interaction from a recommendation. Without `userId`, Recombee receives `null` for a non-personalized request. See the [Big Book Similar Books docs](https://bigbookapi.com/docs/) and [Recombee recommendations docs](https://docs.recombee.com/api/recommendations).
 
+### Literary awards
+
+`libby-shelf awards` lists a book's literary awards, or searches an award by stage (winner, shortlist, longlist, nominee) and year. It reads two sources: Wikidata, queried on demand with no key, and LibraryThing's Awards feed, read from files you download (LibraryThing emails approved users the location and password).
+
+```sh
+libby-shelf awards --wikidata --title "never let me go" --author "Ishiguro, Kazuo"
+libby-shelf awards --wikidata --isbn 9780802148049
+libby-shelf awards --wikidata --feed awards.xml.gz --work librarything:115
+libby-shelf awards --wikidata -a "booker prize" -s shortlist,longlist -y 2005
+```
+
+How each source works, what it covers, and how to add another: [award-sources skill](.agents/skills/award-sources/SKILL.md).
+
 ## Web UI (preview)
 
 `ui/` = browser shell over the library, one screen per CLI command. Layout and screens follow [`docs/wireframes`](docs/wireframes/README.md).
@@ -184,7 +198,9 @@ cd ui && npm install && npm run dev -- --mode demo
 
 Runs on built-in demo data (`demo` badge): nothing reaches Libby. Screenshots of every screen and key state: [docs/screenshots](docs/screenshots/README.md).
 
-Visible screens: **Sync**, **Shelf**, **Search**, **Audiobook player**. **Library cards** sit in Sync's **Settings** tab. The Connect Libby screen is gone; sign in with `libby-shelf login`. The Book list screen is hidden and the Rules screen is deprecated; set run rules in `libby.config.json`. Audiobook player bookmark tags accept emoji.
+Visible screens: **Sync**, **Shelf**, **Search**, **Awards**, **Audiobook player**. **Library cards** sit in Sync's **Settings** tab. The Connect Libby screen is gone; sign in with `libby-shelf login`. The Book list screen is hidden and the Rules screen is deprecated; set run rules in `libby.config.json`. Audiobook player bookmark tags accept emoji.
+
+The Awards tab searches through the unified award connector. Enter part of an award name, then select awards and expand each award to filter its results by winner, shortlist, longlist, or nominee. The local server always includes Wikidata and also includes a downloaded LibraryThing feed when `LIBRARYTHING_AWARDS_PATH` points to `awards.xml` or `awards.xml.gz`. Set `LIBRARYTHING_ISBN_PATH` to the optional works-to-ISBN feed for ISBN matching. Source failures are displayed alongside results returned by other sources.
 
 Search shows your tagged books when you open it. Use the Include and Exclude tag buttons to filter the list. Enter text to search the library catalog, or narrow the tagged list when tag filters are selected. You can search by title, author, or ISBN, and use optional fields such as `title:Hail Mary author:Weir`. Fields filter the catalog by title and creator before it limits results. Plain text matches the phrase as typed and, for a line such as `Dune by Frank Herbert`, as title by author. Title and author matching tolerates small typos; ISBNs and title IDs must match exactly.
 

@@ -46,6 +46,7 @@ export const liveApi: LibraryApi = {
   lookupIsbn: (isbn) => call("POST", "isbn", { isbn }),
   resolveIsbn: (isbn) => call("POST", "isbn/resolve", { isbn }),
   search: (book, config) => call("POST", "search", { book, config }),
+  searchAwards: (query) => call("POST", "awards/search", { query }),
   run: (books, config) => call("POST", "run", { books, config }, false),
   previewSync: (options) => call("POST", "sync/preview", options ?? {}),
   applySync: (planId, approvals) => call("POST", "sync/apply", { planId, approvals }, false),

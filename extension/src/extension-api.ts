@@ -1,3 +1,5 @@
+import { createAwardSocket } from "../../src/awards/award-source.ts";
+import { createWikidataAwardLookup } from "../../src/awards/wikidata-awards.ts";
 import { createBookMetadata } from "../../src/books/book-metadata.ts";
 import type { BookRequest } from "../../src/borrow/input.ts";
 import { Runner, selectCards } from "../../src/borrow/runner.ts";
@@ -33,6 +35,7 @@ const context: SyncContext = { userId: "local", connectionId: "libby-and-fable" 
 const observedShelf = new WeakMap<SyncAdapter, string>();
 // Public book metadata (Open Library, then Google Books) for ISBN lookups and catalog fallbacks.
 const bookMetadata = createBookMetadata();
+const awards = createAwardSocket([createWikidataAwardLookup()]);
 const publicCatalog = new ThunderClient({
   timeoutMs: 8_000,
   retries: 0,
@@ -196,6 +199,7 @@ async function shelfClient() {
 }
 
 export const extensionApi: LibraryApi = {
+  searchAwards: (query) => awards.search(query),
   reviews: {
     async read() {
       return parseReviewDrafts((await chrome.storage.local.get(REVIEWS_KEY))[REVIEWS_KEY] ?? {});
