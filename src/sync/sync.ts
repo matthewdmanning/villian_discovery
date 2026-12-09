@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { isbn13, normalizeName, normalizeTitle, titleSimilarity } from "../borrow/matcher.js";
+import { isbn13, titleSimilarity } from "../borrow/matcher.js";
+import { sameWork, type WorkRef, workBucket } from "../shared/work-identity.js";
 import { resolveSyncSettings, type SyncSettings } from "./sync-config.js";
 
 export const SnapshotValueSchema = z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.string())]);
@@ -18,6 +19,8 @@ export const BookSnapshotSchema = z
     isbn: z.string().min(1).optional(),
     format: z.enum(["audiobook", "ebook", "print", "magazine"]).optional(),
     workId: z.string().min(1).optional(),
+    /** Links every format of one work, for work-level data such as awards; set by `linkWorks`, never used for progress. */
+    crossFormatWorkId: z.string().min(1).optional(),
     providerId: z.string().min(1).optional(),
     loanUrl: z.url({ protocol: /^https$/, hostname: /^libbyapp\.com$/ }).optional(),
     narrators: z.array(z.string().min(1)).optional(),
@@ -155,16 +158,9 @@ export function syncEditionScore(
   );
 }
 
-/**
- * Use this function to compute the exact fallback key for work matching.
- * Inputs: `book` — a snapshot whose full title and author are compared.
- * Dependencies: `normalizeTitle`, `normalizeName` from the matcher module.
- */
-export function workKey(book: BookSnapshot): string | undefined {
-  if (!book.author) return undefined;
-  const title = normalizeTitle(book.title, false);
-  const author = normalizeName(book.author, true);
-  return title && author ? `work-title:${title}|author:${author}` : undefined;
+/** Use this function to describe a snapshot for `sameWork`, the shared work-identity rule. */
+export function snapshotWork(book: Pick<BookSnapshot, "title" | "author">): WorkRef {
+  return { title: book.title, authors: book.author ? [book.author] : [] };
 }
 
 /**
@@ -214,7 +210,7 @@ function matchedRoots(parents: Map<string, string>, libbyCount: number, fableCou
 /**
  * Use this function to join user-confirmed Libby/Fable pairs without letting a confirmation pull unrelated Libby works into one destination.
  * Inputs: `parents` — union-find parent map; `libby` and `fable` — parsed snapshots; `confirmed` — Libby bookId to Fable bookId.
- * Dependencies: `findRoot`, `joinRoots`, `workKey`.
+ * Dependencies: `findRoot`, `joinRoots`, `sameWork`.
  */
 function joinConfirmed(
   parents: Map<string, string>,
@@ -246,8 +242,8 @@ function joinConfirmed(
   for (const [right, before] of trusted) {
     const members = libbyInRoot(findRoot(parents, `f:${right}`));
     if (members.length < 2) continue;
-    const key = workKey(fable[right]!);
-    if (!key || members.some((index) => !before.has(index) && workKey(libby[index]!) !== key))
+    const destination = snapshotWork(fable[right]!);
+    if (members.some((index) => !before.has(index) && !sameWork(destination, snapshotWork(libby[index]!))))
       throw new Error("Confirmed matches cannot collapse unrelated books into one destination");
   }
 }
@@ -255,7 +251,7 @@ function joinConfirmed(
 /**
  * Use this function to group snapshots using canonical IDs, verified shared identities, user-confirmed pairs, and optional exact work fallback.
  * Inputs: `libbyInput` and `fableInput` — provider snapshot arrays; `matching` — identifier-only or work policy; `confirmed` — Libby bookId to Fable bookId.
- * Dependencies: `parseSnapshots`, `sharedIdentityKeys`, `joinConfirmed`, `workKey`, and union-find helpers.
+ * Dependencies: `parseSnapshots`, `sharedIdentityKeys`, `joinConfirmed`, `workBucket`, `sameWork`, and union-find helpers.
  */
 export function matchSnapshotGroups(
   libbyInput: unknown,
@@ -316,7 +312,7 @@ export function matchSnapshotGroups(
     const matched = matchedRoots(parents, libby.length, fable.length);
     const addWork = (provider: "libby" | "fable", book: BookSnapshot, index: number): void => {
       if (matched.has(findRoot(parents, `${provider === "libby" ? "l" : "f"}:${index}`))) return;
-      const key = workKey(book);
+      const key = workBucket(snapshotWork(book));
       if (!key) return;
       const entry = workIndex.get(key) ?? { libby: [], fable: [] };
       entry[provider].push(index);
@@ -326,8 +322,10 @@ export function matchSnapshotGroups(
     for (let index = 0; index < fable.length; index++) addWork("fable", fable[index]!, index);
     for (const entry of workIndex.values()) {
       if (!entry.libby.length || !entry.fable.length) continue;
-      // Pair a Libby and a Fable book only when each is the other's single format-compatible candidate.
-      const fits = (left: number, right: number) => formatsCompatible(libby[left]!.format, fable[right]!.format);
+      // Pair a Libby and a Fable book only when each is the other's single format-compatible candidate of one work.
+      const fits = (left: number, right: number) =>
+        formatsCompatible(libby[left]!.format, fable[right]!.format) &&
+        sameWork(snapshotWork(libby[left]!), snapshotWork(fable[right]!));
       const ambiguousLibby = new Set<number>();
       const ambiguousFable = new Set<number>();
       for (const left of entry.libby) {

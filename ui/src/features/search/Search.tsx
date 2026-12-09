@@ -1,5 +1,6 @@
 import { BookCopy, ChevronDown, Clock, Search, Users } from "lucide-react";
 import { type FormEvent, type ReactNode, useCallback, useMemo, useState } from "react";
+import type { BookRecord } from "../../../../src/books/book-metadata.ts";
 import type { BookRequest } from "../../../../src/borrow/input.ts";
 import { mediaNarrators } from "../../../../src/borrow/matcher.ts";
 import { useStore } from "../../app/store.tsx";
@@ -70,21 +71,60 @@ export function SearchScreen() {
     [...lists.draft.includes, ...lists.draft.excludes].some((group) => group.length > 0);
   const showTagged = !submitted || hasTagFilters;
   const catalogQuery = showTagged ? undefined : submitted;
-  const isbn = showTagged ? submitted?.isbn : undefined;
-  const request = catalogQuery || isbn ? submitted : undefined;
+  const isbn = submitted?.isbn;
+  const request = catalogQuery || (showTagged && isbn) ? submitted : undefined;
   const lookup = useResource(
     useCallback(async () => {
-      if (isbn) return { query: request, book: await api.lookupIsbn(isbn) };
-      if (catalogQuery) return { query: request, matches: await api.search(catalogQuery, config) };
+      if (isbn) {
+        if (catalogQuery) {
+          const [resolution, catalog] = await Promise.allSettled([
+            api.resolveIsbn(isbn),
+            api.search(catalogQuery, config),
+          ]);
+          return {
+            query: request,
+            exact: resolution.status === "fulfilled" ? resolution.value.exact : null,
+            work: resolution.status === "fulfilled" ? resolution.value.work : null,
+            suggestions: resolution.status === "fulfilled" ? resolution.value.suggestions : [],
+            ...(catalog.status === "fulfilled" ? { matches: catalog.value } : {}),
+            errors: [
+              ...(resolution.status === "rejected"
+                ? [`ISBN metadata lookup failed: ${errorMessage(resolution.reason)}`]
+                : []),
+              ...(catalog.status === "rejected" ? [`Catalog search failed: ${errorMessage(catalog.reason)}`] : []),
+            ],
+          };
+        }
+        const resolution = await api.resolveIsbn(isbn);
+        return {
+          query: request,
+          exact: resolution.exact,
+          work: resolution.work,
+          suggestions: resolution.suggestions,
+          errors: [],
+        };
+      }
+      if (catalogQuery)
+        return {
+          query: request,
+          exact: null,
+          work: null,
+          suggestions: [],
+          errors: [],
+          matches: await api.search(catalogQuery, config),
+        };
       return undefined;
     }, [api, catalogQuery, config, isbn, request]),
   );
   const response = request && lookup.data?.query === request ? lookup.data : undefined;
   const matches = response?.matches;
-  const isbnBook = response?.book;
-  const lookupError = request ? lookup.error : undefined;
+  const isbnBook = response?.exact ?? response?.work;
+  const isbnSuggestions = response?.suggestions ?? [];
+  const lookupError = request ? (lookup.error ?? (response?.errors.join(" ") || undefined)) : undefined;
   const searching = Boolean(request && !response && !lookupError);
-  const isbnMessage = isbnLookupMessage(isbn, isbnBook);
+  const isbnMessage = response?.errors.some((message) => message.startsWith("ISBN metadata lookup failed:"))
+    ? undefined
+    : isbnLookupMessage(isbn, response?.exact, isbnSuggestions.length, response?.work);
   const items = useMemo(() => {
     if (!submitted) return lists.items;
     if (isbnBook) return lists.items.filter((item) => matchesIsbnBook(item, isbnBook));
@@ -142,10 +182,48 @@ export function SearchScreen() {
         </p>
       )}
       {isbnMessage && <p role="status">{isbnMessage}</p>}
+      {isbnSuggestions.length > 0 && <IsbnSuggestions suggestions={isbnSuggestions} />}
       {searching && <p role="status">Searching…</p>}
       {showTagged && !searching && !lookupError && <TaggedResults lists={lists} items={items} />}
       {!showTagged && matches && <CatalogResults key={submitted.raw} matches={matches} />}
     </Screen>
+  );
+}
+
+function IsbnSuggestions({ suggestions }: { suggestions: BookRecord[] }) {
+  return (
+    <section aria-labelledby="isbn-suggestions-heading" className="rounded-field border border-base-300 p-4">
+      <h2 id="isbn-suggestions-heading" className="font-display text-lg font-semibold">
+        Possible ISBN search results
+      </h2>
+      <p className="mb-2 text-sm opacity-75">Check each ISBN; these results do not confirm the requested edition.</p>
+      <ul className="divide-y divide-base-300">
+        {suggestions.map((book) => (
+          <li key={`${book.source}-${book.isbns.join("-") || book.title}-${book.authors.join("-")}`} className="py-3">
+            <p className="font-semibold">
+              {book.title}
+              {book.subtitle ? `: ${book.subtitle}` : ""}
+            </p>
+            <p className="text-sm opacity-75">{book.authors.length ? book.authors.join(", ") : "Unknown author"}</p>
+            {book.isbns.length > 0 && <SuggestionIsbns isbns={book.isbns} />}
+            <p className="text-xs opacity-60">{book.source === "google-books" ? "Google Books" : "Open Library"}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** An Open Library work can list dozens of ISBNs; show the first and reveal the rest with the shared preview control. */
+function SuggestionIsbns({ isbns }: { isbns: string[] }) {
+  const preview = usePreview(isbns, "ISBNs");
+  return (
+    <>
+      <p id={preview.id} className="text-sm break-words">
+        {isbns.length === 1 ? "ISBN" : "ISBNs"}: {preview.visible.join(", ")}
+      </p>
+      {preview.control}
+    </>
   );
 }
 

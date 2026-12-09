@@ -409,38 +409,138 @@ describe("Unified search", () => {
 
   it("uses independent ISBN metadata to match title and author within the tagged list", async () => {
     const search = vi.fn(async () => []);
-    const lookupIsbn = vi.fn(async () => ({
-      title: "The Zulu",
-      authors: ["Adams"],
-      isbns: [],
-      source: "open-library",
+    const resolveIsbn = vi.fn(async () => ({
+      exact: null,
+      work: {
+        title: "The Zulu",
+        authors: ["Adams"],
+        isbns: ["9780593135204", "9780593395561"],
+        source: "open-library",
+      },
+      suggestions: [],
     }));
     await mount({
-      lookupIsbn,
+      resolveIsbn,
       search,
       lists: async () => ({ tags, items: [...items, { id: "5", title: "Zulu", author: "Other", tags: ["a"] }] }),
     });
     await pickTag("Includes", "Favorites");
     await submit("9780593135204");
-    expect(lookupIsbn).toHaveBeenCalledExactlyOnceWith("9780593135204");
+    expect(resolveIsbn).toHaveBeenCalledExactlyOnceWith("9780593135204");
     expect(search).not.toHaveBeenCalled();
     expect(titles()).toEqual(["Zulu"]);
-    // The resolved title and its source are named, so the match is explained.
-    expect(text()).toContain("ISBN 9780593135204 is The Zulu by Adams (Open Library).");
+    // The work is named as verified, with its edition status kept uncertain.
+    expect(text()).toContain(
+      "No exact ISBN match. Open Library lists ISBN 9780593135204 under the work The Zulu by Adams; it may be another edition.",
+    );
     await removeTag("Includes", "Favorites");
     expect(search).toHaveBeenCalledWith(expect.objectContaining({ isbn: "9780593135204" }), expect.anything());
   });
 
   it("distinguishes an ISBN without metadata from a lookup failure", async () => {
-    const lookupIsbn = vi
+    const resolveIsbn = vi
       .fn()
       .mockRejectedValueOnce(new Error("Google Books returned HTTP 429."))
-      .mockResolvedValue(null);
-    await mount({ lookupIsbn });
+      .mockResolvedValue({ exact: null, work: null, suggestions: [] });
+    await mount({ resolveIsbn });
     await pickTag("Includes", "Favorites");
     await submit("9780593135204");
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("HTTP 429");
     await submit("9780593135204");
     expect(container.querySelector('[role="status"]')?.textContent).toContain("No book metadata found");
+  });
+
+  it("shows capped fallback results as suggestions and never matches them to tagged books", async () => {
+    const resolveIsbn = vi.fn(async () => ({
+      exact: null,
+      work: null,
+      suggestions: [
+        {
+          title: "Project Hail Mary",
+          authors: ["Andy Weir"],
+          isbns: ["9780593395561"],
+          source: "google-books",
+        },
+      ],
+    }));
+    await mount({ resolveIsbn });
+    await pickTag("Includes", "Favorites");
+    await submit("9780593135204");
+
+    expect(resolveIsbn).toHaveBeenCalledExactlyOnceWith("9780593135204");
+    expect(text()).toContain("No exact ISBN match");
+    expect(text()).toContain("Possible ISBN search results");
+    expect(text()).toContain("Project Hail Mary");
+    expect(titles()).toEqual([]);
+  });
+
+  it("previews a work's long ISBN list and reveals the rest on request", async () => {
+    const isbns = ["9780593395561", "9780593135211", "9780593135228", "9780593135235", "9780593135242"];
+    const resolveIsbn = vi.fn(async () => ({
+      exact: null,
+      work: null,
+      suggestions: [{ title: "Project Hail Mary", authors: ["Andy Weir"], isbns, source: "open-library" }],
+    }));
+    await mount({ resolveIsbn });
+    await pickTag("Includes", "Favorites");
+    await submit("9780593135204");
+
+    const more = buttonText("More ISBNs (4 additional)");
+    expect(text()).toContain(`ISBNs: ${isbns[0]}`);
+    expect(text()).not.toContain(isbns[1]);
+    expect(more?.getAttribute("aria-expanded")).toBe("false");
+    await click(more);
+    expect(text()).toContain(`ISBNs: ${isbns.join(", ")}`);
+    expect(buttonText("Fewer ISBNs (4 additional)")?.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("runs ISBN fallback alongside catalog search for an ordinary untagged ISBN query", async () => {
+    const resolveIsbn = vi.fn(async () => ({
+      exact: null,
+      work: null,
+      suggestions: [
+        { title: "Project Hail Mary", authors: ["Andy Weir"], isbns: ["9780593395561"], source: "google-books" },
+      ],
+    }));
+    const search = vi.fn(async () => [match("Library edition", "Andy Weir")]);
+    await mount({ resolveIsbn, search });
+    await submit("9780593135204");
+
+    expect(resolveIsbn).toHaveBeenCalledExactlyOnceWith("9780593135204");
+    expect(search).toHaveBeenCalledWith(expect.objectContaining({ isbn: "9780593135204" }), expect.anything());
+    expect(text()).toContain("Possible ISBN search results");
+    expect(text()).toContain("Project Hail Mary");
+    expect(titles()).toEqual(["Library edition"]);
+  });
+
+  it("keeps catalog results when ISBN metadata lookup fails", async () => {
+    const resolveIsbn = vi.fn(async () => {
+      throw new Error("Google Books is offline.");
+    });
+    const search = vi.fn(async () => [match("Library edition", "Andy Weir")]);
+    await mount({ resolveIsbn, search });
+    await submit("9780593135204");
+
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("ISBN metadata lookup failed");
+    expect(titles()).toEqual(["Library edition"]);
+  });
+
+  it("keeps ISBN metadata suggestions when catalog search fails", async () => {
+    const resolveIsbn = vi.fn(async () => ({
+      exact: null,
+      work: null,
+      suggestions: [
+        { title: "Project Hail Mary", authors: ["Andy Weir"], isbns: ["9780593395561"], source: "google-books" },
+      ],
+    }));
+    const search = vi.fn(async () => {
+      throw new Error("Catalog is offline.");
+    });
+    await mount({ resolveIsbn, search });
+    await submit("9780593135204");
+
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Catalog search failed");
+    expect(text()).toContain("Possible ISBN search results");
+    expect(text()).toContain("Project Hail Mary");
   });
 });
