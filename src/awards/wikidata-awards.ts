@@ -56,7 +56,7 @@ export interface WikidataAwardOptions {
   maxStatements?: number;
   /**
    * When a book's ISBN yields no award statements, ask Open Library for the book's work and match its
-   * Open Library ID (P648). Costs one Open Library request when Wikidata alone found no awards.
+   * Open Library ID (P648). Costs one Open Library request when Wikidata alone found no awards. If Open Library fails, Wikidata's own answer is kept.
    */
   openLibrary?: Pick<OpenLibraryClient, "workForIsbn">;
 }
@@ -400,7 +400,11 @@ export function createWikidataAwardLookup(options: WikidataAwardOptions = {}): A
     }
     let rows = matched.size ? await query(workAwardsQuery(matched)) : [];
     if (!rows.length && isbn && options.openLibrary) {
-      const work = await options.openLibrary.workForIsbn(isbn);
+      // Best effort: an Open Library failure must not discard the IDs and answers Wikidata already gave.
+      const work = await options.openLibrary.workForIsbn(isbn).catch((error: unknown) => {
+        if (error instanceof ProviderError) return undefined;
+        throw error;
+      });
       if (work) {
         const previous = new Set(matched);
         await match({ ids: { openlibrary: work } });

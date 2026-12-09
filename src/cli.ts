@@ -302,6 +302,11 @@ program
     if (o.isbn && o.feed && !o.wikidata && !o.isbnMap) {
       throw new InvalidArgumentError("--isbn with only --feed needs --isbn-map");
     }
+    if (o.title && !o.wikidata) throw new InvalidArgumentError("--title needs --wikidata; the feed has no titles");
+    const otherIds = Object.keys((o.work as WorkIds | undefined) ?? {}).filter((scheme) => scheme !== "librarything");
+    if (otherIds.length && !o.wikidata) {
+      throw new InvalidArgumentError("--work with only --feed takes a librarything ID");
+    }
     if (o.author && !o.title) throw new InvalidArgumentError("--author needs --title");
     const lookups: AwardLookup[] = [
       ...(o.wikidata

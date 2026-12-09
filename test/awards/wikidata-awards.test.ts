@@ -293,3 +293,26 @@ describe("Wikidata award search", () => {
     await expect(lookup.forBook({ isbn: "9780802148049" })).rejects.toBeInstanceOf(ProviderError);
   });
 });
+
+describe("Wikidata with a failing Open Library", () => {
+  it("keeps the linked IDs Wikidata found when the Open Library fallback fails", async () => {
+    const match = {
+      results: {
+        bindings: [
+          {
+            item: { type: "uri", value: "http://www.wikidata.org/entity/Q123" },
+            librarything: { type: "literal", value: "115" },
+          },
+        ],
+      },
+    };
+    const { fetch } = service(match, { results: { bindings: [] } });
+    const openLibrary = {
+      workForIsbn: vi.fn(async () => {
+        throw new ProviderError("Open Library is rate limiting requests; try again later.");
+      }),
+    };
+    const result = await createWikidataAwardLookup({ fetch, openLibrary }).matchBook?.({ isbn: "9780571224142" });
+    expect(result?.workIds).toEqual([{ wikidata: "Q123", librarything: "115" }]);
+  });
+});

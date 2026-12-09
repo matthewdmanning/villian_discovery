@@ -49,9 +49,11 @@ export async function* readXmlFeed(path: string): AsyncGenerator<XmlEvent[]> {
     events = [];
     return taken;
   };
+  // Check the file before opening the stream: a stream opened first would emit an unhandled error for a missing file.
+  const gzipped = await isGzip(path);
   const raw = createReadStream(path);
   let stream: NodeJS.ReadableStream = raw;
-  if (await isGzip(path)) {
+  if (gzipped) {
     const gunzip = createGunzip();
     raw.on("error", (error) => gunzip.destroy(error));
     stream = raw.pipe(gunzip);
