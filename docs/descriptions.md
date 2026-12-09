@@ -408,7 +408,7 @@ Dependencies: none.
 
 ## `linkEditions` - src/sync/sync-editions.ts
 
-Use this function to check Libby loans against Fable books by edition. For a loan whose ISBN matches no Fable ISBN, it asks `editions`; if exactly one format-compatible Fable book, claimed by no other loan, carries one of those ISBNs, both get the work ID `editions:{loan ISBN}`. Audiobook, ebook and print editions never link. Ambiguous or failed checks change nothing.
+Use this function to check Libby loans against Fable books by edition. For a loan whose ISBN matches no Fable ISBN, it asks `editions`; if exactly one format-compatible Fable book, claimed by no other loan, carries one of those ISBNs, both get the work ID `editions:{loan ISBN}`. Every format belongs to the same work, so work-level data such as awards applies to all of them; sync links only format-compatible editions because reading progress applies within one format. Ambiguous or failed checks change nothing.
 Inputs: `snapshots` - both providers' books, mutated; `metadata` - a `BookMetadataSource`.
 Dependencies: `isbn13`, `formatsCompatible`, `mapLimit`.
 
