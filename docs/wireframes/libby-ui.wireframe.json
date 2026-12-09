@@ -217,6 +217,23 @@
       ]
     },
     {
+      "id": "awards",
+      "title": "Awards",
+      "cli": "awards",
+      "enabled": true,
+      "regions": [
+        {
+          "id": "award-search",
+          "components": [
+            { "type": "field", "input": "search", "label": "Search award names" },
+            { "type": "button", "label": "Search awards", "action": "search-awards" },
+            { "type": "disclosure", "label": "Awards" },
+            { "type": "list", "label": "Award results filtered by selected awards and stages" }
+          ]
+        }
+      ]
+    },
+    {
       "id": "search",
       "title": "Search",
       "cli": "search <query>",

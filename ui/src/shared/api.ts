@@ -1,3 +1,4 @@
+import type { AwardQuery, AwardSocketResult } from "../../../src/awards/award-source.js";
 import type { IsbnLookup, IsbnResolution } from "../../../src/books/book-metadata.js";
 import type { BookRequest } from "../../../src/borrow/input.js";
 import type { BookResult, ResultStatus } from "../../../src/borrow/runner.js";
@@ -36,6 +37,7 @@ export interface LibraryApi {
   lookupIsbn: IsbnLookup;
   resolveIsbn(isbn: string): Promise<IsbnResolution>;
   search(book: BookRequest, config: Config): Promise<Match[]>;
+  searchAwards(query: AwardQuery): Promise<AwardSocketResult>;
   run(books: BookRequest[], config: Config): Promise<BookResult[]>;
   previewSync(options?: SyncPreviewOptions): Promise<SyncPlan>;
   applySync(planId: string, approvals: SyncApprovals): Promise<SyncApplyReport>;

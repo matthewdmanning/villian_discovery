@@ -10,6 +10,7 @@ import {
   SlidersHorizontal,
   Star,
   Sun,
+  Trophy,
 } from "lucide-react";
 import { type ComponentType, lazy, Suspense } from "react";
 import { Shelf } from "../features/shelf/Shelf.tsx";
@@ -20,6 +21,7 @@ import { useStore } from "./store.tsx";
 import { useTheme } from "./theme.ts";
 
 const Books = lazy(() => import("../features/books/Books.tsx").then((module) => ({ default: module.Books })));
+const Awards = lazy(() => import("../features/awards/Awards.tsx").then((module) => ({ default: module.Awards })));
 const Player = lazy(() => import("../features/player/Player.tsx").then((module) => ({ default: module.Player })));
 const Results = lazy(() => import("../features/search/Results.tsx").then((module) => ({ default: module.Results })));
 const SearchScreen = lazy(() =>
@@ -36,6 +38,7 @@ const VIEWS: Record<ScreenId, { icon: ComponentType<{ className?: string }>; sho
   shelf: { icon: BookOpen, short: "Shelf", view: Shelf },
   settings: { icon: SlidersHorizontal, short: "Rules", view: Settings },
   search: { icon: Search, short: "Search", view: SearchScreen },
+  awards: { icon: Trophy, short: "Awards", view: Awards },
   results: { icon: ListChecks, short: "Results", view: Results },
   sync: { icon: RefreshCw, short: "Sync", view: SyncScreen },
   reviews: { icon: Star, short: "Reviews", view: Reviews },
