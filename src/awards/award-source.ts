@@ -166,7 +166,8 @@ function bookIsbn(book: BookRef): string | undefined {
   return isbn;
 }
 
-const entryKey = (entry: AwardEntry) =>
+/** Identifies an entry across lookups: the same source, award, work, year and stages. */
+export const awardEntryKey = (entry: AwardEntry) =>
   [entry.source, entry.award.id, entry.workId, entry.year, entry.stages.map(({ label }) => label).join("|")].join(
     "\u0000",
   );
@@ -180,7 +181,7 @@ export function indexEntriesForBook(index: AwardIndex, source: string, book: Boo
     ...(ownId ? index.forWork(source, ownId) : []),
     ...(book.title?.trim() ? index.forTitle(book.title) : []),
   ];
-  return [...new Map(found.map((entry) => [entryKey(entry), entry])).values()];
+  return [...new Map(found.map((entry) => [awardEntryKey(entry), entry])).values()];
 }
 
 /** Query a file-backed source through an index, read on first use and kept. */
@@ -273,8 +274,9 @@ export function createAwardSocket(lookups: readonly AwardLookup[]): AwardSocket 
     if (!Object.keys(found).length) return first;
     const second = await ask((lookup) => lookup.forBook({ ids: found })).catch(() => undefined);
     if (!second) return first;
-    const entries = new Map(first.entries.map((entry) => [entryKey(entry), entry]));
-    for (const entry of second.entries) if (!entries.has(entryKey(entry))) entries.set(entryKey(entry), entry);
+    const entries = new Map(first.entries.map((entry) => [awardEntryKey(entry), entry]));
+    for (const entry of second.entries)
+      if (!entries.has(awardEntryKey(entry))) entries.set(awardEntryKey(entry), entry);
     const failures = [...first.failures];
     for (const failure of second.failures) {
       if (!failures.some(({ source }) => source === failure.source)) failures.push(failure);

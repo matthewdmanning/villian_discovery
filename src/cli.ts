@@ -298,6 +298,7 @@ program
   .option("--json", "print JSON")
   .action(async (o) => {
     if (!o.wikidata && !o.feed) throw new InvalidArgumentError("choose --wikidata, --feed <path>, or both");
+    if (o.isbnMap && !o.feed) throw new InvalidArgumentError("--isbn-map needs --feed");
     if (o.isbn && o.feed && !o.wikidata && !o.isbnMap) {
       throw new InvalidArgumentError("--isbn with only --feed needs --isbn-map");
     }

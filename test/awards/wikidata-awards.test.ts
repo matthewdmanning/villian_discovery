@@ -203,6 +203,9 @@ describe("Wikidata award search", () => {
     await expect(createWikidataAwardLookup({ fetch: service().fetch }).search({ stages: ["winner"] })).rejects.toThrow(
       "need award text",
     );
+    await expect(
+      createWikidataAwardLookup({ fetch: service().fetch }).search({ source: "librarything" }),
+    ).resolves.toEqual([]);
     const [names, statements] = recorded("search-shortlist", 2);
     const tooManyAwards = service(names);
     await expect(

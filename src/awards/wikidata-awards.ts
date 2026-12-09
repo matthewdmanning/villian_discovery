@@ -23,7 +23,7 @@ import type {
   WorkIdScheme,
   WorkIds,
 } from "./award-source.js";
-import { matchesAwardQuery } from "./award-source.js";
+import { awardEntryKey, matchesAwardQuery } from "./award-source.js";
 
 export const WIKIDATA_SOURCE_ID = "wikidata";
 const ENDPOINT = "https://query.wikidata.org/sparql";
@@ -287,9 +287,7 @@ export function wikidataEntries(rows: readonly Binding[], awardNames: ReadonlyMa
       url: `https://www.wikidata.org/wiki/${statement.award}`,
     };
     for (const [workId, title] of statement.works) {
-      const key = [award.id, workId, year, stages.map(({ label }) => label).join("|")].join("\u0000");
-      if (entries.has(key)) continue;
-      entries.set(key, {
+      const entry: AwardEntry = {
         source: WIKIDATA_SOURCE_ID,
         award,
         workId,
@@ -298,7 +296,9 @@ export function wikidataEntries(rows: readonly Binding[], awardNames: ReadonlyMa
         ...(year !== undefined ? { year } : {}),
         isbns,
         workIds: workIds.get(workId) ?? { wikidata: workId },
-      });
+      };
+      const key = awardEntryKey(entry);
+      if (!entries.has(key)) entries.set(key, entry);
     }
   }
   return [...entries.values()];
@@ -361,15 +361,15 @@ export function createWikidataAwardLookup(options: WikidataAwardOptions = {}): A
         isbn = canonicalIsbn(book.isbn);
         if (!isbn) throw new Error("Enter a valid ISBN-10 or ISBN-13.");
       }
-      const items = new Set<string>();
+      const matched = new Set<string>();
       const own = book.ids?.wikidata;
       if (own) {
         if (!QID.test(own)) throw new Error(`"${own}" is not a Wikidata item ID.`);
-        items.add(own);
+        matched.add(own);
       }
       const match = async (ref: Parameters<typeof bookMatchQuery>[0]) => {
         for (const row of await query(bookMatchQuery(ref))) {
-          for (const id of [qid(row.item), qid(row.work)]) if (id) items.add(id);
+          for (const id of [qid(row.item), qid(row.work)]) if (id) matched.add(id);
         }
       };
       const ids = Object.fromEntries(
@@ -384,18 +384,18 @@ export function createWikidataAwardLookup(options: WikidataAwardOptions = {}): A
           ids,
         });
       }
-      if (!items.size && isbn && options.openLibrary) {
+      if (!matched.size && isbn && options.openLibrary) {
         const work = await options.openLibrary.workForIsbn(isbn);
         if (work) await match({ ids: { openlibrary: work } });
       }
-      if (!items.size) return [];
-      const rows = await query(workAwardsQuery(items));
+      if (!matched.size) return [];
+      const rows = await query(workAwardsQuery(matched));
       return wikidataEntries(rows, awardNames(rows), isbn ? [isbn] : []);
     },
     async search(awardQuery: AwardQuery) {
+      if (awardQuery.source !== undefined && awardQuery.source !== WIKIDATA_SOURCE_ID) return [];
       const text = awardQuery.award?.trim();
       if (!text) throw new Error("Wikidata searches need award text, such as Booker.");
-      if (awardQuery.source !== undefined && awardQuery.source !== WIKIDATA_SOURCE_ID) return [];
       const stages = awardQuery.stages?.length ? awardQuery.stages : undefined;
       const won = !stages || stages.includes("winner");
       const nominated = !stages || stages.some((stage) => stage !== "winner");
