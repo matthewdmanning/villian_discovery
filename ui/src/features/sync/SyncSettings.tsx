@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import type { SyncSettings } from "../../../../src/sync/sync-config.ts";
 import { SyncSettingsSchema } from "../../../../src/sync/sync-config.ts";
 import { Panel, sz, Toggle } from "../../shared/ui.tsx";
@@ -61,8 +62,11 @@ export function SyncSettingsPanel({
         {select("removals")}
         {select("showNonConflicting")}
       </div>
-      <details className="mt-4">
-        <summary className="cursor-pointer font-semibold">Advanced</summary>
+      <details className="group mt-4">
+        <summary className="disclosure-trigger flex items-center gap-2 font-semibold">
+          <ChevronDown aria-hidden="true" className="size-4 transition-transform group-open:rotate-180" />
+          Advanced
+        </summary>
         <div className="mt-2 grid gap-4 sm:grid-cols-2">
           {select("metadataScope")}
           <Toggle

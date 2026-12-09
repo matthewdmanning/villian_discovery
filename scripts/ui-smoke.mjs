@@ -127,7 +127,7 @@ try {
   const bookItem = (book) =>
     page
       .locator('main section:not([aria-label="Past checkouts"]) li')
-      .filter({ has: page.locator("span.truncate", { hasText: book }) });
+      .filter({ has: page.locator("span.font-display", { hasText: book }) });
   const squash = (text) => text.replace(/\s+/g, " ").trim();
   const bookLine = async (book) => {
     const summary = bookItem(book).locator("summary");
@@ -150,6 +150,9 @@ try {
     await bookItem("Piranesi").getByText("In Progress", { exact: true }).getAttribute("class"),
     /text-status-progress/,
   );
+  await bookItem("Piranesi")
+    .getByRole("button", { name: /Show \d+ more details/ })
+    .click();
   assert.match(squash(await bookItem("Piranesi").textContent()), /shelves: ?Libby: Favorites ?or ?Fable: Book club/);
   assert.equal(await page.locator("svg.lucide-triangle-alert").count(), 0);
   assert.match(await bookLine("Dune"), /^Dune ?100%.*Finished$/);
@@ -160,8 +163,10 @@ try {
   );
   // Dune's pulldown links to the separate review flow; progress stays on the line.
   await bookItem("Dune").locator("summary").click();
+  const duneMore = bookItem("Dune").getByRole("button", { name: /Show \d+ more details/ });
+  if (await duneMore.count()) await duneMore.click();
   assert.equal(await bookItem("Dune").getByRole("button", { name: "Review Dune", exact: true }).count(), 1);
-  assert.doesNotMatch(squash(await bookItem("Dune").locator("details > ul").textContent()), /progress/i);
+  assert.doesNotMatch(squash(await bookItem("Dune").locator("details ul").textContent()), /progress/i);
   await bookItem("Dune").getByRole("button", { name: "Review Dune", exact: true }).click();
   await page.getByRole("heading", { name: "How would you rate it?", exact: true }).waitFor();
   assert.equal(await page.getByRole("slider", { name: "Rating: 0 of 5 stars" }).count(), 1);
@@ -182,6 +187,8 @@ try {
   await openTab("Shelf");
   await syncButton().click();
   await bookItem("Dune").locator("summary").click();
+  const moreDuneDetails = bookItem("Dune").getByRole("button", { name: /Show \d+ more details/ });
+  if (await moreDuneDetails.count()) await moreDuneDetails.click();
   await duneNotes.waitFor();
   await openTab("Settings");
   await showAll.selectOption("no");
@@ -198,6 +205,8 @@ try {
   await openTab("Shelf");
   await syncButton().click();
   await openTab("Library");
+  const piranesiMore = bookItem("Piranesi").getByRole("button", { name: /Show \d+ more details/ });
+  if (await piranesiMore.count()) await piranesiMore.click();
   await page.getByRole("button", { name: "Use Libby shelves for Piranesi", exact: true }).click();
   await openTab("Shelf");
   const removal = page.getByRole("checkbox", { name: "Apply shelves to Fable for Piranesi", exact: true });
@@ -210,6 +219,10 @@ try {
   await syncButton().click();
   await openTab("Library");
   await bookItem("Piranesi").waitFor();
+  const finalDetails = bookItem("Piranesi").locator("details");
+  if (!(await finalDetails.evaluate((details) => details.open))) await finalDetails.locator("summary").click();
+  const finalMore = bookItem("Piranesi").getByRole("button", { name: /Show \d+ more details/ });
+  if (await finalMore.count()) await finalMore.click();
   assert.match(squash(await bookItem("Piranesi").textContent()), /shelves: ?Favorites/);
   await openTab("Settings");
   for (const removed of ["Libby progress across editions", "Book matching"])

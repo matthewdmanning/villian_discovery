@@ -308,14 +308,20 @@ export function SyncScreen({
                           <Check className="size-4" role="img" aria-label="Exact ISBN match" />
                         </div>
                         <div className="min-w-0">
-                          <span>{matchHeading(book)}</span>
+                          <span>
+                            <span aria-hidden="true">{matchHeading(book, true)}</span>
+                            <span className="sr-only">{matchHeading(book)}</span>
+                          </span>
                         </div>
                       </div>
                     );
                   }
                   return (
                     <label key={bookId} className="flex flex-col gap-2 text-sm font-semibold">
-                      <span>{matchHeading(book)}</span>
+                      <span>
+                        <span aria-hidden="true">{matchHeading(book, true)}</span>
+                        <span className="sr-only">{matchHeading(book)}</span>
+                      </span>
                       <select
                         className="select w-full"
                         aria-label={`Match ${book.title}`}
@@ -335,8 +341,12 @@ export function SyncScreen({
                         {picker.libraryCandidates.length > 0 && (
                           <optgroup label="Fable library">
                             {picker.libraryCandidates.map((candidate) => (
-                              <option key={`library:${candidate.bookId}`} value={`library:${candidate.bookId}`}>
-                                {formatEdition(candidate)}
+                              <option
+                                key={`library:${candidate.bookId}`}
+                                value={`library:${candidate.bookId}`}
+                                aria-label={formatEdition(candidate, true)}
+                              >
+                                {formatEdition(candidate, true)}
                               </option>
                             ))}
                           </optgroup>
@@ -344,8 +354,12 @@ export function SyncScreen({
                         {picker.catalogCandidates.length > 0 && (
                           <optgroup label="Fable catalog">
                             {picker.catalogCandidates.map((candidate) => (
-                              <option key={`catalog:${candidate.id}`} value={`catalog:${candidate.id}`}>
-                                {formatEdition(candidate)}
+                              <option
+                                key={`catalog:${candidate.id}`}
+                                value={`catalog:${candidate.id}`}
+                                aria-label={formatEdition(candidate, true)}
+                              >
+                                {formatEdition(candidate, true)}
                               </option>
                             ))}
                           </optgroup>
@@ -543,20 +557,22 @@ export function SyncScreen({
                     details={
                       detailOperations.length || conflictingFields.length || reviewLink
                         ? [
-                            reviewLink,
+                            ...detailOperations
+                              .toSorted((a, b) => Number(Boolean(b.removal)) - Number(Boolean(a.removal)))
+                              .map((operation) => (
+                                <SyncChange
+                                  key={operation.id}
+                                  operation={operation}
+                                  disabled={busy || !saved}
+                                  selected={review.selected.includes(operation.id)}
+                                  removalApproved={review.removals.includes(operation.id)}
+                                  outcome={outcomeOf(operation.id)}
+                                  onSelect={(value) => toggleReview("selected", operation.id, value)}
+                                  onRemoval={(value) => toggleReview("removals", operation.id, value)}
+                                />
+                              )),
                             ...conflictingFields.map(fieldDetail),
-                            ...detailOperations.map((operation) => (
-                              <SyncChange
-                                key={operation.id}
-                                operation={operation}
-                                disabled={busy || !saved}
-                                selected={review.selected.includes(operation.id)}
-                                removalApproved={review.removals.includes(operation.id)}
-                                outcome={outcomeOf(operation.id)}
-                                onSelect={(value) => toggleReview("selected", operation.id, value)}
-                                onRemoval={(value) => toggleReview("removals", operation.id, value)}
-                              />
-                            )),
+                            reviewLink,
                           ]
                         : undefined
                     }

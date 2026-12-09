@@ -93,6 +93,7 @@
   --status-dnf: oklch(55% 0.01 300);
   --status-finished: oklch(48% 0.14 305);
   --rating-star: oklch(66% 0.16 70);
+  --disclosure-focus: oklch(26% 0.045 300);
 }
 [data-theme="shelfie-night"] {
   --pop-ink: oklch(10% 0.02 300);
@@ -103,6 +104,7 @@
   --status-dnf: oklch(72% 0.01 300);
   --status-finished: oklch(78% 0.11 305);
   --rating-star: oklch(82% 0.15 80);
+  --disclosure-focus: oklch(94% 0.025 92);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
@@ -114,6 +116,7 @@
     --status-dnf: oklch(72% 0.01 300);
     --status-finished: oklch(78% 0.11 305);
     --rating-star: oklch(82% 0.15 80);
+    --disclosure-focus: oklch(94% 0.025 92);
   }
 }
 
@@ -159,6 +162,29 @@
   /* A chunky, slightly tilted-feeling surface: border + offset shadow in `pop` ink. */
   .surface {
     @apply bg-base-100 border-2 border-pop rounded-box shadow-pop;
+  }
+  /* Shared disclosure roles keep list rows consistent in both themes. */
+  .disclosure-trigger {
+    min-height: 3rem;
+    border-radius: var(--radius-field);
+    cursor: pointer;
+    list-style: none;
+    line-height: 1.4;
+  }
+  .disclosure-trigger::-webkit-details-marker {
+    display: none;
+  }
+  .disclosure-trigger:focus-visible {
+    outline: 2px solid var(--disclosure-focus);
+    outline-offset: 2px;
+  }
+  .disclosure-trigger:hover {
+    background: color-mix(in oklch, var(--color-base-content) 5%, transparent);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .disclosure-trigger svg {
+      transition: none;
+    }
   }
   .btn {
     @apply font-display tracking-wide;

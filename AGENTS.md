@@ -25,6 +25,10 @@ Run a focused test with `npm test -- test/<name>.test.ts`. Tests should fake HTT
 
 Never mock a third-party API or endpoint that does not have authoritative source documentation. This rule limits the HTTP fakes above.
 
+## UI Presentation
+
+- Represent ebook, audiobook, and magazine formats with icons throughout the UI; provide accessible names for each icon. Use borders or shading tied directly to visible status labels, and show one complete preview row in expanded data lists with an accessible option to reveal the rest.
+
 ## Code Style and Tests
 
 Follow the existing TypeScript patterns: two spaces, double quotes, semicolons, and Biome-organized imports. Run `npm run check` to format and lint changed files, then `npm run ci` before opening a PR. Add or update focused tests in `test/` for behavior changes; use descriptive names such as `test/sync/sync-config.test.ts`.
