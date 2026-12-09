@@ -82,6 +82,8 @@ const MAX_EDITIONS = 500;
 const CACHED_ISBNS = 500;
 const DEFAULT_SEARCH_LIMIT = 5;
 const MAX_SEARCH_LIMIT = 40;
+/** Google Books volumes requested for an exact ISBN lookup. */
+const GOOGLE_LOOKUP_RESULTS = 10;
 
 const nonempty = z.string().trim().min(1);
 const named = z.object({ name: nonempty });
@@ -259,17 +261,20 @@ export function createOpenLibrarySource(options: BookMetadataOptions = {}): Book
       }).toString();
       const response = openLibrarySearchResults.safeParse(await getJson(url, service, options));
       if (!response.success) throw new Error(`${service} returned invalid search data.`);
-      return response.data.docs.slice(0, limit).map((book) =>
-        stripUndefined({
+      return response.data.docs.slice(0, limit).map((book) => {
+        const listed = book.isbn ?? [];
+        // Lead with the queried ISBN only when the work lists it, so the ISBN check in `resolveIsbn` stays meaningful.
+        const listsQuery = listed.some((identifier) => canonicalIsbn(identifier) === canonical);
+        return stripUndefined({
           title: book.title,
           authors: book.author_name ?? [],
-          isbns: isbnList(book.isbn ?? [], canonical),
+          isbns: isbnList(listed, listsQuery ? canonical : undefined),
           publisher: book.publisher?.[0],
           publishedDate: book.first_publish_year ? String(book.first_publish_year) : undefined,
           workId: book.key,
           source: "open-library" as const,
-        }),
-      );
+        });
+      });
     },
     async editions(value) {
       const { canonical } = requireIsbn(value);
@@ -334,10 +339,15 @@ export function createGoogleBooksSource(options: BookMetadataOptions = {}): Book
       ];
     });
   };
+  // byIsbn and searchByIsbn send the same ISBN query; share its answer so a fallback search does not spend the
+  // keyless quota on a second identical request. Searches above the lookup page size send their own query.
+  const pages = boundedCache<BookRecord[]>();
+  const isbnPage = (isbn: string, maxResults: number) =>
+    pages(`${isbn}|${maxResults}`, () => volumes(`isbn:${isbn}`, maxResults));
   const byIsbn = async (value: string): Promise<BookRecord | null> => {
     const { isbn, canonical } = requireIsbn(value);
     // Google can return near matches; keep only volumes that carry this exact edition.
-    const matches = (await volumes(`isbn:${isbn}`, 10)).filter((book) => book.isbns.includes(canonical));
+    const matches = (await isbnPage(isbn, GOOGLE_LOOKUP_RESULTS)).filter((book) => book.isbns.includes(canonical));
     const best = matches.find((book) => book.authors.length) ?? matches[0];
     return best ? { ...best, isbns: isbnList(best.isbns, canonical) } : null;
   };
@@ -346,7 +356,7 @@ export function createGoogleBooksSource(options: BookMetadataOptions = {}): Book
     byIsbn,
     async searchByIsbn(value, limit) {
       const { isbn } = requireIsbn(value);
-      return (await volumes(`isbn:${isbn}`, limit)).slice(0, limit);
+      return (await isbnPage(isbn, Math.max(limit, GOOGLE_LOOKUP_RESULTS))).slice(0, limit);
     },
     async editions(value) {
       // Google Books has no work grouping: a volume lists only its own ISBN-10 and ISBN-13.
@@ -359,9 +369,9 @@ export function createGoogleBooksSource(options: BookMetadataOptions = {}): Book
 /**
  * Combine sources, in order (default: Open Library, then Google Books). An ISBN lookup tries each until one
  * names an author, falling back to an authorless result, and fails only when no source answered. Edition records
- * from every answering source are merged; this lets a later source supplement an incomplete first response.
- * Google Books only identifies ISBNs carried by one volume and does not provide work grouping. Successful answers
- * are cached per ISBN.
+ * are merged until a source lists other editions of the work; a later source only supplements a first answer that
+ * lists the looked-up edition alone. Google Books only identifies ISBNs carried by one volume and does not provide
+ * work grouping. Successful answers are cached per ISBN.
  */
 export function createBookMetadata(
   sources: readonly BookMetadataSource[] = [],
@@ -404,27 +414,28 @@ export function createBookMetadata(
       if (!candidates.length && errors.length) throw new Error(errors.join(" "));
       return candidates;
     });
+  const byIsbn = async (isbn: string): Promise<BookRecord | null> => {
+    const { canonical } = requireIsbn(isbn);
+    return books(canonical, async () => {
+      const errors: string[] = [];
+      let incomplete: BookRecord | null = null;
+      for (const source of chain) {
+        try {
+          const book = await source.byIsbn(canonical);
+          if (book?.authors.length) return book;
+          incomplete ??= book;
+        } catch (error) {
+          errors.push(errorMessage(error));
+        }
+      }
+      if (incomplete) return incomplete;
+      if (errors.length) throw new Error(errors.join(" "));
+      return null;
+    });
+  };
   return {
     id: "combined",
-    async byIsbn(isbn) {
-      const { canonical } = requireIsbn(isbn);
-      return books(canonical, async () => {
-        const errors: string[] = [];
-        let incomplete: BookRecord | null = null;
-        for (const source of chain) {
-          try {
-            const book = await source.byIsbn(canonical);
-            if (book?.authors.length) return book;
-            incomplete ??= book;
-          } catch (error) {
-            errors.push(errorMessage(error));
-          }
-        }
-        if (incomplete) return incomplete;
-        if (errors.length) throw new Error(errors.join(" "));
-        return null;
-      });
-    },
+    byIsbn,
     async editions(isbn) {
       const { canonical } = requireIsbn(isbn);
       return editionLists(canonical, async () => {
@@ -436,6 +447,7 @@ export function createBookMetadata(
           try {
             const result = await source.editions(canonical);
             answered = true;
+            const grouped = result.some((edition) => canonicalIsbn(edition.isbn) !== canonical);
             for (const edition of result) {
               const normalized = canonicalIsbn(edition.isbn);
               if (!normalized) continue;
@@ -450,6 +462,9 @@ export function createBookMetadata(
                 editions.set(normalized, { isbn: normalized, ...(edition.format ? { format: edition.format } : {}) });
               }
             }
+            // A work's edition list answers the question; later sources (Google Books has no work grouping) only
+            // supplement an answer that lists the looked-up edition alone.
+            if (grouped) break;
           } catch (error) {
             errors.push(errorMessage(error));
           }
@@ -467,7 +482,7 @@ export function createBookMetadata(
       let exact: BookRecord | null = null;
       let exactError: unknown;
       try {
-        exact = await this.byIsbn(canonical);
+        exact = await byIsbn(canonical);
       } catch (error) {
         exactError = error;
       }

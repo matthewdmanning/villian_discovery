@@ -192,9 +192,7 @@ function IsbnSuggestions({ suggestions }: { suggestions: BookRecord[] }) {
       <h2 id="isbn-suggestions-heading" className="font-display text-lg font-semibold">
         Possible ISBN search results
       </h2>
-      <p className="mb-2 text-sm opacity-75">
-        Check each ISBN and format; these results do not confirm the requested edition.
-      </p>
+      <p className="mb-2 text-sm opacity-75">Check each ISBN; these results do not confirm the requested edition.</p>
       <ul className="divide-y divide-base-300">
         {suggestions.map((book) => (
           <li key={`${book.source}-${book.isbns.join("-") || book.title}-${book.authors.join("-")}`} className="py-3">
@@ -203,12 +201,31 @@ function IsbnSuggestions({ suggestions }: { suggestions: BookRecord[] }) {
               {book.subtitle ? `: ${book.subtitle}` : ""}
             </p>
             <p className="text-sm opacity-75">{book.authors.length ? book.authors.join(", ") : "Unknown author"}</p>
-            {book.isbns.length > 0 && <p className="text-sm">ISBNs: {book.isbns.join(", ")}</p>}
+            {book.isbns.length > 0 && <SuggestionIsbns isbns={book.isbns} />}
             <p className="text-xs opacity-60">{book.source === "google-books" ? "Google Books" : "Open Library"}</p>
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+const PREVIEW_ISBNS = 3;
+
+/** An Open Library work can list dozens of ISBNs; show a short preview and reveal the rest on request. */
+function SuggestionIsbns({ isbns }: { isbns: string[] }) {
+  const preview = <p className="text-sm">ISBNs: {isbns.slice(0, PREVIEW_ISBNS).join(", ")}</p>;
+  if (isbns.length <= PREVIEW_ISBNS) return preview;
+  return (
+    <>
+      {preview}
+      <details className="text-sm">
+        <summary className="cursor-pointer rounded-field focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          Show all {isbns.length} ISBNs
+        </summary>
+        <p className="break-words">{isbns.join(", ")}</p>
+      </details>
+    </>
   );
 }
 

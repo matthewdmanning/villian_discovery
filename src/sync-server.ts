@@ -268,6 +268,7 @@ const routes = withCooldown(
       "POST /api/lists/availability",
       "GET /api/tags",
       "POST /api/isbn",
+      "POST /api/isbn/resolve",
       "POST /api/ratings",
       "POST /api/recommendations",
       "POST /api/search",

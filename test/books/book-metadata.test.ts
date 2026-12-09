@@ -215,7 +215,7 @@ describe("Google Books", () => {
     );
     const source = createGoogleBooksSource({ fetch });
     await expect(source.byIsbn(ISBN13)).resolves.toMatchObject({ title: "With author" });
-    await expect(source.byIsbn(ISBN13)).resolves.toBeNull();
+    await expect(createGoogleBooksSource({ fetch }).byIsbn(ISBN13)).resolves.toBeNull();
   });
 
   it("returns a capped list of possible volumes from the documented ISBN query", async () => {
@@ -228,8 +228,20 @@ describe("Google Books", () => {
     const candidates = await createGoogleBooksSource({ fetch }).searchByIsbn!(ISBN13, 3);
 
     expect(urlOf(fetch).searchParams.get("q")).toBe(`isbn:${ISBN13}`);
-    expect(urlOf(fetch).searchParams.get("maxResults")).toBe("3");
+    expect(urlOf(fetch).searchParams.get("maxResults")).toBe("10");
     expect(candidates).toHaveLength(3);
+  });
+
+  it("answers a fallback search from the exact lookup's request", async () => {
+    const fetch = fetchOf({
+      totalItems: 2,
+      items: [googleVolume("9780593395561", { title: "Near match" }), googleVolume("9780593135211")],
+    });
+    const source = createGoogleBooksSource({ fetch });
+    await expect(source.byIsbn(ISBN13)).resolves.toBeNull();
+    await expect(source.searchByIsbn!(ISBN13, 5)).resolves.toHaveLength(2);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(urlOf(fetch).searchParams.get("maxResults")).toBe("10");
   });
 
   it("lists a volume's own ISBNs as its editions, having no work grouping", async () => {
@@ -421,6 +433,14 @@ describe("combined metadata", () => {
     });
     await expect(createBookMetadata([firstFormat, conflict]).editions(ISBN13)).resolves.toEqual([{ isbn: ISBN13 }]);
     await expect(createBookMetadata([first, first]).editions(ISBN13)).rejects.toThrow("could not be reached");
+  });
+
+  it("asks no later source once one lists the work's other editions", async () => {
+    const audio = { isbn: "9780593395561", format: "audiobook" as const };
+    const work = source({ editions: vi.fn(async () => [{ isbn: ISBN13 }, audio]) });
+    const unused = source({ id: "google-books" });
+    await expect(createBookMetadata([work, unused]).editions(ISBN13)).resolves.toEqual([{ isbn: ISBN13 }, audio]);
+    expect(unused.editions).not.toHaveBeenCalled();
   });
 
   it("caches answers per ISBN, whatever its spelling, but never a failure", async () => {

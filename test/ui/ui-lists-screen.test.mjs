@@ -474,6 +474,24 @@ describe("Unified search", () => {
     expect(titles()).toEqual([]);
   });
 
+  it("previews a work's long ISBN list and reveals the rest on request", async () => {
+    const isbns = ["9780593395561", "9780593135211", "9780593135228", "9780593135235", "9780593135242"];
+    const resolveIsbn = vi.fn(async () => ({
+      exact: null,
+      work: null,
+      suggestions: [{ title: "Project Hail Mary", authors: ["Andy Weir"], isbns, source: "open-library" }],
+    }));
+    await mount({ resolveIsbn });
+    await pickTag("Includes", "Favorites");
+    await submit("9780593135204");
+
+    const disclosure = container.querySelector("section details");
+    expect(text()).toContain(`ISBNs: ${isbns.slice(0, 3).join(", ")}`);
+    expect(disclosure?.querySelector("summary")?.textContent).toBe("Show all 5 ISBNs");
+    expect(disclosure?.open).toBe(false);
+    expect(disclosure?.textContent).toContain(isbns.join(", "));
+  });
+
   it("runs ISBN fallback alongside catalog search for an ordinary untagged ISBN query", async () => {
     const resolveIsbn = vi.fn(async () => ({
       exact: null,

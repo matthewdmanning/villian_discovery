@@ -220,7 +220,28 @@ async function unverifiedWrite(): Promise<void> {
   throw new Error("Live writes are not verified for this app");
 }
 
-/** Use this function to offer Fable editions for `book` (Libby title, author, and optional ISBN). Dependencies: `get`, `isbn13`, `fableBookFormat`, `syncEditionScore`, `normalizeTitle`, and `normalizeName`. */
+/**
+ * Use this function to decide whether a catalog edition is the loan's book by work alone: the same full title, a
+ * credited author and the same format. A loan with an ISBN is confirmed only by that ISBN, because a matching title
+ * and author do not show that two different ISBNs identify one edition. Dependencies: `editionIsbn`,
+ * `normalizeTitle`, and `normalizeName`.
+ */
+export function exactWorkEdition(
+  book: Pick<BookSnapshot, "title" | "author" | "isbn" | "format">,
+  candidate: { title: string; authors: readonly string[]; format?: BookSnapshot["format"] },
+): boolean {
+  if (editionIsbn(book.isbn)) return false;
+  const fullTitle = normalizeTitle(book.title, false);
+  const author = book.author && normalizeName(book.author, true);
+  return (
+    Boolean(fullTitle) &&
+    book.format === candidate.format &&
+    normalizeTitle(candidate.title, false) === fullTitle &&
+    (!author || candidate.authors.some((name) => normalizeName(name, true) === author))
+  );
+}
+
+/** Use this function to offer Fable editions for `book` (Libby title, author, and optional ISBN). Dependencies: `get`, `editionIsbn`, `fableBookFormat`, `syncEditionScore`, and `exactWorkEdition`. */
 async function searchFableBooks(
   get: FableGet,
   book: Pick<BookSnapshot, "title" | "author" | "isbn" | "format">,
@@ -229,8 +250,6 @@ async function searchFableBooks(
   const search = async (q: string) =>
     (await get<{ books?: FableSearchBook[] }>("/api/search", { q, type: "book" })).books ?? [];
   const isbn = editionIsbn(book.isbn);
-  const fullTitle = normalizeTitle(book.title, false);
-  const author = book.author && normalizeName(book.author, true);
   const [byIsbn, byTitle] = await Promise.all([
     isbn ? search(isbn) : [],
     search(book.title.split(/[:(]/, 1)[0]?.trim() || book.title),
@@ -262,14 +281,7 @@ async function searchFableBooks(
       typeof entry?.name === "string" && entry.name.trim() ? [entry.name.trim()] : [],
     );
     if (sameIsbn) exactIsbns.add(candidate.id);
-    if (
-      !isbn &&
-      !candidateIsbn &&
-      fullTitle &&
-      book.format === format &&
-      normalizeTitle(candidate.title, false) === fullTitle &&
-      (!author || authors.some((name) => normalizeName(name, true) === author))
-    )
+    if (exactWorkEdition(book, { title: candidate.title, authors, ...(format ? { format } : {}) }))
       exactWorks.add(candidate.id);
     if (
       matches.has(candidate.id) &&
