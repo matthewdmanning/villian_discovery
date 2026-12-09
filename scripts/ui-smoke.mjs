@@ -16,7 +16,7 @@ try {
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
   });
-  await page.goto(process.env.UI_URL ?? "http://127.0.0.1:5173");
+  await page.goto(process.env.UI_URL ?? "http://localhost:5173");
   const nav = page.locator("aside");
   assert.equal(await nav.getByText("demo", { exact: true }).count(), 1);
   // Retired screens stay out of the navigation (#33).
