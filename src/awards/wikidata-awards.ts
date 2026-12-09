@@ -13,7 +13,7 @@
 import { z } from "zod";
 import { canonicalIsbn } from "../books/book-metadata.js";
 import type { OpenLibraryClient } from "../books/open-library.js";
-import { ProviderError } from "../shared/errors.js";
+import { ConfigError, ProviderError } from "../shared/errors.js";
 import type {
   AwardEntry,
   AwardLookup,
@@ -329,7 +329,8 @@ export function createWikidataAwardLookup(options: WikidataAwardOptions = {}): A
         referrerPolicy: "no-referrer",
         signal: AbortSignal.timeout(options.timeoutMs ?? 65_000),
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof ConfigError || error instanceof ProviderError) throw error;
       throw new ProviderError("The Wikidata Query Service could not be reached.");
     }
     if (response.status === 429) {

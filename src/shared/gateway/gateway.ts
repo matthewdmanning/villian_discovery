@@ -36,6 +36,15 @@ export interface GatewayOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
+/** Seconds as a number, or an HTTP date. Returns undefined when the host gave neither. */
+const retryAfterMs = (header: string | null, at: number) => {
+  if (!header) return undefined;
+  const seconds = Number(header);
+  if (header.trim() !== "" && Number.isFinite(seconds)) return seconds > 0 ? seconds * 1000 : undefined;
+  const date = Date.parse(header);
+  return Number.isNaN(date) ? undefined : Math.max(0, date - at);
+};
+
 const bodyText = (body: RequestInit["body"]) =>
   body === undefined || body === null
     ? ""
@@ -61,8 +70,9 @@ export function createGatewayFetch(options: GatewayOptions): typeof fetch {
     const url = new URL(input instanceof Request ? input.url : String(input));
     const policy = policies.get(url.host);
     if (!policy) throw new ProviderError(`Requests to ${url.host} are not allowed.`);
-    const method = (init?.method ?? "GET").toUpperCase();
-    const body = bodyText(init?.body);
+    const request = input instanceof Request ? input : undefined;
+    const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
+    const body = init?.body !== undefined ? bodyText(init.body) : request ? await request.clone().text() : "";
     const key = body === undefined ? undefined : `${method} ${url.href} ${body}`;
     const cacheable = options.cache && key !== undefined && policy.cacheTtlMs > 0;
 
@@ -79,12 +89,13 @@ export function createGatewayFetch(options: GatewayOptions): typeof fetch {
     const turn = state.tail.then(async () => {
       const wait = state.readyAt - now();
       if (wait > 0) await sleep(wait);
-      const headers = new Headers(init?.headers);
+      const headers = new Headers(init?.headers ?? request?.headers);
       if (policy.contactRequired) headers.set("User-Agent", `${options.clientName} (${await options.contact()})`);
       try {
         const response = await send(input, { ...init, headers });
-        const retryAfter = Number(response.headers.get("Retry-After"));
-        state.readyAt = now() + (response.status === 429 && retryAfter > 0 ? retryAfter * 1000 : policy.minGapMs);
+        const retryAfter =
+          response.status === 429 ? retryAfterMs(response.headers.get("Retry-After"), now()) : undefined;
+        state.readyAt = now() + (retryAfter ?? policy.minGapMs);
         return response;
       } catch (error) {
         state.readyAt = now() + policy.minGapMs;
@@ -95,14 +106,17 @@ export function createGatewayFetch(options: GatewayOptions): typeof fetch {
     const response = await turn;
 
     if (cacheable && response.ok) {
-      await options.cache?.set(key, {
-        storedAt: now(),
-        status: response.status,
-        body: await response.clone().text(),
-        ...(response.headers.get("Content-Type")
-          ? { contentType: response.headers.get("Content-Type") as string }
-          : {}),
-      });
+      // A cache that cannot write must not fail an answer the host already gave.
+      try {
+        await options.cache?.set(key, {
+          storedAt: now(),
+          status: response.status,
+          body: await response.clone().text(),
+          ...(response.headers.get("Content-Type")
+            ? { contentType: response.headers.get("Content-Type") as string }
+            : {}),
+        });
+      } catch {}
     }
     return response;
   };

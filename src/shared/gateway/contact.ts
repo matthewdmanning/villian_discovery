@@ -3,7 +3,11 @@ import { ConfigError } from "../errors.js";
 
 const ContactFile = z.strictObject({
   /** An email address or website where a service operator can reach you. */
-  contact: z.string().trim().min(3),
+  contact: z
+    .string()
+    .trim()
+    .min(3)
+    .refine((text) => ![...text].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)),
 });
 
 export interface ContactStore {
@@ -37,7 +41,9 @@ export function createContactSource(
       await ask("Wikimedia asks clients to give contact details. Enter an email address or website: ")
     )?.trim();
     if (!answer) throw new ConfigError(`Create ${store.location} with {"contact": "you@example.org"}.`);
-    const contact = ContactFile.parse({ contact: answer }).contact;
+    const parsed = ContactFile.safeParse({ contact: answer });
+    if (!parsed.success) throw new ConfigError(`${store.location} must be {"contact": "you@example.org"}.`);
+    const { contact } = parsed.data;
     await store.write(`${JSON.stringify({ contact }, null, 2)}\n`);
     return contact;
   };

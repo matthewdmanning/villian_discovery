@@ -42,11 +42,12 @@ export function Awards() {
           entries.push(...result.entries);
           problems.push(...result.failures.map(({ source, message }) => `${source}: ${message}`));
         }
-        setLoaded((value) => ({ ...value, [next.id]: entries }));
-        setFailures((value) => ({ ...value, [next.id]: problems }));
       } catch (cause) {
         setErrors((value) => ({ ...value, [next.id]: errorMessage(cause) }));
       } finally {
+        // Keep what loaded before a failure; ticking the award again clears the error and asks again.
+        setLoaded((value) => ({ ...value, [next.id]: entries }));
+        setFailures((value) => ({ ...value, [next.id]: problems }));
         setLoading(undefined);
       }
     })();
@@ -70,6 +71,10 @@ export function Awards() {
   }
 
   function change(awardId: string, stage: Parameters<typeof toggleStage>[2]) {
+    if (awardId in errors) {
+      setErrors(({ [awardId]: _, ...rest }) => rest);
+      setLoaded(({ [awardId]: _, ...rest }) => rest);
+    }
     setSelection((value) => toggleStage(value, awardId, stage));
     setLimit(PAGE_SIZE);
   }
