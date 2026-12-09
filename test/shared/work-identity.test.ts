@@ -28,10 +28,22 @@ describe("sameTitle", () => {
     expect(sameTitle({ title: "The Hobbit", authors: [] }, { title: "Hobbit", authors: [] })).toBe(true);
   });
 
-  it("rejects misspellings and a subtitle on one side only", () => {
-    expect(sameTitle({ title: "Piranesy", authors: [] }, piranesi)).toBe(false);
-    expect(sameTitle({ title: "Piranesi: A Novel", authors: [] }, piranesi)).toBe(false);
+  it("lets one side drop a subtitle, written in the title or kept apart", () => {
+    expect(sameTitle({ title: "Piranesi: A Novel", authors: [] }, piranesi)).toBe(true);
+    expect(sameTitle(piranesi, { ...piranesi, subtitle: "A Novel" })).toBe(true);
     expect(sameTitle({ title: "Piranesi: A Novel", authors: [] }, { ...piranesi, subtitle: "A Novel" })).toBe(true);
+    expect(sameTitle({ title: "Dr. Sleep", authors: [] }, { title: "Doctor Sleep: A Novel", authors: [] })).toBe(true);
+  });
+
+  it("rejects misspellings and two different subtitles", () => {
+    expect(sameTitle({ title: "Piranesy", authors: [] }, piranesi)).toBe(false);
+    expect(sameTitle({ title: "Piranesy: A Novel", authors: [] }, piranesi)).toBe(false);
+    expect(
+      sameTitle(
+        { title: "Mistborn: The Final Empire", authors: [] },
+        { title: "Mistborn: Secret History", authors: [] },
+      ),
+    ).toBe(false);
   });
 });
 

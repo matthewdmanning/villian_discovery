@@ -18,7 +18,7 @@ const loan = (over: Partial<BookSnapshot> = {}): BookSnapshot => ({
   fields: { checkedOut: { value: true }, readingProgress: { value: 40 } },
   ...over,
 });
-// Fable's title differs, so only the edition check can match it.
+// The loan has no author to match by title, so only the edition check can match it.
 const fableBook = (over: Partial<BookSnapshot> = {}): BookSnapshot => ({
   bookId: "fable:9",
   title: "Piranesi: A Novel",

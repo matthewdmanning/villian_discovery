@@ -4,14 +4,14 @@
  * callers that match progress must also require compatible formats.
  *
  * Matching is tight: titles and authors must agree exactly after normalization. Abbreviations are allowed (a
- * given name written as an initial, "Dr" for "Doctor"); misspellings and missing subtitles are not, so there is no
- * fuzzy scoring here.
+ * given name written as an initial, "Dr" for "Doctor") and one side may drop a subtitle; misspellings and two
+ * different subtitles are not, so there is no fuzzy scoring here.
  */
 import { fold, normalizeName, normalizeTitle } from "./text.js";
 
 export interface WorkRef {
   title: string;
-  /** A subtitle the source keeps apart from the title; it is compared as part of the full title. */
+  /** A subtitle the source keeps apart from the title. The other side may drop it, but not replace it. */
   subtitle?: string | undefined;
   /** Credited authors. A side listing fewer authors must have each of them on the other side. */
   authors: readonly string[];
@@ -34,18 +34,23 @@ function titleKey(title: string, ignoreSubtitle: boolean): string {
     .join(" ");
 }
 
-/** A record's full title, with any subtitle the source keeps apart joined back on. */
-function fullTitle(work: WorkRef): string {
-  return titleKey(work.subtitle?.trim() ? `${work.title}: ${work.subtitle}` : work.title, false);
+/** A record's full title (a subtitle kept apart joined back on) and its main title without any subtitle. */
+function titleForms(work: WorkRef): { full: string; main: string } {
+  const full = titleKey(work.subtitle?.trim() ? `${work.title}: ${work.subtitle}` : work.title, false);
+  return { full, main: titleKey(work.title, true) };
 }
 
 /**
- * Use this function to compare full titles exactly after normalization and abbreviation expansion. A subtitle is
- * part of the title: "Piranesi" and "Piranesi: A Novel" do not match.
+ * Use this function to compare titles exactly after normalization and abbreviation expansion. One side may drop a
+ * subtitle the other has ("Piranesi", "Piranesi: A Novel"); two different subtitles never match.
  */
 export function sameTitle(left: WorkRef, right: WorkRef): boolean {
-  const title = fullTitle(left);
-  return Boolean(title) && title === fullTitle(right);
+  const a = titleForms(left);
+  const b = titleForms(right);
+  if (!a.full || !b.full) return false;
+  if (a.full === b.full) return true;
+  // A title without a subtitle is its own main title; it matches the other side's main title.
+  return (a.full === a.main && a.main === b.main) || (b.full === b.main && b.main === a.main);
 }
 
 /** Name parts in reading order: "Clarke, Susanna" becomes "susanna clarke" and "J.R.R." becomes "j r r". */

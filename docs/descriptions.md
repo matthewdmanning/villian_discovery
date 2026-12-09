@@ -67,7 +67,7 @@ Dependencies: `isbn13For`.
 
 ## `sameWork`, `sameTitle`, `sameAuthor`, `workBucket` — src/shared/work-identity.ts
 
-The single source of truth for whether two records name the same work. Matching is tight: the full title (a subtitle included) must agree after normalization, and authors must match. Abbreviations are allowed: a given name may be its initial (`S. Clarke`, `Susanna Clarke`), names may be written surname first, and `Dr`, `Mr`, `St`, `Vol` and `Pt` expand in titles. Misspellings never match. A side listing fewer authors must have each on the other side. `workBucket` is an index key that two records of one work always share. Sync's title fallback, `exactWorkEdition`, `linkWorks` and Search's `matchesIsbnBook` all use it.
+The single source of truth for whether two records name the same work. Matching is tight: the title must agree after normalization, and authors must match. One side may drop a subtitle the other has; two different subtitles never match. Abbreviations are allowed: a given name may be its initial (`S. Clarke`, `Susanna Clarke`), names may be written surname first, and `Dr`, `Mr`, `St`, `Vol` and `Pt` expand in titles. Misspellings never match. A side listing fewer authors must have each on the other side. `workBucket` is an index key that two records of one work always share. Sync's title fallback, `exactWorkEdition`, `linkWorks` and Search's `matchesIsbnBook` all use it.
 Inputs: `WorkRef` - title, optional separate subtitle, and authors.
 Dependencies: `normalizeTitle`, `normalizeName`, `fold` from `src/shared/text.ts`.
 
@@ -447,7 +447,7 @@ Dependencies: `ThunderClient.searchLibrary`.
 
 ## `parseSearchQuery`, `matchesListSearch`, `matchesIsbnBook` - ui/src/features/search/search-query.ts
 
-Use these functions to read Search input and filter tagged items. Plain text keeps the literal phrase (`text`) and any title-by-author split; `title:`/`author:` fields become a keyword query. Titles and authors match with `fuzzyKeywords`; title IDs exactly; ISBNs never match a tagged item directly. `matchesIsbnBook` matches a tagged item to an ISBN's resolved book with `sameWork`: the full title and an author, allowing abbreviations but not misspellings.
+Use these functions to read Search input and filter tagged items. Plain text keeps the literal phrase (`text`) and any title-by-author split; `title:`/`author:` fields become a keyword query. Titles and authors match with `fuzzyKeywords`; title IDs exactly; ISBNs never match a tagged item directly. `matchesIsbnBook` matches a tagged item to an ISBN's resolved book with `sameWork`: the title (either side may drop a subtitle) and an author, allowing abbreviations but not misspellings.
 Inputs: `text` - the Search box; `item` - a tagged title; `query` - a parsed request; `book` - a resolved `BookRecord`.
 Dependencies: `parseBookLine`, `fuzzyKeywords`, `sameWork`.
 
