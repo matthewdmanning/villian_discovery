@@ -1,5 +1,7 @@
+// @vitest-environment jsdom
 import { expect, it } from "vitest";
-import { createElement } from "../../ui/node_modules/react/index.js";
+import { act, createElement } from "../../ui/node_modules/react/index.js";
+import { createRoot } from "../../ui/node_modules/react-dom/client.js";
 import { renderToStaticMarkup } from "../../ui/node_modules/react-dom/server.node.js";
 import { QueryFields } from "../../ui/src/features/search/TagQueryFields.tsx";
 import { QuerySummary } from "../../ui/src/features/search/TagSearch.tsx";
@@ -67,6 +69,15 @@ it("shows library counts, wait and the right Libby actions", async () => {
   expect(html).toContain("3 / 5");
   expect(html).toContain("7 days");
   expect(html).toContain("Borrow at First in Libby");
-  expect(html).toContain("Place hold at second in Libby");
-  expect(html).toContain("Could not load");
+  expect(html).not.toContain("Place hold at second in Libby");
+  expect(html).toContain("More libraries (2 additional)");
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  await act(async () => root.render(createElement(LibraryRows, { rows, titleId: "42", demo: false })));
+  await act(async () => container.querySelector("button").click());
+  expect(container.innerHTML).toContain("Place hold at second in Libby");
+  expect(container.textContent).toContain("Could not load");
+  expect(container.querySelector("button").getAttribute("aria-expanded")).toBe("true");
+  await act(async () => root.unmount());
 });

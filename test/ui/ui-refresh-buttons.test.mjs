@@ -91,11 +91,11 @@ describe("refresh buttons", () => {
         },
       }),
     });
-    expect(container.textContent).toContain("LoanNarrated by Loan Voiceaudiobook");
+    expect(container.textContent).toContain("LoanNarrated by Loan VoiceAudiobook");
     await click(button("Holds"));
-    expect(container.textContent).toContain("HoldNarrated by Hold Voiceaudiobook");
+    expect(container.textContent).toContain("HoldNarrated by Hold VoiceAudiobook");
     await click(button("Returned"));
-    expect(container.textContent).toContain("AudioNarrated by Actual Voiceaudiobook");
+    expect(container.textContent).toContain("AudioNarrated by Actual VoiceAudiobook");
     expect(container.textContent).toContain("Unknown");
   });
 

@@ -4,6 +4,7 @@ import type { InputFormat } from "../../../../src/borrow/input.ts";
 import { ActionSchema, MediaTypeSchema } from "../../../../src/libby/config.ts";
 import { type BookDraftEdit, useStore } from "../../app/store.tsx";
 import type { BookRequest } from "../../shared/api.ts";
+import { formatIcon, formatLabel } from "../../shared/format.ts";
 import { screen } from "../../shared/spec.ts";
 import { ConfirmRun, dash, Empty, Panel, Screen, sz } from "../../shared/ui.tsx";
 import { useRun } from "../../shared/use-run.ts";
@@ -60,6 +61,7 @@ export function Books() {
     choices: readonly string[],
     onChange: (v: string | undefined) => void,
     label: string,
+    renderChoice: (choice: string) => string = (choice) => choice,
   ) => (
     <select
       aria-label={label}
@@ -69,7 +71,9 @@ export function Books() {
     >
       <option value="">{label}</option>
       {choices.map((c) => (
-        <option key={c}>{c}</option>
+        <option key={c} value={c}>
+          {renderChoice(c)}
+        </option>
       ))}
     </select>
   );
@@ -79,6 +83,7 @@ export function Books() {
       MEDIA,
       (v) => edit(index, { mediaTypes: v ? [MediaTypeSchema.parse(v)] : undefined }),
       "format",
+      (type) => `${formatIcon(type)} ${formatLabel(type)}`,
     ),
     action: cellSelect(
       b.action,
