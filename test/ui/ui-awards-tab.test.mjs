@@ -20,7 +20,7 @@ afterEach(async () => {
   container.remove();
 });
 
-it("searches the unified connector and filters by award and stage with separate expansion", async () => {
+it("lists catalog awards, loads one ticked award at a time, and shows arrows only where lists exist", async () => {
   const book = (award, stage, title) => ({
     source: "wikidata",
     award: { id: award, name: award, aliases: [] },
@@ -30,46 +30,34 @@ it("searches the unified connector and filters by award and stage with separate 
     isbns: [],
   });
   const searchAwards = vi.fn(async () => ({
-    entries: [
-      book("Booker Prize", "winner", "Winner"),
-      book("Booker Prize", "shortlist", "Finalist"),
-      book("Hugo Award", "nominee", "Nominee"),
-    ],
+    entries: [book("Booker Prize", "winner", "Winner"), book("Booker Prize", "shortlist", "Finalist")],
     failures: [],
   }));
   await act(async () => {
     root.render(createElement(StoreProvider, { api: { ...demoApi, searchAwards } }, createElement(Awards)));
   });
-  const input = container.querySelector('input[type="search"]');
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "Booker");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  await act(async () =>
-    container.querySelector("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })),
-  );
-  expect(searchAwards).toHaveBeenCalledWith({ award: "Booker" });
-  const results = () => container.querySelectorAll("ul li");
-  expect(results()).toHaveLength(3);
+  expect(searchAwards).not.toHaveBeenCalled();
+  const details = container.querySelector("details");
+  expect(
+    container.querySelector("form").compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  const button = (label) =>
+    [...container.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === label);
+  expect(button("Show lists for Booker Prize")).toBeTruthy();
+  expect(button("Show lists for Newbery Medal")).toBeUndefined();
 
-  const award = [...container.querySelectorAll('input[name="awards"]')].find((box) =>
-    box.labels[0].textContent.includes("Booker"),
-  );
-  await act(async () => award.click());
-  expect(results()).toHaveLength(2);
-  const expand = [...container.querySelectorAll("button")].find(
-    (button) => button.getAttribute("aria-label") === "Show stages for Booker Prize",
-  );
-  await act(async () => expand.click());
-  expect(expand.getAttribute("aria-expanded")).toBe("true");
-  const shortlist = [...container.querySelectorAll('input[type="checkbox"]')].find((box) =>
-    box.labels[0]?.textContent.includes("Shortlist"),
-  );
-  await act(async () => shortlist.click());
-  expect(results()).toHaveLength(1);
-  expect(results()[0].textContent).toContain("Finalist");
-  await act(async () =>
-    [...container.querySelectorAll("button")].find((button) => button.textContent === "Clear filters").click(),
-  );
-  expect(results()).toHaveLength(3);
+  const box = (name) =>
+    [...container.querySelectorAll('input[type="checkbox"]')].find((input) =>
+      input.labels[0]?.textContent.includes(name),
+    );
+  await act(async () => box("Booker Prize").click());
+  expect(searchAwards).toHaveBeenCalledTimes(1);
+  expect(searchAwards).toHaveBeenCalledWith({ award: "Booker Prize" });
+  const results = () => container.querySelectorAll("ul li .font-semibold");
+  expect([...results()].map((node) => node.textContent)).toEqual(["Winner"]);
+
+  await act(async () => button("Show lists for Booker Prize").click());
+  await act(async () => box("Short list").click());
+  expect([...results()].map((node) => node.textContent)).toEqual(["Winner", "Finalist"]);
+  expect(searchAwards).toHaveBeenCalledTimes(1);
 });

@@ -1,253 +1,261 @@
-import { ChevronDown, ChevronRight, Search, Trophy } from "lucide-react";
-import { type FormEvent, useId, useMemo, useRef, useState } from "react";
-import type { AwardSocketResult, AwardStage } from "../../../../src/awards/award-source.ts";
-import { awardEntryKey } from "../../../../src/awards/award-source.ts";
+import { ChevronDown, ChevronRight, Trophy } from "lucide-react";
+import { type FormEvent, useEffect, useId, useMemo, useState } from "react";
+import { type AwardEntry, awardEntryKey } from "../../../../src/awards/award-source.ts";
+import { AWARD_CATALOG, type CatalogAward } from "../../../../src/awards/catalog/catalog.ts";
+import type { BookRequest } from "../../../../src/borrow/input.ts";
 import { useStore } from "../../app/store.tsx";
 import { Panel, Screen } from "../../shared/ui.tsx";
 import { errorMessage } from "../../shared/use-resource.ts";
-import { type AwardSelection, awardGroups, filterAwards, stages } from "./award-filters.ts";
+import { SearchBar } from "../search/SearchBar.tsx";
+import { parseSearchQuery } from "../search/search-query.ts";
+import { type AwardSelection, listLabel, matchesAwardSearch, selectedEntries, toggleStage } from "./award-filters.ts";
 
 const PAGE_SIZE = 100;
-const stageName: Record<AwardStage, string> = {
-  winner: "Winners",
-  shortlist: "Shortlist",
-  longlist: "Longlist",
-  nominee: "Nominees",
-  other: "Other",
-};
+
+type Loaded = Record<string, readonly AwardEntry[]>;
 
 export function Awards() {
   const { api } = useStore();
   const id = useId();
-  const requestId = useRef(0);
   const [text, setText] = useState("");
-  const [searched, setSearched] = useState("");
-  const [data, setData] = useState<AwardSocketResult>();
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [request, setRequest] = useState<BookRequest>();
+  const [queryError, setQueryError] = useState<string>();
   const [selection, setSelection] = useState<AwardSelection>({});
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const [loaded, setLoaded] = useState<Loaded>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [failures, setFailures] = useState<Record<string, string[]>>({});
+  const [loading, setLoading] = useState<string>();
   const [limit, setLimit] = useState(PAGE_SIZE);
-  const groups = useMemo(() => awardGroups(data?.entries ?? []), [data]);
-  const visible = useMemo(() => filterAwards(data?.entries ?? [], selection), [data, selection]);
 
-  async function search(event: FormEvent) {
+  // Ask for one award at a time, only for awards the user ticked, and only once each.
+  const next = AWARD_CATALOG.find((award) => selection[award.id] && !(award.id in loaded) && !(award.id in errors));
+  useEffect(() => {
+    if (!next || loading) return;
+    setLoading(next.id);
+    (async () => {
+      const entries: AwardEntry[] = [];
+      const problems: string[] = [];
+      try {
+        for (const { query } of next.sources) {
+          const result = await api.searchAwards({ award: query });
+          entries.push(...result.entries);
+          problems.push(...result.failures.map(({ source, message }) => `${source}: ${message}`));
+        }
+        setLoaded((value) => ({ ...value, [next.id]: entries }));
+        setFailures((value) => ({ ...value, [next.id]: problems }));
+      } catch (cause) {
+        setErrors((value) => ({ ...value, [next.id]: errorMessage(cause) }));
+      } finally {
+        setLoading(undefined);
+      }
+    })();
+  }, [api, next, loading]);
+
+  const entries = useMemo(() => selectedEntries(AWARD_CATALOG, loaded, selection), [loaded, selection]);
+  const visible = useMemo(() => entries.filter((entry) => matchesAwardSearch(entry, request)), [entries, request]);
+  const selectedCount = Object.keys(selection).length;
+  const name = (awardId: string) => AWARD_CATALOG.find((award) => award.id === awardId)?.name ?? awardId;
+
+  function submit(event: FormEvent) {
     event.preventDefault();
-    const award = text.trim();
-    if (!award || loading) return;
-    const current = ++requestId.current;
-    setLoading(true);
-    setError("");
-    setData(undefined);
-    setSearched(award);
-    setSelection({});
-    setExpanded(new Set());
-    setLimit(PAGE_SIZE);
+    if (!text.trim()) return;
+    setQueryError(undefined);
     try {
-      const result = await api.searchAwards({ award });
-      if (current === requestId.current) setData(result);
+      setRequest(parseSearchQuery(text));
+      setLimit(PAGE_SIZE);
     } catch (cause) {
-      if (current === requestId.current) setError(errorMessage(cause));
-    } finally {
-      if (current === requestId.current) setLoading(false);
+      setQueryError(errorMessage(cause));
     }
   }
 
-  function toggleAward(key: string) {
-    setSelection((current) => {
-      const next = { ...current };
-      if (next[key]) delete next[key];
-      else next[key] = { stages: [] };
-      return next;
-    });
-    setLimit(PAGE_SIZE);
-  }
-
-  function toggleStage(key: string, stage: AwardStage) {
-    setSelection((current) => {
-      const selected = current[key]?.stages ?? [];
-      return {
-        ...current,
-        [key]: {
-          stages: selected.includes(stage) ? selected.filter((value) => value !== stage) : [...selected, stage],
-        },
-      };
-    });
+  function change(awardId: string, stage: Parameters<typeof toggleStage>[2]) {
+    setSelection((value) => toggleStage(value, awardId, stage));
     setLimit(PAGE_SIZE);
   }
 
   return (
     <Screen id="awards">
-      <form onSubmit={search} className="flex flex-col gap-3 sm:flex-row">
-        <label htmlFor={`${id}-search`} className="sr-only">
-          Search award names
-        </label>
-        <div className="input input-lg w-full grow border-2 border-pop shadow-pop-sm">
-          <Search aria-hidden="true" className="size-5 opacity-60" />
-          <input
-            id={`${id}-search`}
-            name="award"
-            type="search"
-            value={text}
-            maxLength={160}
-            placeholder="Booker Prize"
-            onChange={(event) => setText(event.target.value)}
-          />
-        </div>
-        <button type="submit" className="btn btn-primary btn-pop btn-lg" disabled={loading || !text.trim()}>
-          Search awards
-        </button>
-      </form>
-      <p className="text-sm text-base-content/75">Search by literary award name, then filter its books by stage.</p>
+      <SearchBar
+        value={text}
+        onChange={(value) => {
+          setText(value);
+          setQueryError(undefined);
+          if (!value.trim()) setRequest(undefined);
+        }}
+        onSubmit={submit}
+        error={queryError}
+      />
+      {request?.author && <p className="text-sm text-warning">Award data has no authors, so author: is ignored.</p>}
 
-      {loading && <p role="status">Searching awards…</p>}
-      {error && (
-        <p role="alert" className="text-error">
-          {error}
-        </p>
-      )}
-      {data?.failures.map(({ source, message }) => (
-        <p role="status" key={source} className="text-warning">
-          {source}: {message}
+      <Panel>
+        <details>
+          <summary className="disclosure-trigger flex min-h-11 cursor-pointer items-center gap-2 font-display text-lg font-semibold">
+            <ChevronDown aria-hidden="true" className="size-5" /> Awards ({AWARD_CATALOG.length})
+          </summary>
+          <ul className="divide-y divide-base-300">
+            {AWARD_CATALOG.map((award, index) => (
+              <AwardRow
+                key={award.id}
+                award={award}
+                boxId={`${id}-${index}`}
+                stages={selection[award.id] ?? []}
+                expanded={open.has(award.id)}
+                onExpand={() =>
+                  setOpen((value) => {
+                    const copy = new Set(value);
+                    if (!copy.delete(award.id)) copy.add(award.id);
+                    return copy;
+                  })
+                }
+                onToggle={(stage) => change(award.id, stage)}
+              />
+            ))}
+          </ul>
+          {selectedCount > 0 && (
+            <button type="button" className="btn btn-ghost btn-sm mt-2" onClick={() => setSelection({})}>
+              Clear selection
+            </button>
+          )}
+        </details>
+      </Panel>
+
+      {loading && <p role="status">Loading {name(loading)}…</p>}
+      {Object.entries(errors).map(([awardId, message]) => (
+        <p role="alert" key={awardId} className="text-error">
+          {name(awardId)}: {message}
         </p>
       ))}
-      {data && (
-        <>
-          <Panel>
-            <details key={searched} open>
-              <summary className="disclosure-trigger flex min-h-11 cursor-pointer items-center gap-2 font-display text-lg font-semibold">
-                <ChevronDown aria-hidden="true" className="size-5" /> Awards ({groups.length})
-              </summary>
-              <div className="mt-3 space-y-2">
-                {groups.map(([key, group], index) => {
-                  const selected = selection[key];
-                  const isOpen = expanded.has(key);
-                  return (
-                    <div key={key} className="rounded-field border border-base-300 px-3">
-                      <div className="flex items-center gap-2">
-                        <input
-                          id={`${id}-award-${index}`}
-                          name="awards"
-                          type="checkbox"
-                          className="checkbox checkbox-primary"
-                          checked={Boolean(selected)}
-                          onChange={() => toggleAward(key)}
-                        />
-                        <label
-                          htmlFor={`${id}-award-${index}`}
-                          className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2"
-                        >
-                          <span className="break-words">{group.name}</span>
-                          <span className="text-sm opacity-65">({group.entries.length})</span>
-                        </label>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-square min-h-11 min-w-11"
-                          aria-label={`${isOpen ? "Hide" : "Show"} stages for ${group.name}`}
-                          aria-expanded={isOpen}
-                          aria-controls={`${id}-stages-${index}`}
-                          onClick={() =>
-                            setExpanded((current) => {
-                              const next = new Set(current);
-                              if (next.has(key)) next.delete(key);
-                              else next.add(key);
-                              return next;
-                            })
-                          }
-                        >
-                          {isOpen ? (
-                            <ChevronDown aria-hidden="true" className="size-5" />
-                          ) : (
-                            <ChevronRight aria-hidden="true" className="size-5" />
-                          )}
-                        </button>
-                      </div>
-                      <fieldset
-                        id={`${id}-stages-${index}`}
-                        hidden={!isOpen}
-                        className="border-t border-base-300 py-2 ps-6"
-                      >
-                        <legend className="sr-only">Stages for {group.name}</legend>
-                        <div className="grid gap-x-5 sm:grid-cols-2">
-                          {stages.map((stage) => {
-                            const count = group.entries.filter((entry) =>
-                              entry.stages.some((value) => value.stage === stage),
-                            ).length;
-                            return (
-                              <label key={stage} className="flex min-h-11 cursor-pointer items-center gap-3">
-                                <input
-                                  name={`${key}-stages`}
-                                  type="checkbox"
-                                  className="checkbox checkbox-primary"
-                                  checked={Boolean(selected?.stages.includes(stage))}
-                                  onChange={() => toggleStage(key, stage)}
-                                />
-                                {stageName[stage]} <span className="text-sm opacity-65">({count})</span>
-                              </label>
-                            );
-                          })}
-                        </div>
-                      </fieldset>
-                    </div>
-                  );
-                })}
-                {Object.keys(selection).length > 0 && (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => {
-                      setSelection({});
-                      setLimit(PAGE_SIZE);
-                    }}
-                  >
-                    Clear filters
-                  </button>
-                )}
-              </div>
-            </details>
-          </Panel>
-          <Panel title="Results">
-            <p role="status" className="mb-3 text-sm">
-              {visible.length} {visible.length === 1 ? "result" : "results"} for {searched}
-            </p>
-            {visible.length === 0 ? (
-              <p>{data.entries.length ? "No books match these filters." : "No award results found."}</p>
-            ) : (
-              <>
-                <ul className="divide-y-2 divide-base-200">
-                  {visible.slice(0, limit).map((entry) => (
-                    <li key={awardEntryKey(entry)} className="flex gap-3 py-3">
-                      <Trophy aria-hidden="true" className="mt-1 size-5 shrink-0 text-primary" />
-                      <div className="min-w-0">
-                        <p className="font-semibold">{entry.title ?? `Work ${entry.workId}`}</p>
-                        <p className="text-sm">
-                          {entry.award.name}
-                          {entry.year ? ` · ${entry.year}` : ""}
-                          {entry.category ? ` · ${entry.category}` : ""}
-                        </p>
-                        <p className="text-sm opacity-70">
-                          {entry.stages.length ? entry.stages.map(({ label }) => label).join(", ") : "Listed"} ·{" "}
-                          {entry.source}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-                {visible.length > limit && (
-                  <button
-                    type="button"
-                    className="btn btn-outline mt-4"
-                    onClick={() => setLimit((value) => value + PAGE_SIZE)}
-                  >
-                    Show more
-                  </button>
-                )}
-              </>
-            )}
-          </Panel>
-        </>
+      {Object.entries(failures).flatMap(([awardId, messages]) =>
+        selection[awardId]
+          ? messages.map((message) => (
+              <p role="status" key={`${awardId}-${message}`} className="text-warning">
+                {name(awardId)}, {message}
+              </p>
+            ))
+          : [],
       )}
-      {!data && !loading && !error && <p>Enter an award name to find its books.</p>}
+
+      {selectedCount === 0 ? (
+        <p>Choose an award to see its books.</p>
+      ) : (
+        <Panel title="Results">
+          <p role="status" className="mb-3 text-sm">
+            {visible.length} {visible.length === 1 ? "result" : "results"}
+          </p>
+          {visible.length === 0 ? (
+            <p>
+              {loading || next
+                ? "Loading results…"
+                : entries.length
+                  ? "No books match this search."
+                  : "No award results found."}
+            </p>
+          ) : (
+            <>
+              <ul className="divide-y-2 divide-base-200">
+                {visible.slice(0, limit).map((entry) => (
+                  <li key={awardEntryKey(entry)} className="flex gap-3 py-3">
+                    <Trophy aria-hidden="true" className="mt-1 size-5 shrink-0 text-primary" />
+                    <div className="min-w-0">
+                      <p className="font-semibold">{entry.title ?? `Work ${entry.workId}`}</p>
+                      <p className="text-sm">
+                        {entry.award.name}
+                        {entry.year ? ` · ${entry.year}` : ""}
+                        {entry.category ? ` · ${entry.category}` : ""}
+                      </p>
+                      <p className="text-sm opacity-70">
+                        {entry.stages.length ? entry.stages.map(({ label }) => label).join(", ") : "Listed"} ·{" "}
+                        {entry.source}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {visible.length > limit && (
+                <button
+                  type="button"
+                  className="btn btn-outline mt-4"
+                  onClick={() => setLimit((value) => value + PAGE_SIZE)}
+                >
+                  Show more
+                </button>
+              )}
+            </>
+          )}
+        </Panel>
+      )}
     </Screen>
+  );
+}
+
+/** One award: its winners checkbox, and, when the award has other lists, an arrow to the left that shows them. */
+function AwardRow({
+  award,
+  boxId,
+  stages,
+  expanded,
+  onExpand,
+  onToggle,
+}: {
+  award: CatalogAward;
+  boxId: string;
+  stages: readonly string[];
+  expanded: boolean;
+  onExpand: () => void;
+  onToggle: (stage: "winner" | CatalogAward["lists"][number]) => void;
+}) {
+  const hasLists = award.lists.length > 0;
+  return (
+    <li className="py-1">
+      <div className="flex items-center gap-1">
+        {hasLists ? (
+          <button
+            type="button"
+            className="btn btn-ghost btn-square min-h-11 min-w-11"
+            aria-label={`${expanded ? "Hide" : "Show"} lists for ${award.name}`}
+            aria-expanded={expanded}
+            aria-controls={`${boxId}-lists`}
+            onClick={onExpand}
+          >
+            {expanded ? (
+              <ChevronDown aria-hidden="true" className="size-5" />
+            ) : (
+              <ChevronRight aria-hidden="true" className="size-5" />
+            )}
+          </button>
+        ) : (
+          <span aria-hidden="true" className="min-w-11" />
+        )}
+        <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3">
+          <input
+            name="awards"
+            type="checkbox"
+            className="checkbox checkbox-primary"
+            checked={stages.includes("winner")}
+            onChange={() => onToggle("winner")}
+          />
+          <span className="break-words">{award.name}</span>
+          <span className="text-sm opacity-65">{award.type}</span>
+        </label>
+      </div>
+      {hasLists && (
+        <fieldset id={`${boxId}-lists`} hidden={!expanded} className="ps-14">
+          <legend className="sr-only">Lists for {award.name}</legend>
+          {award.lists.map((list) => (
+            <label key={list} className="flex min-h-11 cursor-pointer items-center gap-3">
+              <input
+                name={`${award.id}-lists`}
+                type="checkbox"
+                className="checkbox checkbox-primary"
+                checked={stages.includes(list)}
+                onChange={() => onToggle(list)}
+              />
+              {listLabel[list]}
+            </label>
+          ))}
+        </fieldset>
+      )}
+    </li>
   );
 }
