@@ -4,4 +4,4 @@
 - **Use:** Read awards, work IDs, stages, categories, years, and ranks; feed access requires LibraryThing approval.
 - **Quota:** None published on the linked feed page.
 - **Documentation:** [LibraryThing Awards Feed](https://www.librarything.com/services/feeds/awards).
-- **Status:** Implemented on `feat/91-award-search-filters`.
+- **Status:** Implemented in `src/awards/librarything-awards.ts`.
