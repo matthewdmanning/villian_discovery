@@ -6,14 +6,15 @@
  * `verified: false`, expose no writable fields, and refuse every write.
  */
 
-import { isbn13, mediaNarrators, normalizeName, normalizeTitle } from "../borrow/matcher.js";
+import { isbn13, mediaNarrators } from "../borrow/matcher.js";
 import type { FableBook, FableGet, FableList } from "../discovery/export-lists.js";
 import { type CatalogReader, loanUrl, narratorsForItem } from "../libby/libby-audiobooks.js";
 import type { LibbyClient } from "../libby/libby-client.js";
 import { LOOKUP_CONCURRENCY, mapLimit } from "../shared/map-limit.js";
 import { fetchAllPages } from "../shared/pagination.js";
 import type { MediaFormat, ShelfItem, SyncResponse, ThunderMedia } from "../shared/types.js";
-import { type BookSnapshot, type SnapshotField, syncEditionScore } from "./sync.js";
+import { sameTitle, sameWork } from "../shared/work-identity.js";
+import { type BookSnapshot, type SnapshotField, snapshotWork, syncEditionScore } from "./sync.js";
 import { editionIsbn } from "./sync-editions.js";
 import type { FableCatalogMatch, SyncAdapter } from "./sync-plan.js";
 
@@ -223,22 +224,17 @@ async function unverifiedWrite(): Promise<void> {
 /**
  * Use this function to decide whether a catalog edition is the loan's book by work alone: the same full title, a
  * credited author and the same format. A loan with an ISBN is confirmed only by that ISBN, because a matching title
- * and author do not show that two different ISBNs identify one edition. Dependencies: `editionIsbn`,
- * `normalizeTitle`, and `normalizeName`.
+ * and author do not show that two different ISBNs identify one edition. Dependencies: `editionIsbn`, `sameWork`,
+ * and `sameTitle`.
  */
 export function exactWorkEdition(
   book: Pick<BookSnapshot, "title" | "author" | "isbn" | "format">,
   candidate: { title: string; authors: readonly string[]; format?: BookSnapshot["format"] },
 ): boolean {
-  if (editionIsbn(book.isbn)) return false;
-  const fullTitle = normalizeTitle(book.title, false);
-  const author = book.author && normalizeName(book.author, true);
-  return (
-    Boolean(fullTitle) &&
-    book.format === candidate.format &&
-    normalizeTitle(candidate.title, false) === fullTitle &&
-    (!author || candidate.authors.some((name) => normalizeName(name, true) === author))
-  );
+  if (editionIsbn(book.isbn) || book.format !== candidate.format) return false;
+  // A loan without an author is matched by its full title alone, as before.
+  if (!book.author) return sameTitle(snapshotWork(book), { title: candidate.title, authors: [] });
+  return sameWork(snapshotWork(book), candidate);
 }
 
 /** Use this function to offer Fable editions for `book` (Libby title, author, and optional ISBN). Dependencies: `get`, `editionIsbn`, `fableBookFormat`, `syncEditionScore`, and `exactWorkEdition`. */

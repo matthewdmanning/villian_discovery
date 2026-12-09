@@ -1,3 +1,4 @@
+import { fold, normalizeName, normalizeTitle } from "../shared/text.js";
 import type { ThunderMedia } from "../shared/types.js";
 import type { BookRequest } from "./input.js";
 
@@ -168,31 +169,7 @@ export function isbn13(value: string): string | undefined {
   );
 }
 
-const ARTICLES = /^(the|a|an)\s+/;
-
-export function normalizeTitle(s: string, ignoreSubtitle: boolean): string {
-  let t = fold(s);
-  if (ignoreSubtitle) t = t.split(/[:(]/)[0] ?? t;
-  t = t
-    .replace(/[^\p{L}\p{N} ]+/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  return t.replace(ARTICLES, "");
-}
-
-/** Order-insensitive name key; retaining initials supports stricter work identity matching. */
-export function normalizeName(s: string, includeInitials = false): string {
-  return fold(s)
-    .replace(/[^\p{L} ]+/gu, " ")
-    .split(/\s+/)
-    .filter((p) => p && (includeInitials || !/^[a-z]$/.test(p))) // Latin initials only on request; keep single-character names
-    .sort()
-    .join(" ");
-}
-
-function fold(s: string): string {
-  return s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/&/g, " and ");
-}
+export { normalizeName, normalizeTitle } from "../shared/text.js";
 
 const searchWords = (s: string) =>
   fold(s)

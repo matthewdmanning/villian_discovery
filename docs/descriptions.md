@@ -65,11 +65,15 @@ Use this function to list only identities that adapters may verify across provid
 Inputs: `book` — a provider snapshot carrying shared work or ISBN identity.
 Dependencies: `isbn13For`.
 
-## `workKey` — src/sync/sync.ts
+## `sameWork`, `sameTitle`, `sameAuthor`, `workBucket` — src/shared/work-identity.ts
 
-Use this function to compute the exact fallback key for work matching.
-Inputs: `book` — a snapshot whose full title and author are compared.
-Dependencies: `normalizeTitle`, `normalizeName` from the matcher module.
+The single source of truth for whether two records name the same work. Matching is tight: the full title (a subtitle included) must agree after normalization, and authors must match. Abbreviations are allowed: a given name may be its initial (`S. Clarke`, `Susanna Clarke`), names may be written surname first, and `Dr`, `Mr`, `St`, `Vol` and `Pt` expand in titles. Misspellings never match. A side listing fewer authors must have each on the other side. `workBucket` is an index key that two records of one work always share. Sync's title fallback, `exactWorkEdition`, `linkWorks` and Search's `matchesIsbnBook` all use it.
+Inputs: `WorkRef` - title, optional separate subtitle, and authors.
+Dependencies: `normalizeTitle`, `normalizeName`, `fold` from `src/shared/text.ts`.
+
+## `snapshotWork` — src/sync/sync.ts
+
+Use this function to describe a snapshot as a `WorkRef` for `sameWork`.
 
 ## `findRoot` — src/sync/sync.ts
 
@@ -93,7 +97,7 @@ Dependencies: `findRoot`.
 
 Use this function to group snapshots using canonical IDs, verified shared identities, and optional exact work fallback.
 Inputs: `libbyInput` and `fableInput` — provider snapshot arrays; `matching` — identifier-only or work policy.
-Dependencies: `parseSnapshots`, `sharedIdentityKeys`, `workKey`, and union-find helpers.
+Dependencies: `parseSnapshots`, `sharedIdentityKeys`, `workBucket`, `sameWork`, and union-find helpers.
 
 ## `valuesEqual` — src/sync/sync.ts
 
@@ -363,7 +367,12 @@ Dependencies: `formatLabels`.
 
 Use this function to offer authenticated Fable catalog editions for a Libby checkout.
 Inputs: `get` - authenticated transport; `book` - source title, author, format, and ISBN; `minTitleScore` - suggestion threshold.
-Dependencies: `isbn13`, `fableBookFormat`, `syncEditionScore`, `normalizeTitle`, `normalizeName`.
+Dependencies: `editionIsbn`, `fableBookFormat`, `syncEditionScore`, `exactWorkEdition`.
+
+## `exactWorkEdition` - src/sync/sync-adapters.ts
+
+Use this function to decide whether a catalog edition is a loan's book without an ISBN: `sameWork` and the same format. A loan with an ISBN is confirmed only by that ISBN.
+Dependencies: `editionIsbn`, `sameWork`, `sameTitle`.
 
 ## `syncEditionScore` - src/sync/sync.ts
 
@@ -412,6 +421,12 @@ Use this function to check Libby loans against Fable books by edition. For a loa
 Inputs: `snapshots` - both providers' books, mutated; `metadata` - a `BookMetadataSource`.
 Dependencies: `isbn13`, `formatsCompatible`, `mapLimit`.
 
+## `linkWorks` - src/sync/sync-works.ts
+
+Use this function to set `crossFormatWorkId` on every snapshot, from either provider and in any format, that names one work by `sameWork`. The link is for work-level data such as awards, which apply to every edition. Sync never groups by it, so reading progress stays within one format. A cluster links only when every pair in it matches, so an initial that fits two authors links nothing. Preview stale-data checks ignore it.
+Inputs: `snapshots` - both providers' books, mutated.
+Dependencies: `sameWork`, `workBucket`, `snapshotWork`.
+
 ## `canonicalIsbn` - src/books/book-metadata.ts
 
 Use this function to validate an ISBN-10 or ISBN-13 (check digits included) and return its ISBN-13 form.
@@ -432,9 +447,9 @@ Dependencies: `ThunderClient.searchLibrary`.
 
 ## `parseSearchQuery`, `matchesListSearch`, `matchesIsbnBook` - ui/src/features/search/search-query.ts
 
-Use these functions to read Search input and filter tagged items. Plain text keeps the literal phrase (`text`) and any title-by-author split; `title:`/`author:` fields become a keyword query. Titles and authors match with `fuzzyKeywords`; title IDs exactly; ISBNs never match a tagged item directly. `matchesIsbnBook` matches a tagged item to an ISBN's resolved book by normalized title (either side may carry a subtitle) and author.
+Use these functions to read Search input and filter tagged items. Plain text keeps the literal phrase (`text`) and any title-by-author split; `title:`/`author:` fields become a keyword query. Titles and authors match with `fuzzyKeywords`; title IDs exactly; ISBNs never match a tagged item directly. `matchesIsbnBook` matches a tagged item to an ISBN's resolved book with `sameWork`: the full title and an author, allowing abbreviations but not misspellings.
 Inputs: `text` - the Search box; `item` - a tagged title; `query` - a parsed request; `book` - a resolved `BookRecord`.
-Dependencies: `parseBookLine`, `fuzzyKeywords`, `normalizeTitle`, `normalizeName`.
+Dependencies: `parseBookLine`, `fuzzyKeywords`, `sameWork`.
 
 ## `loanTimeLeft` - ui/src/features/sync/Sync.tsx
 
