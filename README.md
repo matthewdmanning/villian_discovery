@@ -44,6 +44,7 @@ libby-shelf run -b "Dune by Frank Herbert" -a hold --placement all
 cat list.txt | libby-shelf run - -o ndjson
 libby-shelf config                                  # effective merged config
 libby-shelf schema > libby.config.schema.json       # JSON Schema for editor completion
+libby-shelf awards --feed awards.xml.gz -a booker -s winner,shortlist   # search literary awards
 ```
 
 Exit codes: `0` ok · `1` some books errored · `2` fatal (config, auth, input).
@@ -173,6 +174,19 @@ Create a **Ranked List, Items to Item** scenario in the Recombee Admin UI and se
 `createBookRecommendationSocket` connects Big Book's Similar Books and Recombee's Items to Item recommendations behind one ISBN-based interface. `POST /api/recommendations` accepts `{"isbn":"9780593135204","count":10}` and an optional real `userId` for Recombee personalization. It returns an array of source-attributed results, one per available provider. `BIG_BOOK_API_KEY` enables Big Book recommendations. The server passes one `createBigBookClient` to both Big Book sources, so a book's ratings and recommendations share a single ISBN search, reused for an hour; failed searches are not reused. The Recombee settings above enable its recommendations. At least one provider must be configured. If Recombee settings are present without `RECOMBEE_ENABLED=true`, only one Recombee credential is set, or `RECOMBEE_SCENARIO` is missing, the server logs a warning and starts without that part of Recombee.
 
 Each result has the input `isbn`, a provider-specific source `itemId`, and related `items`. Big Book returns titles and cover URLs, but its similar-book response does not include ISBNs. Recombee returns catalog item IDs and any available `title` and `isbn` properties. Only Recombee results have a `recommId`; keep it if you later record an interaction from a recommendation. Without `userId`, Recombee receives `null` for a non-personalized request. See the [Big Book Similar Books docs](https://bigbookapi.com/docs/) and [Recombee recommendations docs](https://docs.recombee.com/api/recommendations).
+
+### Literary awards
+
+`buildAwardIndex` loads award sources and lets you search entries by award name, stage, year and category, or annotate a book by ISBN. Stages are normalized to `winner`, `shortlist`, `longlist`, `nominee` and `other`; each entry also keeps the source's own label, such as "Finalist". Not every award has every stage, and list entries have no stage.
+
+The first source is LibraryThing's [Awards feed](https://www.librarything.com/services/feeds/awards). LibraryThing emails the feed's location and password to approved users (see its [feed guide](https://www.librarything.com/services/feeds/guide)), so `createLibraryThingAwardSource` reads files you have downloaded, plain or gzipped. To look books up by ISBN, also pass the [Works and Editions feed](https://www.librarything.com/services/feeds/works_editions) (`works_to_isbn.xml`). ISBNs the feed marks uncertain are skipped, as its documentation advises.
+
+```sh
+libby-shelf awards --feed awards.xml.gz -a "quill" --category fiction -y 2005
+libby-shelf awards --feed awards.xml.gz --isbn-map works_to_isbn.xml.gz --isbn 9780143036692 --json
+```
+
+LibraryThing's awards feed marks every work on a notable list as "Won". Such works count as listed, not as winners.
 
 ## Web UI (preview)
 

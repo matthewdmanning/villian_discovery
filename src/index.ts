@@ -1,3 +1,6 @@
+export * from "./awards/award-report.js";
+export * from "./awards/award-source.js";
+export * from "./awards/librarything-awards.js";
 export * from "./books/big-book.js";
 export * from "./books/book-metadata.js";
 export * from "./books/book-ratings.js";

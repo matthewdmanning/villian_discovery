@@ -4,6 +4,15 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { Command, InvalidArgumentError, Option } from "commander";
 import { z } from "zod";
+import { formatAwardEntry } from "./awards/award-report.js";
+import {
+  AWARD_STAGES,
+  type AwardEntry,
+  type AwardStage,
+  buildAwardIndex,
+  matchesAwardQuery,
+} from "./awards/award-source.js";
+import { createLibraryThingAwardSource } from "./awards/librarything-awards.js";
 import { type BookRequest, type InputFormat, parseBookLine, readBooksFile } from "./borrow/input.js";
 import { formatTable, summarize } from "./borrow/report.js";
 import { type BookResult, cardLabel, Runner, selectCards } from "./borrow/runner.js";
@@ -243,6 +252,45 @@ program
         ].join("\n")}\n`,
       );
     }
+  });
+
+program
+  .command("awards")
+  .description("Search LibraryThing's awards feed, or list a book's awards by ISBN. Reads downloaded feed files.")
+  .requiredOption("--feed <path>", "LibraryThing awards.xml or awards.xml.gz")
+  .option("--isbn-map <path>", "LibraryThing works_to_isbn.xml or .gz, needed for --isbn")
+  .option("-a, --award <text>", "text in the award's name")
+  .addOption(
+    new Option("-s, --stage <stages>", `stages to include: ${AWARD_STAGES.join(", ")}`).argParser(
+      (value, prev: string[]) => {
+        const stages = collect(value, prev);
+        const unknown = stages.find((stage) => !(AWARD_STAGES as readonly string[]).includes(stage));
+        if (unknown) throw new InvalidArgumentError(`unknown stage "${unknown}"`);
+        return stages;
+      },
+    ),
+  )
+  .option("-y, --year <year>", "award year", int)
+  .option("--category <text>", "text in the award category")
+  .option("--isbn <isbn>", "list the awards of the book with this ISBN")
+  .option("--json", "print JSON")
+  .action(async (o) => {
+    if (o.isbn && !o.isbnMap) throw new InvalidArgumentError("--isbn needs --isbn-map");
+    const index = await buildAwardIndex([
+      createLibraryThingAwardSource({ awardsPath: o.feed, ...(o.isbnMap ? { worksToIsbnPath: o.isbnMap } : {}) }),
+    ]);
+    const query = {
+      ...(o.award ? { award: o.award as string } : {}),
+      ...(o.stage ? { stages: o.stage as AwardStage[] } : {}),
+      ...(o.year !== undefined ? { year: o.year as number } : {}),
+      ...(o.category ? { category: o.category as string } : {}),
+    };
+    const entries: AwardEntry[] = o.isbn
+      ? index.forIsbn(o.isbn).filter((entry) => matchesAwardQuery(entry, query))
+      : index.search(query);
+    if (o.json) return void process.stdout.write(`${JSON.stringify(entries, null, 2)}\n`);
+    if (!entries.length) return void process.stdout.write("No awards.\n");
+    process.stdout.write(`${entries.map(formatAwardEntry).join("\n")}\n`);
   });
 
 program
