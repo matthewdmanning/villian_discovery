@@ -72,6 +72,8 @@ export interface AwardLookup {
   /** Annotate a book: the source's award entries for the work matching anything in the reference. */
   forBook(book: BookRef): Promise<AwardEntry[]>;
   search(query: AwardQuery): Promise<AwardEntry[]>;
+  /** Matched catalog IDs, including works without award entries. */
+  matchBook?(book: BookRef): Promise<{ entries: AwardEntry[]; workIds: WorkIds[] }>;
 }
 
 export interface AwardQuery {
@@ -168,9 +170,18 @@ function bookIsbn(book: BookRef): string | undefined {
 
 /** Identifies an entry across lookups: the same source, award, work, year and stages. */
 export const awardEntryKey = (entry: AwardEntry) =>
-  [entry.source, entry.award.id, entry.workId, entry.year, entry.stages.map(({ label }) => label).join("|")].join(
-    "\u0000",
-  );
+  [
+    entry.source,
+    entry.award.id,
+    entry.workId,
+    entry.year,
+    entry.category,
+    entry.rank,
+    entry.stages
+      .map(({ label }) => label)
+      .sort()
+      .join("|"),
+  ].join("\u0000");
 
 /** Entries of an index for a book. Titles match only entries that carry a title; feeds without titles don't. */
 export function indexEntriesForBook(index: AwardIndex, source: string, book: BookRef): AwardEntry[] {
@@ -256,30 +267,55 @@ export function createAwardSocket(lookups: readonly AwardLookup[]): AwardSocket 
     const title = book.title?.trim();
     const ids = Object.fromEntries(Object.entries(book.ids ?? {}).filter(([, id]) => id?.trim())) as WorkIds;
     if (!isbn && !title && !Object.keys(ids).length) throw new Error("Give an ISBN, a title or a work ID.");
-    const first = await ask((lookup) =>
-      lookup.forBook({
-        ...(isbn ? { isbn } : {}),
-        ...(title ? { title } : {}),
-        ...(book.author?.trim() ? { author: book.author.trim() } : {}),
-        ids,
-      }),
-    );
-    // Offer the IDs that sources found, and that the caller did not give, to every source once.
-    const found: WorkIds = {};
-    for (const entry of first.entries) {
-      for (const [scheme, id] of Object.entries(entry.workIds ?? {}) as [WorkIdScheme, string][]) {
-        if (!ids[scheme] && !found[scheme]) found[scheme] = id;
+    const reference: BookRef = {
+      ...(isbn ? { isbn } : {}),
+      ...(title ? { title } : {}),
+      ...(book.author?.trim() ? { author: book.author.trim() } : {}),
+      ids,
+    };
+    const linked: { ids: WorkIds; source: string }[] = [];
+    const first = await ask(async (lookup) => {
+      if (!lookup.matchBook) return lookup.forBook(reference);
+      const result = await lookup.matchBook(reference);
+      if (result.entries.every((entry) => entry.source === lookup.id)) {
+        linked.push(...result.workIds.map((ids) => ({ ids, source: lookup.id })));
+      }
+      return result.entries;
+    });
+    const candidates = new Map<string, { ids: WorkIds; sources: Set<string> }>();
+    for (const item of [
+      ...linked,
+      ...first.entries.flatMap((entry) => (entry.workIds ? [{ ids: entry.workIds, source: entry.source }] : [])),
+    ]) {
+      for (const [scheme, id] of Object.entries(item.ids) as [WorkIdScheme, string][]) {
+        if (!id || ids[scheme] === id) continue;
+        const key = `${scheme}\u0000${id}`;
+        const candidate = candidates.get(key) ?? { ids: { [scheme]: id }, sources: new Set<string>() };
+        candidate.sources.add(item.source);
+        candidates.set(key, candidate);
       }
     }
-    if (!Object.keys(found).length) return first;
-    const second = await ask((lookup) => lookup.forBook({ ids: found })).catch(() => undefined);
-    if (!second) return first;
     const entries = new Map(first.entries.map((entry) => [awardEntryKey(entry), entry]));
-    for (const entry of second.entries)
-      if (!entries.has(awardEntryKey(entry))) entries.set(awardEntryKey(entry), entry);
     const failures = [...first.failures];
-    for (const failure of second.failures) {
-      if (!failures.some(({ source }) => source === failure.source)) failures.push(failure);
+    // Each catalog ID is queried independently: unrelated matches must never be combined into one work.
+    for (const candidate of candidates.values()) {
+      const targets = lookups.filter((lookup) => !candidate.sources.has(lookup.id));
+      const settled = await Promise.allSettled(targets.map((lookup) => lookup.forBook({ ids: candidate.ids })));
+      for (const [index, outcome] of settled.entries()) {
+        const source = targets[index]!.id;
+        const message =
+          outcome.status === "rejected"
+            ? errorMessage(outcome.reason)
+            : outcome.value.some((entry) => entry.source !== source)
+              ? `Award source ${source} returned another source's entry.`
+              : undefined;
+        if (message) {
+          if (!failures.some((failure) => failure.source === source)) failures.push({ source, message });
+        } else if (outcome.status === "fulfilled") {
+          for (const entry of outcome.value)
+            if (!entries.has(awardEntryKey(entry))) entries.set(awardEntryKey(entry), entry);
+        }
+      }
     }
     return { entries: [...entries.values()], failures };
   };

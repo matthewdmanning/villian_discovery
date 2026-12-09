@@ -113,8 +113,43 @@ describe("award socket", () => {
     expect(entries).toEqual([linked, feed]);
     expect(asked).toEqual([
       { title: "Example", author: "A. Writer", ids: {} },
-      { ids: { wikidata: "Q1", librarything: "115" } },
+      { ids: { wikidata: "Q1" } },
+      { ids: { librarything: "115" } },
     ]);
+  });
+
+  it("keeps categories and forwards every matched catalog ID, even without awards", async () => {
+    const indexed = createIndexedAwardLookup({
+      id: "one",
+      async *entries() {
+        yield entry({ category: "Fiction" });
+        yield entry({ category: "Debut" });
+      },
+    });
+    expect(await indexed.forBook({ isbn: "9780143036692" })).toHaveLength(2);
+    const linked: AwardLookup = {
+      id: "linked",
+      forBook: async () => [],
+      search: async () => [],
+      matchBook: async () => ({ entries: [], workIds: [{ librarything: "1" }, { librarything: "2" }] }),
+    };
+    const feed = lookup("feed", async (book) =>
+      book?.ids?.librarything ? [entry({ source: "feed", workId: book.ids.librarything })] : [],
+    );
+    const result = await createAwardSocket([linked, feed]).forBook({ title: "Example" });
+    expect(result.entries.map((item) => item.workId)).toEqual(["1", "2"]);
+  });
+
+  it("reports a failure when all follow-up lookups fail", async () => {
+    const linked = lookup("linked", async (book) =>
+      book?.title ? [entry({ source: "linked", workIds: { librarything: "1" } })] : [],
+    );
+    const feed = lookup("feed", async (book) => {
+      if (book?.ids?.librarything) throw new ProviderError("feed unavailable");
+      return [];
+    });
+    const result = await createAwardSocket([linked, feed]).forBook({ title: "Example" });
+    expect(result.failures).toEqual([{ source: "feed", message: "feed unavailable" }]);
   });
 
   it("fails when every source fails, and refuses entries attributed to another source", async () => {

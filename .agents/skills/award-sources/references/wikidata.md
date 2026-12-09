@@ -74,17 +74,17 @@ match query, as `UNION` branches:
   or an ID rather than loosening the match.
 - A title without an author can match other items with that label, such as a film; only items with literary
   award statements produce entries, which removes most of them.
-- **Open Library fallback.** When the match finds nothing and the book has an ISBN, an optional `openLibrary`
+- **Open Library fallback.** When matching items yield no award statements and the book has an ISBN, an optional `openLibrary`
   client (`createOpenLibraryClient`) looks up the ISBN's Open Library work and the lookup matches it on P648. This
   costs one Open Library request (Open Library asks unidentified clients for at most one a second) and runs only
-  when Wikidata alone found nothing. In tests it found Never Let Me Go from a Faber ISBN that no Wikidata item
+  when Wikidata alone found no award statements. In tests it found Never Let Me Go from a Faber ISBN that no Wikidata item
   carries.
 - Each entry's `workIds` holds the work's Wikidata, LibraryThing, Open Library and Goodreads IDs, so the socket
   can hand them to other sources.
 
 ## Queries
 
-Each lookup sends two small queries. The builders are exported so you can read or run them.
+A lookup normally sends two small queries. The builders are exported so you can read or run them.
 
 | Lookup                            | Queries                                                                                                                                                                                            | Typical time |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |

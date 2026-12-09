@@ -73,9 +73,9 @@ source matches on what it supports and ignores the rest, so pass everything you 
 | ISBN             | A specific edition in hand                      | Exact. Wikidata has ISBNs for under half its award works                                                           |
 | Title and author | Books without a usable ISBN, the commonest case | Wikidata has an author for nearly all award works. A title without an author can match other works with that title |
 
-`createAwardSocket().forBook` asks every source, then **offers the work IDs that sources reported to every source
-once more**. That is how a title found on Wikidata reaches LibraryThing's feed: Wikidata reports the work's
-LibraryThing ID, and the feed matches it without the ISBN feed. Measured on the works of five major prizes in
+`createAwardSocket().forBook` asks every source, then **offers the distinct work IDs that sources reported to other sources
+once more**. That is how a title found on Wikidata reaches LibraryThing's feed: Wikidata reports the matched work's
+LibraryThing ID even when it has no Wikidata award statements, and the feed matches it without the ISBN feed. Measured on the works of five major prizes in
 Wikidata: 43% have an ISBN, 42% a LibraryThing ID, 61% an Open Library ID, 34% a Goodreads ID, and 99% an author.
 
 ## Using the sources

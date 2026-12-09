@@ -55,8 +55,8 @@ export interface WikidataAwardOptions {
   /** A search that finds more statements than this fails and asks for a narrower search. Default 2000. */
   maxStatements?: number;
   /**
-   * When no Wikidata item has a book's ISBN, ask Open Library for the book's work and match its Open Library ID
-   * (P648) instead. Costs one Open Library request, only when the ISBN alone found nothing.
+   * When a book's ISBN yields no award statements, ask Open Library for the book's work and match its
+   * Open Library ID (P648). Costs one Open Library request when Wikidata alone found no awards.
    */
   openLibrary?: Pick<OpenLibraryClient, "workForIsbn">;
 }
@@ -135,6 +135,10 @@ export function authorKey(value: string): string {
  */
 export const bookMatchQuery = (book: { isbn?: string; title?: string; author?: string; ids?: WorkIds }) => {
   const branches: string[] = [];
+  if (book.ids?.wikidata) {
+    if (!QID.test(book.ids.wikidata)) throw new Error(`"${book.ids.wikidata}" is not a Wikidata item ID.`);
+    branches.push(`{ VALUES ?item { wd:${book.ids.wikidata} } }`);
+  }
   if (book.isbn) {
     branches.push(`{ VALUES ?isbn { ${isbnSpellings(book.isbn).map(stringLiteral).join(" ")} }
     { ?item wdt:P212 ?isbn } UNION { ?item wdt:P957 ?isbn } }`);
@@ -158,10 +162,12 @@ export const bookMatchQuery = (book: { isbn?: string; title?: string; author?: s
     branches.push(`{ VALUES ?name { ${names} }
     { ?item rdfs:label ?name } UNION { ?item skos:altLabel ?name }${author} }`);
   }
-  return `SELECT DISTINCT ?item ?work WHERE {
+  return `SELECT DISTINCT ?item ?work ?librarything ?openlibrary ?goodreads WHERE {
   ${KEEP_ORDER}
   ${branches.join("\n  UNION ")}
   OPTIONAL { ?item wdt:P629 ?work }
+  BIND(COALESCE(?work, ?item) AS ?matchedWork)
+  ${LINKED_SCHEMES.map((scheme) => `OPTIONAL { ?matchedWork wdt:${WORK_ID_PROPERTIES[scheme]} ?${scheme} }`).join("\n  ")}
 }`;
 };
 
@@ -353,44 +359,62 @@ export function createWikidataAwardLookup(options: WikidataAwardOptions = {}): A
     return names;
   };
 
+  const matchBook = async (book: BookRef): Promise<{ entries: AwardEntry[]; workIds: WorkIds[] }> => {
+    let isbn: string | undefined;
+    if (book.isbn !== undefined) {
+      isbn = canonicalIsbn(book.isbn);
+      if (!isbn) throw new Error("Enter a valid ISBN-10 or ISBN-13.");
+    }
+    const matched = new Set<string>();
+    const linked: WorkIds[] = [];
+    const own = book.ids?.wikidata;
+    if (own) {
+      if (!QID.test(own)) throw new Error(`"${own}" is not a Wikidata item ID.`);
+      matched.add(own);
+    }
+    const match = async (ref: Parameters<typeof bookMatchQuery>[0]) => {
+      for (const row of await query(bookMatchQuery(ref))) {
+        for (const id of [qid(row.item), qid(row.work)]) if (id) matched.add(id);
+        const work = qid(row.work) ?? qid(row.item);
+        if (work) {
+          const workIds: WorkIds = { wikidata: work };
+          for (const scheme of LINKED_SCHEMES) {
+            const id = row[scheme]?.value;
+            if (id && (scheme !== "openlibrary" || /^OL\d+W$/.test(id))) workIds[scheme] = id;
+          }
+          linked.push(workIds);
+        }
+      }
+    };
+    const ids = Object.fromEntries(
+      LINKED_SCHEMES.flatMap((scheme) => (book.ids?.[scheme] ? [[scheme, book.ids[scheme]]] : [])),
+    );
+    const title = book.title?.trim();
+    if (isbn || title || own || Object.keys(ids).length) {
+      await match({
+        ...(isbn ? { isbn } : {}),
+        ...(title ? { title } : {}),
+        ...(title && book.author?.trim() ? { author: book.author } : {}),
+        ids: { ...ids, ...(own ? { wikidata: own } : {}) },
+      });
+    }
+    let rows = matched.size ? await query(workAwardsQuery(matched)) : [];
+    if (!rows.length && isbn && options.openLibrary) {
+      const work = await options.openLibrary.workForIsbn(isbn);
+      if (work) {
+        const previous = new Set(matched);
+        await match({ ids: { openlibrary: work } });
+        const added = [...matched].filter((id) => !previous.has(id));
+        if (added.length) rows = await query(workAwardsQuery(added));
+      }
+    }
+    return { entries: wikidataEntries(rows, awardNames(rows), isbn ? [isbn] : []), workIds: linked };
+  };
   return {
     id: WIKIDATA_SOURCE_ID,
+    matchBook,
     async forBook(book: BookRef) {
-      let isbn: string | undefined;
-      if (book.isbn !== undefined) {
-        isbn = canonicalIsbn(book.isbn);
-        if (!isbn) throw new Error("Enter a valid ISBN-10 or ISBN-13.");
-      }
-      const matched = new Set<string>();
-      const own = book.ids?.wikidata;
-      if (own) {
-        if (!QID.test(own)) throw new Error(`"${own}" is not a Wikidata item ID.`);
-        matched.add(own);
-      }
-      const match = async (ref: Parameters<typeof bookMatchQuery>[0]) => {
-        for (const row of await query(bookMatchQuery(ref))) {
-          for (const id of [qid(row.item), qid(row.work)]) if (id) matched.add(id);
-        }
-      };
-      const ids = Object.fromEntries(
-        LINKED_SCHEMES.flatMap((scheme) => (book.ids?.[scheme] ? [[scheme, book.ids[scheme]]] : [])),
-      );
-      const title = book.title?.trim();
-      if (isbn || title || Object.keys(ids).length) {
-        await match({
-          ...(isbn ? { isbn } : {}),
-          ...(title ? { title } : {}),
-          ...(title && book.author?.trim() ? { author: book.author } : {}),
-          ids,
-        });
-      }
-      if (!matched.size && isbn && options.openLibrary) {
-        const work = await options.openLibrary.workForIsbn(isbn);
-        if (work) await match({ ids: { openlibrary: work } });
-      }
-      if (!matched.size) return [];
-      const rows = await query(workAwardsQuery(matched));
-      return wikidataEntries(rows, awardNames(rows), isbn ? [isbn] : []);
+      return (await matchBook(book)).entries;
     },
     async search(awardQuery: AwardQuery) {
       if (awardQuery.source !== undefined && awardQuery.source !== WIKIDATA_SOURCE_ID) return [];

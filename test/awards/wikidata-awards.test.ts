@@ -145,11 +145,11 @@ describe("Wikidata awards for a book", () => {
     expect(entries.map(({ title }) => title)).toContain("Harry Potter and the Order of the Phoenix");
   });
 
-  it("skips the match query for a Wikidata item ID and rejects a malformed one", async () => {
-    const [, awards] = recorded("librarything-id", 2);
-    const { fetch, queries } = service(awards);
+  it("looks up linked IDs for a Wikidata item and rejects a malformed one", async () => {
+    const [match, awards] = recorded("librarything-id", 2);
+    const { fetch, queries } = service(match, awards);
     await createWikidataAwardLookup({ fetch }).forBook({ ids: { wikidata: "Q80817" } });
-    expect(queries).toHaveLength(1);
+    expect(queries).toHaveLength(2);
     await expect(createWikidataAwardLookup({ fetch }).forBook({ ids: { wikidata: "80817" } })).rejects.toThrow(
       "not a Wikidata item ID",
     );
@@ -166,6 +166,36 @@ describe("Wikidata awards for a book", () => {
       title: "Never Let Me Go",
       isbns: ["9780571224142"],
     });
+  });
+
+  it("falls back when an ISBN matches an edition without an award-bearing work", async () => {
+    const [, olMatch, awards] = recorded("open-library-fallback", 3);
+    const editionMatch = {
+      results: { bindings: [{ item: { type: "uri", value: "http://www.wikidata.org/entity/Q123" } }] },
+    };
+    const empty = { results: { bindings: [] } };
+    const { fetch } = service(editionMatch, empty, olMatch, awards);
+    const openLibrary = { workForIsbn: vi.fn(async () => "OL59038W") };
+    const entries = await createWikidataAwardLookup({ fetch, openLibrary }).forBook({ isbn: "9780571224142" });
+    expect(openLibrary.workForIsbn).toHaveBeenCalledOnce();
+    expect(entries.find(({ award }) => award.name === "Booker Prize")).toBeDefined();
+  });
+
+  it("returns linked IDs for a matched work without Wikidata awards", async () => {
+    const match = {
+      results: {
+        bindings: [
+          {
+            item: { type: "uri", value: "http://www.wikidata.org/entity/Q123" },
+            librarything: { type: "literal", value: "115" },
+          },
+        ],
+      },
+    };
+    const { fetch } = service(match, { results: { bindings: [] } });
+    const lookup = createWikidataAwardLookup({ fetch });
+    const result = await lookup.matchBook!({ title: "Example" });
+    expect(result).toEqual({ entries: [], workIds: [{ wikidata: "Q123", librarything: "115" }] });
   });
 
   it("asks nothing more when nothing matches and no fallback is set", async () => {
