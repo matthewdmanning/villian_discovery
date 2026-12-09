@@ -1,0 +1,281 @@
+{
+  "head": {
+    "vars": ["work", "workLabel", "statement", "won", "award", "awardLabel", "time", "stage", "stageLabel"]
+  },
+  "results": {
+    "bindings": [
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q104595214"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Kirkus Prize for Fiction"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q100997892"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Shuggie Bain"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q100997892-12d61f5f-452c-37ae-56dd-c2949b5324bf"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2020-01-01T00:00:00Z"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q104594521"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Orwell Prize for Political Fiction"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q100997892"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Shuggie Bain"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q100997892-1517c0ae-4606-782e-2121-89bd8bcc4565"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2021-01-01T00:00:00Z"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q104591576"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Andrew Carnegie Medal for Excellence in Fiction"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q100997892"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Shuggie Bain"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q100997892-29415630-4b0d-49eb-ae73-217ee2ac34ce"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2021-01-01T00:00:00Z"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q109554378"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "John Leonard Prize"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q100997892"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Shuggie Bain"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q100997892-657823de-4ea8-ce47-f652-151c7424c413"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2020-01-01T00:00:00Z"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q100997892"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Shuggie Bain"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q100997892-868388fe-414b-69d3-0da8-c4dd7bb75769"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "true"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2020-01-01T00:00:00Z"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q3873144"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "National Book Award for Fiction"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q100997892"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Shuggie Bain"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q100997892-9bbb0ce8-460b-a9d9-4c50-ab5889886a98"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2020-01-01T00:00:00Z"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q3873144"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "National Book Award for Fiction"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q100997892"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Shuggie Bain"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q99395310-6380c959-4ad3-9b92-9828-a88a56d6b61d"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2020-01-01T00:00:00Z"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q100997892"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Shuggie Bain"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q99395310-8dabf550-4796-4dff-63e9-0ee9c34cc5b4"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "true"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2020-01-01T00:00:00Z"
+        }
+      }
+    ]
+  }
+}

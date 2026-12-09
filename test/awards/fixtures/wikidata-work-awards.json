@@ -1,0 +1,95 @@
+{
+  "head": {
+    "vars": ["work", "workLabel", "statement", "won", "award", "awardLabel", "time", "stage", "stageLabel"]
+  },
+  "results": {
+    "bindings": [
+      {
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010579"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize shortlist"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q110281143-563A6F35-7BF4-43FD-A831-EB14E9EF9978"
+        },
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q110281143"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Oh William!"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2022-01-01T00:00:00Z"
+        }
+      },
+      {
+        "stage": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q115010579"
+        },
+        "stageLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize shortlist"
+        },
+        "statement": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q262712-8ae7d52d-4766-1c16-3ae5-22db133578bf"
+        },
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize"
+        },
+        "work": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q110281143"
+        },
+        "workLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Oh William!"
+        },
+        "won": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#boolean",
+          "type": "literal",
+          "value": "false"
+        },
+        "time": {
+          "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+          "type": "literal",
+          "value": "2022-01-01T00:00:00Z"
+        }
+      }
+    ]
+  }
+}

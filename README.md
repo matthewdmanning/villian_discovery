@@ -44,7 +44,7 @@ libby-shelf run -b "Dune by Frank Herbert" -a hold --placement all
 cat list.txt | libby-shelf run - -o ndjson
 libby-shelf config                                  # effective merged config
 libby-shelf schema > libby.config.schema.json       # JSON Schema for editor completion
-libby-shelf awards --feed awards.xml.gz -a booker -s winner,shortlist   # search literary awards
+libby-shelf awards --wikidata -a booker -s winner,shortlist   # search literary awards
 ```
 
 Exit codes: `0` ok · `1` some books errored · `2` fatal (config, auth, input).
@@ -177,16 +177,18 @@ Each result has the input `isbn`, a provider-specific source `itemId`, and relat
 
 ### Literary awards
 
-`buildAwardIndex` loads award sources and lets you search entries by award name, stage, year and category, or annotate a book by ISBN. Stages are normalized to `winner`, `shortlist`, `longlist`, `nominee` and `other`; each entry also keeps the source's own label, such as "Finalist". Not every award has every stage, and list entries have no stage.
+`createAwardSocket` asks one or more award sources about a book's ISBN, or searches by award name, stage, year and category. Stages are normalized to `winner`, `shortlist`, `longlist`, `nominee` and `other`; each entry also keeps the source's own label, such as "Finalist". Not every award has every stage, and list entries have no stage. A failed source is reported in `failures` without hiding the others.
 
-The first source is LibraryThing's [Awards feed](https://www.librarything.com/services/feeds/awards). LibraryThing emails the feed's location and password to approved users (see its [feed guide](https://www.librarything.com/services/feeds/guide)), so `createLibraryThingAwardSource` reads files you have downloaded, plain or gzipped. To look books up by ISBN, also pass the [Works and Editions feed](https://www.librarything.com/services/feeds/works_editions) (`works_to_isbn.xml`). ISBNs the feed marks uncertain are skipped, as its documentation advises.
+**Wikidata** (`createWikidataAwardLookup`) queries the [Wikidata Query Service](https://www.mediawiki.org/wiki/Wikidata_Query_Service/User_Manual) on demand: one or two small SPARQL queries per lookup, no download. It follows [WikiProject Award](https://www.wikidata.org/wiki/Wikidata:WikiProject_Awards): wins are "award received" (P166), nominations are "nominated for" (P1411), with "point in time" (P585) and "for work" (P1686) qualifiers, among awards that are literary awards (Q378427). Coverage of longlists and shortlists varies by prize. Some prizes, such as the Booker, qualify nominations with a shortlist or longlist item; many record only "nominated", shown as `nominee`. A search needs award text, and asks for a narrower search rather than returning part of a large answer. Wikidata categories are separate awards, so `category` matches nothing there.
+
+**LibraryThing** reads its [Awards feed](https://www.librarything.com/services/feeds/awards). LibraryThing emails the feed's location and password to approved users (see its [feed guide](https://www.librarything.com/services/feeds/guide)), so `createLibraryThingAwardSource` reads files you have downloaded, plain or gzipped; wrap it in `createIndexedAwardLookup` to query it. To look books up by ISBN, also pass the [Works and Editions feed](https://www.librarything.com/services/feeds/works_editions) (`works_to_isbn.xml`). ISBNs the feed marks uncertain are skipped, as its documentation advises. The feed marks every work on a notable list "Won"; such works count as listed, not as winners.
 
 ```sh
-libby-shelf awards --feed awards.xml.gz -a "quill" --category fiction -y 2005
-libby-shelf awards --feed awards.xml.gz --isbn-map works_to_isbn.xml.gz --isbn 9780143036692 --json
+libby-shelf awards --wikidata --isbn 9780802148049
+libby-shelf awards --wikidata -a "booker prize" -s shortlist,longlist -y 2005
+libby-shelf awards --feed awards.xml.gz -a quill --category fiction -y 2005
+libby-shelf awards --wikidata --feed awards.xml.gz --isbn-map works_to_isbn.xml.gz --isbn 9780143036692 --json
 ```
-
-LibraryThing's awards feed marks every work on a notable list as "Won". Such works count as listed, not as winners.
 
 ## Web UI (preview)
 

@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   type AwardEntry,
+  type AwardLookup,
   type AwardSource,
   awardStage,
   buildAwardIndex,
+  createAwardSocket,
+  createIndexedAwardLookup,
   matchesAwardQuery,
 } from "../../src/awards/award-source.js";
+import { ProviderError } from "../../src/shared/errors.js";
 
 describe("award stages", () => {
   it.each([
@@ -66,5 +70,55 @@ describe("award index", () => {
   it("rejects duplicate source IDs and entries attributed to another source", async () => {
     await expect(buildAwardIndex([source("one", []), source("one", [])])).rejects.toThrow("unique");
     await expect(buildAwardIndex([source("one", [entry({ source: "two" })])])).rejects.toThrow("another source");
+  });
+});
+
+describe("award socket", () => {
+  const lookup = (id: string, answer: () => Promise<AwardEntry[]>): AwardLookup => ({
+    id,
+    byIsbn: answer,
+    search: answer,
+  });
+
+  it("combines sources and reports a failed source without hiding the others", async () => {
+    const socket = createAwardSocket([
+      lookup("one", async () => [entry()]),
+      lookup("two", async () => {
+        throw new ProviderError("The Wikidata Query Service could not be reached.");
+      }),
+    ]);
+    await expect(socket.byIsbn("0143036696")).resolves.toEqual({
+      entries: [entry()],
+      failures: [{ source: "two", message: "The Wikidata Query Service could not be reached." }],
+    });
+    await expect(socket.byIsbn("bad")).rejects.toThrow("valid ISBN");
+  });
+
+  it("fails when every source fails, and refuses entries attributed to another source", async () => {
+    const down = async () => {
+      throw new ProviderError("down");
+    };
+    await expect(createAwardSocket([lookup("one", down), lookup("two", down)]).search({})).rejects.toThrow(
+      "Award sources failed: one: down two: down",
+    );
+    await expect(createAwardSocket([lookup("two", async () => [entry()])]).search({})).rejects.toThrow(
+      "another source's entry",
+    );
+    expect(() => createAwardSocket([])).toThrow("at least one");
+  });
+
+  it("reads a file-backed source once for every lookup", async () => {
+    let reads = 0;
+    const file: AwardSource = {
+      id: "one",
+      async *entries() {
+        reads++;
+        yield entry();
+      },
+    };
+    const indexed = createIndexedAwardLookup(file);
+    expect(await indexed.byIsbn("9780143036692")).toHaveLength(1);
+    expect(await indexed.search({ award: "example" })).toHaveLength(1);
+    expect(reads).toBe(1);
   });
 });

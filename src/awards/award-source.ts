@@ -1,6 +1,8 @@
 /** Literary award data from interchangeable sources, normalized so books can be annotated and searched by stage. */
 
 import { canonicalIsbn } from "../books/book-metadata.js";
+import { ProviderError } from "../shared/errors.js";
+import { errorMessage } from "../shared/util.js";
 
 /** How far a book got. Awards name their stages differently, and not every award has every stage. */
 export const AWARD_STAGES = ["winner", "shortlist", "longlist", "nominee", "other"] as const;
@@ -29,6 +31,8 @@ export interface AwardEntry {
   award: Award;
   /** The source's ID for the work. */
   workId: string;
+  /** The work's title, when the source gives one. */
+  title?: string;
   /** Empty when the award records no stage for the work, as for most notable lists. */
   stages: AwardStageLabel[];
   category?: string;
@@ -39,9 +43,18 @@ export interface AwardEntry {
   isbns: string[];
 }
 
+/** A source read whole from a downloaded file, such as a feed. Use createIndexedAwardLookup to query it. */
 export interface AwardSource {
   readonly id: string;
   entries(): AsyncIterable<AwardEntry>;
+}
+
+/** A source that answers each question on demand. */
+export interface AwardLookup {
+  readonly id: string;
+  /** Annotate a book: the source's award entries for the work with this ISBN. */
+  byIsbn(isbn: string): Promise<AwardEntry[]>;
+  search(query: AwardQuery): Promise<AwardEntry[]>;
 }
 
 export interface AwardQuery {
@@ -119,5 +132,75 @@ export async function buildAwardIndex(sources: readonly AwardSource[]): Promise<
       return [...(byIsbn.get(isbn) ?? [])];
     },
     forWork: (source, workId) => [...(byWork.get(`${source}\u0000${workId}`) ?? [])],
+  };
+}
+
+/** Query a file-backed source through an index, read on first use and kept. */
+export function createIndexedAwardLookup(source: AwardSource): AwardLookup {
+  let index: Promise<AwardIndex> | undefined;
+  const load = () => {
+    index ??= buildAwardIndex([source]).catch((error: unknown) => {
+      index = undefined;
+      throw error;
+    });
+    return index;
+  };
+  return {
+    id: source.id,
+    byIsbn: async (isbn) => (await load()).forIsbn(isbn),
+    search: async (query) => (await load()).search(query),
+  };
+}
+
+export interface AwardSocketResult {
+  entries: AwardEntry[];
+  /** Sources that failed while others answered. */
+  failures: { source: string; message: string }[];
+}
+
+export interface AwardSocket {
+  byIsbn(isbn: string): Promise<AwardSocketResult>;
+  search(query: AwardQuery): Promise<AwardSocketResult>;
+}
+
+/** Ask every source. A failed source is reported without hiding the others; if all fail, the call fails. */
+export function createAwardSocket(lookups: readonly AwardLookup[]): AwardSocket {
+  if (!lookups.length) throw new Error("Choose at least one award source.");
+  if (new Set(lookups.map((lookup) => lookup.id)).size !== lookups.length) {
+    throw new Error("Award source IDs must be unique.");
+  }
+  const ask = async (call: (lookup: AwardLookup) => Promise<AwardEntry[]>): Promise<AwardSocketResult> => {
+    const settled = await Promise.allSettled(lookups.map(call));
+    const entries: AwardEntry[] = [];
+    const failures: AwardSocketResult["failures"] = [];
+    const errors: unknown[] = [];
+    for (const [index, outcome] of settled.entries()) {
+      const source = lookups[index]!.id;
+      if (outcome.status === "rejected") {
+        errors.push(outcome.reason);
+        failures.push({ source, message: errorMessage(outcome.reason) });
+      } else if (outcome.value.some((entry) => entry.source !== source)) {
+        const error = new ProviderError(`Award source ${source} returned another source's entry.`);
+        errors.push(error);
+        failures.push({ source, message: error.message });
+      } else {
+        entries.push(...outcome.value);
+      }
+    }
+    if (errors.length === lookups.length) {
+      if (errors.length === 1) throw errors[0];
+      throw new ProviderError(
+        `Award sources failed: ${failures.map(({ source, message }) => `${source}: ${message}`).join(" ")}`,
+      );
+    }
+    return { entries, failures };
+  };
+  return {
+    byIsbn(value) {
+      const isbn = canonicalIsbn(value);
+      if (!isbn) return Promise.reject(new Error("Enter a valid ISBN-10 or ISBN-13."));
+      return ask((lookup) => lookup.byIsbn(isbn));
+    },
+    search: (query) => ask((lookup) => lookup.search(query)),
   };
 }
