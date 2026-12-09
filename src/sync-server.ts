@@ -44,6 +44,7 @@ import {
 import { createReviewFileStore } from "./reviews/review-file-store.js";
 import { createReviewRoutes } from "./reviews/review-routes.js";
 import { ProviderError } from "./shared/errors.js";
+import { createNodeGatewayFetch } from "./shared/gateway/node-gateway.js";
 import { createLogger } from "./shared/logger.js";
 import { disconnectedAdapter, fableAdapter, libbyAdapter } from "./sync/sync-adapters.js";
 import { resolveSyncSettings } from "./sync/sync-config.js";
@@ -82,7 +83,7 @@ const awards = createAwardSocket([
         ),
       ]
     : []),
-  createWikidataAwardLookup(),
+  createWikidataAwardLookup({ fetch: createNodeGatewayFetch() }),
 ]);
 const publicCatalog = new ThunderClient({
   ...http,
