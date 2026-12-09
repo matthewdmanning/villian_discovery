@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
-// Run against `npm run dev --prefix ui`; requires installed Chrome (or BROWSER_CHANNEL=msedge).
+// Run against `npm run dev --prefix ui -- --mode demo`; requires installed Chrome (or BROWSER_CHANNEL=msedge).
 const browser = await chromium.launch({
   ...(process.env.BROWSER_EXECUTABLE_PATH
     ? { executablePath: process.env.BROWSER_EXECUTABLE_PATH }
@@ -18,6 +18,7 @@ try {
   });
   await page.goto(process.env.UI_URL ?? "http://127.0.0.1:5173");
   const nav = page.locator("aside");
+  assert.equal(await nav.getByText("demo", { exact: true }).count(), 1);
   // Retired screens stay out of the navigation (#33).
   for (const name of ["Connect Libby", "Library cards", "Book list", "Rules", "Plan & results"])
     assert.equal(
@@ -80,8 +81,8 @@ try {
   await page.evaluate(async () => {
     const loaded = performance
       .getEntriesByType("resource")
-      .findLast((entry) => new URL(entry.name).pathname === "/src/shared/api.ts");
-    window.testDemoApi = (await import(loaded?.name ?? "/src/shared/api.ts")).demoApi;
+      .findLast((entry) => new URL(entry.name).pathname === "/src/demo/demo-api.ts");
+    window.testDemoApi = (await import(loaded?.name ?? "/src/demo/demo-api.ts")).demoApi;
   });
 
   await page.evaluate(() => {
@@ -112,7 +113,7 @@ try {
   await page.getByRole("button", { name: "Refresh cards", exact: true }).waitFor();
   assert.deepEqual(errors, [], "browser errors or duplicate React keys");
 
-  const syncButton = () => page.locator("main").getByRole("button", { name: "Sync", exact: true });
+  const syncButton = () => page.locator("main").getByRole("button", { name: "Gather data", exact: true });
   await nav.getByRole("button", { name: "Shelf", exact: true }).click();
   await nav.getByRole("button", { name: "Sync", exact: true }).click();
   // The comparison runs on its own when Sync opens.
@@ -120,7 +121,7 @@ try {
   // Right after a preview, Sync can run again: repeated reads are throttled where they are made.
   const previewAgain = syncButton();
   assert.equal(await previewAgain.isDisabled(), false);
-  assert.equal(await previewAgain.textContent(), "Sync");
+  assert.equal(await previewAgain.textContent(), "Gather data");
   assert.equal(await previewAgain.getAttribute("title"), null);
   const openTab = (name) => page.getByRole("tab", { name, exact: true }).click();
   const bookItem = (book) =>
