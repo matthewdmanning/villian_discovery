@@ -280,17 +280,8 @@ export function matchSnapshotGroups(
   };
   for (let index = 0; index < libby.length; index++) collectIdentity("libby", libby[index]!, index);
   for (let index = 0; index < fable.length; index++) collectIdentity("fable", fable[index]!, index);
-  for (const [identity, entry] of identityIndex) {
+  for (const entry of identityIndex.values()) {
     if (!entry.libby.length || !entry.fable.length) continue;
-    if (identity.startsWith("work:")) {
-      // A verified work identity spans editions and formats; preserve the snapshot format fields, but reconcile them as one work.
-      const firstLibby = entry.libby[0]!;
-      const firstFable = entry.fable[0]!;
-      for (const index of entry.libby.slice(1)) joinRoots(parents, `l:${firstLibby}`, `l:${index}`);
-      for (const index of entry.fable.slice(1)) joinRoots(parents, `f:${firstFable}`, `f:${index}`);
-      joinRoots(parents, `l:${firstLibby}`, `f:${firstFable}`);
-      continue;
-    }
     const formats = [
       ...new Set(
         [

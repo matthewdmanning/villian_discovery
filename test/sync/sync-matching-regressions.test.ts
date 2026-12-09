@@ -74,12 +74,9 @@ describe("format-aware matching", () => {
 
   it("never joins two known, different formats", () => {
     expect(joined([book("l", { format: "ebook" })], [book("f", { format: "audiobook" })])).toEqual([]);
-  });
-
-  it("reconciles cross-format books when a verified shared work ID is available", () => {
     expect(
       joined([book("l", { format: "ebook", workId: "w" })], [book("f", { format: "audiobook", workId: "w" })]),
-    ).toEqual([[["l"], ["f"]]]);
+    ).toEqual([]);
   });
 
   it("picks the one compatible edition when Fable has several formats", () => {
@@ -87,7 +84,7 @@ describe("format-aware matching", () => {
     expect(joined([book("l", { format: "ebook" })], fable)).toEqual([[["l"], ["f-ebook"]]]);
   });
 
-  it("joins all editions under one verified work ID while retaining each snapshot's format", () => {
+  it("joins each format's editions separately under one work ID", () => {
     const libby = [
       book("l-audio", { format: "audiobook", workId: "w" }),
       book("l-ebook", { format: "ebook", workId: "w" }),
@@ -96,11 +93,9 @@ describe("format-aware matching", () => {
       book("f-audio", { format: "audiobook", workId: "w" }),
       book("f-ebook", { format: "ebook", workId: "w" }),
     ];
-    expect(joined(libby, fable)).toEqual([
-      [
-        ["l-audio", "l-ebook"],
-        ["f-audio", "f-ebook"],
-      ],
+    expect(joined(libby, fable).sort()).toEqual([
+      [["l-audio"], ["f-audio"]],
+      [["l-ebook"], ["f-ebook"]],
     ]);
   });
 
