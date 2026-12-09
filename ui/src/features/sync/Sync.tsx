@@ -344,7 +344,7 @@ export function SyncScreen({
                               <option
                                 key={`library:${candidate.bookId}`}
                                 value={`library:${candidate.bookId}`}
-                                aria-label={formatEdition(candidate, true)}
+                                aria-label={formatEdition(candidate)}
                               >
                                 {formatEdition(candidate, true)}
                               </option>
@@ -357,7 +357,7 @@ export function SyncScreen({
                               <option
                                 key={`catalog:${candidate.id}`}
                                 value={`catalog:${candidate.id}`}
-                                aria-label={formatEdition(candidate, true)}
+                                aria-label={formatEdition(candidate)}
                               >
                                 {formatEdition(candidate, true)}
                               </option>
