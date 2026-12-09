@@ -2,6 +2,7 @@
 
 import { canonicalIsbn } from "../books/book-metadata.js";
 import { ProviderError } from "../shared/errors.js";
+import { normalizeTitle } from "../shared/text.js";
 import { errorMessage } from "../shared/util.js";
 
 /** How far a book got. Awards name their stages differently, and not every award has every stage. */
@@ -12,6 +13,20 @@ export interface AwardStageLabel {
   stage: AwardStage;
   /** The source's own wording, such as "Finalist" or "Honorable Mention". */
   label: string;
+}
+
+/** Catalogs whose work IDs sources can match on. Each source's own IDs use the scheme named after the source. */
+export const WORK_ID_SCHEMES = ["librarything", "wikidata", "openlibrary", "goodreads"] as const;
+export type WorkIdScheme = (typeof WORK_ID_SCHEMES)[number];
+export type WorkIds = Partial<Record<WorkIdScheme, string>>;
+
+/** What is known about a book. Sources match on what they can and ignore the rest. */
+export interface BookRef {
+  isbn?: string;
+  /** Matched with the author, when given, to tell apart books that share a title. */
+  title?: string;
+  author?: string;
+  ids?: WorkIds;
 }
 
 export interface Award {
@@ -41,6 +56,8 @@ export interface AwardEntry {
   rank?: string;
   /** Canonical ISBN-13s of the work's editions; empty when the source has none for it. */
   isbns: string[];
+  /** The work's IDs in this and other catalogs, when the source knows them. */
+  workIds?: WorkIds;
 }
 
 /** A source read whole from a downloaded file, such as a feed. Use createIndexedAwardLookup to query it. */
@@ -52,8 +69,8 @@ export interface AwardSource {
 /** A source that answers each question on demand. */
 export interface AwardLookup {
   readonly id: string;
-  /** Annotate a book: the source's award entries for the work with this ISBN. */
-  byIsbn(isbn: string): Promise<AwardEntry[]>;
+  /** Annotate a book: the source's award entries for the work matching anything in the reference. */
+  forBook(book: BookRef): Promise<AwardEntry[]>;
   search(query: AwardQuery): Promise<AwardEntry[]>;
 }
 
@@ -74,6 +91,8 @@ export interface AwardIndex {
   /** Annotate a book: every award entry for any edition with this ISBN. */
   forIsbn(isbn: string): AwardEntry[];
   forWork(source: string, workId: string): AwardEntry[];
+  /** Entries whose title matches, ignoring case, punctuation, leading articles and subtitles. */
+  forTitle(title: string): AwardEntry[];
 }
 
 const STAGE_WORDS: [RegExp, AwardStage][] = [
@@ -110,6 +129,7 @@ export async function buildAwardIndex(sources: readonly AwardSource[]): Promise<
   const entries: AwardEntry[] = [];
   const byIsbn = new Map<string, AwardEntry[]>();
   const byWork = new Map<string, AwardEntry[]>();
+  const byTitle = new Map<string, AwardEntry[]>();
   const add = <K>(map: Map<K, AwardEntry[]>, key: K, entry: AwardEntry) => {
     const list = map.get(key);
     if (list) list.push(entry);
@@ -121,6 +141,8 @@ export async function buildAwardIndex(sources: readonly AwardSource[]): Promise<
       entries.push(entry);
       add(byWork, `${entry.source}\u0000${entry.workId}`, entry);
       for (const isbn of entry.isbns) add(byIsbn, isbn, entry);
+      const title = entry.title && normalizeTitle(entry.title, true);
+      if (title) add(byTitle, title, entry);
     }
   }
   return {
@@ -132,7 +154,33 @@ export async function buildAwardIndex(sources: readonly AwardSource[]): Promise<
       return [...(byIsbn.get(isbn) ?? [])];
     },
     forWork: (source, workId) => [...(byWork.get(`${source}\u0000${workId}`) ?? [])],
+    forTitle: (title) => [...(byTitle.get(normalizeTitle(title, true)) ?? [])],
   };
+}
+
+/** The canonical ISBN, or an error for one that is not valid; undefined when the book has none. */
+function bookIsbn(book: BookRef): string | undefined {
+  if (book.isbn === undefined) return undefined;
+  const isbn = canonicalIsbn(book.isbn);
+  if (!isbn) throw new Error("Enter a valid ISBN-10 or ISBN-13.");
+  return isbn;
+}
+
+const entryKey = (entry: AwardEntry) =>
+  [entry.source, entry.award.id, entry.workId, entry.year, entry.stages.map(({ label }) => label).join("|")].join(
+    "\u0000",
+  );
+
+/** Entries of an index for a book. Titles match only entries that carry a title; feeds without titles don't. */
+export function indexEntriesForBook(index: AwardIndex, source: string, book: BookRef): AwardEntry[] {
+  const isbn = bookIsbn(book);
+  const ownId = book.ids?.[source as WorkIdScheme];
+  const found = [
+    ...(isbn ? index.forIsbn(isbn) : []),
+    ...(ownId ? index.forWork(source, ownId) : []),
+    ...(book.title?.trim() ? index.forTitle(book.title) : []),
+  ];
+  return [...new Map(found.map((entry) => [entryKey(entry), entry])).values()];
 }
 
 /** Query a file-backed source through an index, read on first use and kept. */
@@ -147,7 +195,7 @@ export function createIndexedAwardLookup(source: AwardSource): AwardLookup {
   };
   return {
     id: source.id,
-    byIsbn: async (isbn) => (await load()).forIsbn(isbn),
+    forBook: async (book) => indexEntriesForBook(await load(), source.id, book),
     search: async (query) => (await load()).search(query),
   };
 }
@@ -159,6 +207,12 @@ export interface AwardSocketResult {
 }
 
 export interface AwardSocket {
+  /**
+   * Ask every source about a book. Work IDs that one source reports for the book, such as Wikidata's link to a
+   * LibraryThing work, are then offered to every source once, so a source can match a book it could not find
+   * from the reference alone.
+   */
+  forBook(book: BookRef): Promise<AwardSocketResult>;
   byIsbn(isbn: string): Promise<AwardSocketResult>;
   search(query: AwardQuery): Promise<AwardSocketResult>;
 }
@@ -195,12 +249,42 @@ export function createAwardSocket(lookups: readonly AwardLookup[]): AwardSocket 
     }
     return { entries, failures };
   };
+
+  const forBook = async (book: BookRef): Promise<AwardSocketResult> => {
+    const isbn = bookIsbn(book);
+    const title = book.title?.trim();
+    const ids = Object.fromEntries(Object.entries(book.ids ?? {}).filter(([, id]) => id?.trim())) as WorkIds;
+    if (!isbn && !title && !Object.keys(ids).length) throw new Error("Give an ISBN, a title or a work ID.");
+    const first = await ask((lookup) =>
+      lookup.forBook({
+        ...(isbn ? { isbn } : {}),
+        ...(title ? { title } : {}),
+        ...(book.author?.trim() ? { author: book.author.trim() } : {}),
+        ids,
+      }),
+    );
+    // Offer the IDs that sources found, and that the caller did not give, to every source once.
+    const found: WorkIds = {};
+    for (const entry of first.entries) {
+      for (const [scheme, id] of Object.entries(entry.workIds ?? {}) as [WorkIdScheme, string][]) {
+        if (!ids[scheme] && !found[scheme]) found[scheme] = id;
+      }
+    }
+    if (!Object.keys(found).length) return first;
+    const second = await ask((lookup) => lookup.forBook({ ids: found })).catch(() => undefined);
+    if (!second) return first;
+    const entries = new Map(first.entries.map((entry) => [entryKey(entry), entry]));
+    for (const entry of second.entries) if (!entries.has(entryKey(entry))) entries.set(entryKey(entry), entry);
+    const failures = [...first.failures];
+    for (const failure of second.failures) {
+      if (!failures.some(({ source }) => source === failure.source)) failures.push(failure);
+    }
+    return { entries: [...entries.values()], failures };
+  };
+
   return {
-    byIsbn(value) {
-      const isbn = canonicalIsbn(value);
-      if (!isbn) return Promise.reject(new Error("Enter a valid ISBN-10 or ISBN-13."));
-      return ask((lookup) => lookup.byIsbn(isbn));
-    },
+    forBook,
+    byIsbn: (isbn) => forBook({ isbn }),
     search: (query) => ask((lookup) => lookup.search(query)),
   };
 }

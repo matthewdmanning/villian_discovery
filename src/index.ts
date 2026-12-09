@@ -6,6 +6,7 @@ export * from "./books/big-book.js";
 export * from "./books/book-metadata.js";
 export * from "./books/book-ratings.js";
 export * from "./books/book-recommendations.js";
+export * from "./books/open-library.js";
 export * from "./books/recombee.js";
 export * from "./borrow/input.js";
 export * from "./borrow/matcher.js";

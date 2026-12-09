@@ -1,14 +1,24 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { createWikidataAwardLookup, isbnSpellings, wikidataStage } from "../../src/awards/wikidata-awards.js";
+import {
+  authorKey,
+  bookMatchQuery,
+  createWikidataAwardLookup,
+  isbnSpellings,
+  titleSpellings,
+  wikidataStage,
+} from "../../src/awards/wikidata-awards.js";
+import { createOpenLibraryClient } from "../../src/books/open-library.js";
 import { ProviderError } from "../../src/shared/errors.js";
 
-// Responses recorded from the Wikidata Query Service for the queries this source sends (December 2026).
+// Responses recorded from the Wikidata Query Service and Open Library for the requests these lookups send
+// (December 2026). The numbered files are one lookup's answers, in order.
 const fixture = (name: string): unknown =>
-  JSON.parse(readFileSync(new URL(`./fixtures/wikidata-${name}.json`, import.meta.url), "utf8"));
-const empty = { head: { vars: [] }, results: { bindings: [] } };
+  JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), "utf8"));
+const recorded = (name: string, count: number) =>
+  Array.from({ length: count }, (_, index) => fixture(`wikidata-${name}-${index + 1}`));
 
-/** Answer each query in turn and keep the SPARQL text that was sent. */
+/** Answer each request in turn and keep the SPARQL text that was sent. */
 function service(...responses: (unknown | Response)[]) {
   const queries: string[] = [];
   const fetch = vi.fn<typeof globalThis.fetch>(async (_input, init) => {
@@ -19,7 +29,15 @@ function service(...responses: (unknown | Response)[]) {
   return { fetch, queries };
 }
 
-describe("Wikidata ISBN spellings", () => {
+const booker = {
+  id: "Q160082",
+  name: "Booker Prize",
+  aliases: [],
+  type: "literary award",
+  url: "https://www.wikidata.org/wiki/Q160082",
+};
+
+describe("Wikidata matching helpers", () => {
   it("covers every hyphen placement of the ISBN-13 and, for 978, the ISBN-10", () => {
     const spellings = isbnSpellings("0593416120");
     expect(spellings).toContain("9780593416129");
@@ -30,9 +48,33 @@ describe("Wikidata ISBN spellings", () => {
     expect(isbnSpellings("979-10-90636-07-1").every((spelling) => spelling.startsWith("979"))).toBe(true);
     expect(() => isbnSpellings("not an isbn")).toThrow("valid ISBN");
   });
-});
 
-describe("Wikidata stages", () => {
+  it("tries a title as given, in title case and in sentence case", () => {
+    expect(titleSpellings("  never let  me go ")).toEqual(["never let me go", "Never Let Me Go", "Never let me go"]);
+    expect(titleSpellings("the remains of the day")).toContain("The Remains of the Day");
+    expect(titleSpellings(" ")).toEqual([]);
+  });
+
+  it("compares authors written either way round", () => {
+    expect(authorKey("Stuart, Douglas")).toBe("douglas stuart");
+    expect(authorKey(" Douglas  Stuart ")).toBe("douglas stuart");
+  });
+
+  it("matches every reference given in one query", () => {
+    const query = bookMatchQuery({
+      isbn: "9780802148049",
+      title: "shuggie bain",
+      author: "Douglas Stuart",
+      ids: { librarything: "23737379", goodreads: "72463055" },
+    });
+    expect(query).toContain('"978-0-8021-4804-9"');
+    expect(query).toContain('VALUES ?librarything { "23737379" } ?item wdt:P1085 ?librarything');
+    expect(query).toContain('VALUES ?goodreads { "72463055" } ?item wdt:P8383 ?goodreads');
+    expect(query).toContain('"Shuggie Bain"@en');
+    expect(query).toContain('LCASE(STR(?authorName)) = "douglas stuart"');
+    expect(query).toContain('hint:Query hint:optimizer "None"');
+  });
+
   it("reads shortlists, finalists and longlists from stage item labels", () => {
     expect(wikidataStage("Booker Prize shortlist")).toEqual({ stage: "shortlist", label: "Booker Prize shortlist" });
     expect(wikidataStage("German Book Prize longlist")?.stage).toBe("longlist");
@@ -41,29 +83,25 @@ describe("Wikidata stages", () => {
   });
 });
 
-describe("Wikidata award lookup by ISBN", () => {
-  it("finds the work through its edition and keeps one entry when book and author both state it", async () => {
-    const { fetch, queries } = service(fixture("isbn"), fixture("work-awards"));
-    const entries = await createWikidataAwardLookup({ fetch, userAgent: "test-agent" }).byIsbn("0593416120");
+describe("Wikidata awards for a book", () => {
+  it("finds the work through its edition's ISBN and keeps one entry when book and author both state it", async () => {
+    const { fetch, queries } = service(...recorded("isbn-shortlist", 2));
+    const entries = await createWikidataAwardLookup({ fetch, userAgent: "test-agent" }).forBook({ isbn: "0593416120" });
     expect(entries).toEqual([
       {
         source: "wikidata",
-        award: {
-          id: "Q160082",
-          name: "Booker Prize",
-          aliases: [],
-          type: "literary award",
-          url: "https://www.wikidata.org/wiki/Q160082",
-        },
+        award: booker,
         workId: "Q110281143",
         title: "Oh William!",
         stages: [{ stage: "shortlist", label: "Booker Prize shortlist" }],
         year: 2022,
         isbns: ["9780593416129"],
+        workIds: expect.objectContaining({ wikidata: "Q110281143" }),
       },
     ]);
     expect(queries[0]).toContain('"978-0-593-41612-9"');
-    expect(queries[1]).toContain("VALUES ?work { wd:Q134417505 wd:Q110281143 }");
+    expect(queries[1]).toContain("wd:Q134417505");
+    expect(queries[1]).toContain("wd:Q110281143");
     const [input, init] = fetch.mock.calls[0]!;
     expect(input).toBe("https://query.wikidata.org/sparql");
     expect(init).toMatchObject({
@@ -74,25 +112,73 @@ describe("Wikidata award lookup by ISBN", () => {
   });
 
   it("marks wins and plain nominations", async () => {
-    const { fetch } = service(fixture("winner-isbn"), fixture("winner-work-awards"));
-    const entries = await createWikidataAwardLookup({ fetch }).byIsbn("9780802148049");
-    const booker = entries.find(({ award }) => award.name === "Booker Prize");
-    expect(booker).toMatchObject({ title: "Shuggie Bain", year: 2020, stages: [{ stage: "winner", label: "Winner" }] });
+    const { fetch } = service(...recorded("isbn-winner", 2));
+    const entries = await createWikidataAwardLookup({ fetch }).forBook({ isbn: "9780802148049" });
+    expect(entries.find(({ award }) => award.name === "Booker Prize")).toMatchObject({
+      title: "Shuggie Bain",
+      year: 2020,
+      stages: [{ stage: "winner", label: "Winner" }],
+    });
     expect(entries.filter(({ stages }) => stages[0]?.stage === "nominee").map(({ award }) => award.name)).toContain(
       "National Book Award for Fiction",
     );
   });
 
-  it("asks nothing more when no item has the ISBN", async () => {
-    const { fetch } = service(empty);
-    await expect(createWikidataAwardLookup({ fetch }).byIsbn("9780141439518")).resolves.toEqual([]);
+  it("matches a title and author and reports the work's IDs in other catalogs", async () => {
+    const { fetch, queries } = service(...recorded("title-author", 2));
+    const entries = await createWikidataAwardLookup({ fetch }).forBook({
+      title: "shuggie bain",
+      author: "Stuart, Douglas",
+    });
+    expect(queries[0]).toContain('"Shuggie Bain"@en');
+    expect(entries.find(({ award }) => award.name === "Booker Prize")).toMatchObject({
+      workId: "Q100997892",
+      isbns: [],
+      workIds: { wikidata: "Q100997892", librarything: "23737379", openlibrary: "OL20645179W", goodreads: "72463055" },
+    });
+  });
+
+  it("matches another catalog's work ID", async () => {
+    const { fetch, queries } = service(...recorded("librarything-id", 2));
+    const entries = await createWikidataAwardLookup({ fetch }).forBook({ ids: { librarything: "115" } });
+    expect(queries[0]).toContain('VALUES ?librarything { "115" } ?item wdt:P1085 ?librarything');
+    expect(entries.map(({ title }) => title)).toContain("Harry Potter and the Order of the Phoenix");
+  });
+
+  it("skips the match query for a Wikidata item ID and rejects a malformed one", async () => {
+    const [, awards] = recorded("librarything-id", 2);
+    const { fetch, queries } = service(awards);
+    await createWikidataAwardLookup({ fetch }).forBook({ ids: { wikidata: "Q80817" } });
+    expect(queries).toHaveLength(1);
+    await expect(createWikidataAwardLookup({ fetch }).forBook({ ids: { wikidata: "80817" } })).rejects.toThrow(
+      "not a Wikidata item ID",
+    );
+  });
+
+  it("asks Open Library for the work when no Wikidata item has the ISBN", async () => {
+    const [noMatch, olMatch, awards] = recorded("open-library-fallback", 3);
+    const { fetch, queries } = service(noMatch, fixture("openlibrary-edition-9780571224142"), olMatch, awards);
+    const openLibrary = createOpenLibraryClient({ fetch, minIntervalMs: 0 });
+    const entries = await createWikidataAwardLookup({ fetch, openLibrary }).forBook({ isbn: "9780571224142" });
+    expect(String(fetch.mock.calls[1]![0])).toBe("https://openlibrary.org/isbn/9780571224142.json");
+    expect(queries[2]).toContain('VALUES ?openlibrary { "OL59038W" } ?item wdt:P648 ?openlibrary');
+    expect(entries.find(({ award }) => award.name === "Booker Prize")).toMatchObject({
+      title: "Never Let Me Go",
+      isbns: ["9780571224142"],
+    });
+  });
+
+  it("asks nothing more when nothing matches and no fallback is set", async () => {
+    const [noMatch] = recorded("open-library-fallback", 1);
+    const { fetch } = service(noMatch);
+    await expect(createWikidataAwardLookup({ fetch }).forBook({ isbn: "9780571224142" })).resolves.toEqual([]);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("Wikidata award search", () => {
   it("finds awards by name, then asks only for nominations in that year", async () => {
-    const { fetch, queries } = service(fixture("award-names"), fixture("award-statements"));
+    const { fetch, queries } = service(...recorded("search-shortlist", 2));
     const entries = await createWikidataAwardLookup({ fetch }).search({
       award: "Booker",
       stages: ["shortlist"],
@@ -117,11 +203,12 @@ describe("Wikidata award search", () => {
     await expect(createWikidataAwardLookup({ fetch: service().fetch }).search({ stages: ["winner"] })).rejects.toThrow(
       "need award text",
     );
-    const tooManyAwards = service(fixture("award-names"));
+    const [names, statements] = recorded("search-shortlist", 2);
+    const tooManyAwards = service(names);
     await expect(
       createWikidataAwardLookup({ fetch: tooManyAwards.fetch, maxAwards: 3 }).search({ award: "booker" }),
     ).rejects.toThrow("more than 3 Wikidata awards");
-    const tooManyRows = service(fixture("award-names"), fixture("award-statements"));
+    const tooManyRows = service(names, statements);
     await expect(
       createWikidataAwardLookup({ fetch: tooManyRows.fetch, maxStatements: 10 }).search({ award: "booker" }),
     ).rejects.toThrow("More than 10 Wikidata results");
@@ -134,8 +221,8 @@ describe("Wikidata award search", () => {
       { results: {} },
     );
     const lookup = createWikidataAwardLookup({ fetch });
-    await expect(lookup.byIsbn("9780802148049")).rejects.toThrow("retry after 30 seconds");
-    await expect(lookup.byIsbn("9780802148049")).rejects.toThrow("HTTP 500");
-    await expect(lookup.byIsbn("9780802148049")).rejects.toBeInstanceOf(ProviderError);
+    await expect(lookup.forBook({ isbn: "9780802148049" })).rejects.toThrow("retry after 30 seconds");
+    await expect(lookup.forBook({ isbn: "9780802148049" })).rejects.toThrow("HTTP 500");
+    await expect(lookup.forBook({ isbn: "9780802148049" })).rejects.toBeInstanceOf(ProviderError);
   });
 });

@@ -75,6 +75,7 @@ function toEntries(draft: AwardDraft): AwardEntry[] {
         ...(year !== undefined ? { year } : {}),
         ...(work.rank ? { rank: work.rank } : {}),
         isbns: [],
+        workIds: { librarything: work.workId },
       },
     ];
   });

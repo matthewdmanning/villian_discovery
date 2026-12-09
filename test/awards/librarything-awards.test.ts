@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type AwardEntry, buildAwardIndex } from "../../src/awards/award-source.js";
+import { type AwardEntry, buildAwardIndex, createIndexedAwardLookup } from "../../src/awards/award-source.js";
 import {
   createLibraryThingAwardSource,
   readLibraryThingAwards,
@@ -52,6 +52,7 @@ describe("LibraryThing awards feed", () => {
       ],
       year: 2020,
       isbns: [],
+      workIds: { librarything: "25037749" },
     });
     expect(find(entries, "233", "144")).toMatchObject({
       award: { name: "Quill Award", aliases: ["The Quill Award"] },
@@ -128,8 +129,10 @@ describe("LibraryThing award index", () => {
   });
 
   it("annotates by work ID when no ISBN feed is given", async () => {
-    const index = await buildAwardIndex([createLibraryThingAwardSource({ awardsPath })]);
-    expect(index.forIsbn("043935806X")).toEqual([]);
-    expect(index.forWork("librarything", "115")).toHaveLength(1);
+    const lookup = createIndexedAwardLookup(createLibraryThingAwardSource({ awardsPath }));
+    expect(await lookup.forBook({ isbn: "043935806X" })).toEqual([]);
+    expect(await lookup.forBook({ ids: { librarything: "115" } })).toHaveLength(1);
+    // The feed has no titles, so a title alone matches nothing.
+    expect(await lookup.forBook({ title: "Harry Potter and the Order of the Phoenix" })).toEqual([]);
   });
 });

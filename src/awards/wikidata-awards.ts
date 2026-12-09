@@ -12,8 +12,17 @@
 
 import { z } from "zod";
 import { canonicalIsbn } from "../books/book-metadata.js";
+import type { OpenLibraryClient } from "../books/open-library.js";
 import { ProviderError } from "../shared/errors.js";
-import type { AwardEntry, AwardLookup, AwardQuery, AwardStageLabel } from "./award-source.js";
+import type {
+  AwardEntry,
+  AwardLookup,
+  AwardQuery,
+  AwardStageLabel,
+  BookRef,
+  WorkIdScheme,
+  WorkIds,
+} from "./award-source.js";
 import { matchesAwardQuery } from "./award-source.js";
 
 export const WIKIDATA_SOURCE_ID = "wikidata";
@@ -27,6 +36,15 @@ const QID = /^Q[1-9]\d*$/;
 const KEEP_ORDER = 'hint:Query hint:optimizer "None" .';
 const STAGE_QUALIFIERS = "pq:P1552|pq:P3831|pq:P2868";
 
+/** Wikidata properties holding other catalogs' work IDs. */
+export const WORK_ID_PROPERTIES = {
+  librarything: "P1085",
+  openlibrary: "P648",
+  goodreads: "P8383",
+} as const satisfies Partial<Record<WorkIdScheme, string>>;
+type LinkedScheme = keyof typeof WORK_ID_PROPERTIES;
+const LINKED_SCHEMES = Object.keys(WORK_ID_PROPERTIES) as LinkedScheme[];
+
 export interface WikidataAwardOptions {
   fetch?: typeof fetch;
   /** Wikimedia asks clients to identify themselves, ideally with contact details. */
@@ -36,6 +54,11 @@ export interface WikidataAwardOptions {
   maxAwards?: number;
   /** A search that finds more statements than this fails and asks for a narrower search. Default 2000. */
   maxStatements?: number;
+  /**
+   * When no Wikidata item has a book's ISBN, ask Open Library for the book's work and match its Open Library ID
+   * (P648) instead. Costs one Open Library request, only when the ISBN alone found nothing.
+   */
+  openLibrary?: Pick<OpenLibraryClient, "workForIsbn">;
 }
 
 const term = z.object({ type: z.string(), value: z.string() });
@@ -79,17 +102,73 @@ function isbn10CheckDigit(body: string): string {
   return check === 10 ? "X" : String(check);
 }
 
-/** Editions or works with the ISBN-13 (P212) or ISBN-10 (P957), and the works they are editions of (P629). */
-export const isbnQuery = (isbn: string) => `SELECT ?item ?work WHERE {
-  VALUES ?isbn { ${isbnSpellings(isbn).map(stringLiteral).join(" ")} }
-  { ?item wdt:P212 ?isbn } UNION { ?item wdt:P957 ?isbn }
+const SMALL_WORDS = new Set(["a", "an", "and", "as", "at", "but", "by", "for", "in", "of", "on", "or", "the", "to"]);
+
+/**
+ * Spellings of a title to try as exact labels: as given, in title case and in sentence case. Labels match
+ * exactly, case included, and the service's fuzzy search is a rate-limited service of its own.
+ */
+export function titleSpellings(value: string): string[] {
+  const title = value.trim().replace(/\s+/g, " ");
+  if (!title) return [];
+  const words = title.toLowerCase().split(" ");
+  const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+  const titleCase = words
+    .map((word, index) =>
+      index === 0 || index === words.length - 1 || !SMALL_WORDS.has(word) ? capitalize(word) : word,
+    )
+    .join(" ");
+  return [...new Set([title, titleCase, capitalize(words.join(" "))])];
+}
+
+/** "Stuart, Douglas" and "Douglas Stuart" both become "douglas stuart". */
+export function authorKey(value: string): string {
+  const name = value.trim().replace(/\s+/g, " ");
+  const [last, first, ...rest] = name.split(",").map((part) => part.trim());
+  return (first && !rest.length ? `${first} ${last}` : name).toLowerCase();
+}
+
+/**
+ * Items that match the book: editions or works with the ISBN-13 (P212) or ISBN-10 (P957), items with one of the
+ * given catalog IDs, or items whose English label is the title, by that author when one is given. Also returns
+ * the works that matching editions belong to (P629).
+ */
+export const bookMatchQuery = (book: { isbn?: string; title?: string; author?: string; ids?: WorkIds }) => {
+  const branches: string[] = [];
+  if (book.isbn) {
+    branches.push(`{ VALUES ?isbn { ${isbnSpellings(book.isbn).map(stringLiteral).join(" ")} }
+    { ?item wdt:P212 ?isbn } UNION { ?item wdt:P957 ?isbn } }`);
+  }
+  for (const scheme of LINKED_SCHEMES) {
+    const id = book.ids?.[scheme];
+    if (id)
+      branches.push(
+        `{ VALUES ?${scheme} { ${stringLiteral(id)} } ?item wdt:${WORK_ID_PROPERTIES[scheme]} ?${scheme} }`,
+      );
+  }
+  const titles = book.title ? titleSpellings(book.title) : [];
+  if (titles.length) {
+    const names = titles.flatMap((title) => [`${stringLiteral(title)}@en`, `${stringLiteral(title)}@mul`]).join(" ");
+    const author = book.author
+      ? `
+    ?item wdt:P50 ?author .
+    ?author rdfs:label|skos:altLabel ?authorName .
+    FILTER(LANG(?authorName) IN ("en", "mul") && LCASE(STR(?authorName)) = ${stringLiteral(authorKey(book.author))})`
+      : "";
+    branches.push(`{ VALUES ?name { ${names} }
+    { ?item rdfs:label ?name } UNION { ?item skos:altLabel ?name }${author} }`);
+  }
+  return `SELECT DISTINCT ?item ?work WHERE {
+  ${KEEP_ORDER}
+  ${branches.join("\n  UNION ")}
   OPTIONAL { ?item wdt:P629 ?work }
 }`;
+};
 
 /** Wins and nominations of the given items, stated on the item itself or on a person "for work". */
 export const workAwardsQuery = (
   ids: Iterable<string>,
-) => `SELECT ?work ?workLabel ?statement ?won ?award ?awardLabel ?time ?stage ?stageLabel WHERE {
+) => `SELECT ?work ?workLabel ?statement ?won ?award ?awardLabel ?time ?stage ?stageLabel ?librarything ?openlibrary ?goodreads WHERE {
   VALUES ?work { ${items(ids)} }
   ${KEEP_ORDER}
   {
@@ -105,6 +184,7 @@ export const workAwardsQuery = (
   OPTIONAL { ?award rdfs:label ?awardLabel . FILTER(LANG(?awardLabel) = "en") }
   OPTIONAL { ?statement pq:P585 ?time }
   OPTIONAL { ?statement ${STAGE_QUALIFIERS} ?stage . OPTIONAL { ?stage rdfs:label ?stageLabel . FILTER(LANG(?stageLabel) = "en") } }
+  ${LINKED_SCHEMES.map((scheme) => `OPTIONAL { ?work wdt:${WORK_ID_PROPERTIES[scheme]} ?${scheme} }`).join("\n  ")}
 }`;
 
 /** Literary awards whose English name or alias contains the text. */
@@ -163,11 +243,19 @@ interface Statement {
  */
 export function wikidataEntries(rows: readonly Binding[], awardNames: ReadonlyMap<string, string>, isbns: string[]) {
   const statements = new Map<string, Statement>();
+  const workIds = new Map<string, WorkIds>();
   for (const row of rows) {
     const award = qid(row.award);
     const work = qid(row.work);
     const key = row.statement?.value;
     if (!award || !work || !key) continue;
+    const ids = workIds.get(work) ?? { wikidata: work };
+    for (const scheme of LINKED_SCHEMES) {
+      const id = row[scheme]?.value;
+      // Open Library IDs on works are sometimes edition IDs (OL…M); only work IDs (OL…W) name the work.
+      if (id && !ids[scheme] && (scheme !== "openlibrary" || /^OL\d+W$/.test(id))) ids[scheme] = id;
+    }
+    workIds.set(work, ids);
     const statement = statements.get(key) ?? {
       award,
       won: row.won?.value === "true",
@@ -209,6 +297,7 @@ export function wikidataEntries(rows: readonly Binding[], awardNames: ReadonlyMa
         stages,
         ...(year !== undefined ? { year } : {}),
         isbns,
+        workIds: workIds.get(workId) ?? { wikidata: workId },
       });
     }
   }
@@ -266,16 +355,42 @@ export function createWikidataAwardLookup(options: WikidataAwardOptions = {}): A
 
   return {
     id: WIKIDATA_SOURCE_ID,
-    async byIsbn(value) {
-      const isbn = canonicalIsbn(value);
-      if (!isbn) throw new Error("Enter a valid ISBN-10 or ISBN-13.");
-      const works = new Set<string>();
-      for (const row of await query(isbnQuery(isbn))) {
-        for (const id of [qid(row.item), qid(row.work)]) if (id) works.add(id);
+    async forBook(book: BookRef) {
+      let isbn: string | undefined;
+      if (book.isbn !== undefined) {
+        isbn = canonicalIsbn(book.isbn);
+        if (!isbn) throw new Error("Enter a valid ISBN-10 or ISBN-13.");
       }
-      if (!works.size) return [];
-      const rows = await query(workAwardsQuery(works));
-      return wikidataEntries(rows, awardNames(rows), [isbn]);
+      const items = new Set<string>();
+      const own = book.ids?.wikidata;
+      if (own) {
+        if (!QID.test(own)) throw new Error(`"${own}" is not a Wikidata item ID.`);
+        items.add(own);
+      }
+      const match = async (ref: Parameters<typeof bookMatchQuery>[0]) => {
+        for (const row of await query(bookMatchQuery(ref))) {
+          for (const id of [qid(row.item), qid(row.work)]) if (id) items.add(id);
+        }
+      };
+      const ids = Object.fromEntries(
+        LINKED_SCHEMES.flatMap((scheme) => (book.ids?.[scheme] ? [[scheme, book.ids[scheme]]] : [])),
+      );
+      const title = book.title?.trim();
+      if (isbn || title || Object.keys(ids).length) {
+        await match({
+          ...(isbn ? { isbn } : {}),
+          ...(title ? { title } : {}),
+          ...(title && book.author?.trim() ? { author: book.author } : {}),
+          ids,
+        });
+      }
+      if (!items.size && isbn && options.openLibrary) {
+        const work = await options.openLibrary.workForIsbn(isbn);
+        if (work) await match({ ids: { openlibrary: work } });
+      }
+      if (!items.size) return [];
+      const rows = await query(workAwardsQuery(items));
+      return wikidataEntries(rows, awardNames(rows), isbn ? [isbn] : []);
     },
     async search(awardQuery: AwardQuery) {
       const text = awardQuery.award?.trim();

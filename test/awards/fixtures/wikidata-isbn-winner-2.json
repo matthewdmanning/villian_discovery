@@ -1,6 +1,19 @@
 {
   "head": {
-    "vars": ["work", "workLabel", "statement", "won", "award", "awardLabel", "time", "stage", "stageLabel"]
+    "vars": [
+      "work",
+      "workLabel",
+      "statement",
+      "won",
+      "award",
+      "awardLabel",
+      "time",
+      "stage",
+      "stageLabel",
+      "librarything",
+      "openlibrary",
+      "goodreads"
+    ]
   },
   "results": {
     "bindings": [
@@ -36,6 +49,18 @@
           "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
           "type": "literal",
           "value": "2020-01-01T00:00:00Z"
+        },
+        "librarything": {
+          "type": "literal",
+          "value": "23737379"
+        },
+        "openlibrary": {
+          "type": "literal",
+          "value": "OL20645179W"
+        },
+        "goodreads": {
+          "type": "literal",
+          "value": "72463055"
         }
       },
       {
@@ -70,6 +95,18 @@
           "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
           "type": "literal",
           "value": "2021-01-01T00:00:00Z"
+        },
+        "librarything": {
+          "type": "literal",
+          "value": "23737379"
+        },
+        "openlibrary": {
+          "type": "literal",
+          "value": "OL20645179W"
+        },
+        "goodreads": {
+          "type": "literal",
+          "value": "72463055"
         }
       },
       {
@@ -104,6 +141,18 @@
           "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
           "type": "literal",
           "value": "2021-01-01T00:00:00Z"
+        },
+        "librarything": {
+          "type": "literal",
+          "value": "23737379"
+        },
+        "openlibrary": {
+          "type": "literal",
+          "value": "OL20645179W"
+        },
+        "goodreads": {
+          "type": "literal",
+          "value": "72463055"
         }
       },
       {
@@ -138,6 +187,18 @@
           "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
           "type": "literal",
           "value": "2020-01-01T00:00:00Z"
+        },
+        "librarything": {
+          "type": "literal",
+          "value": "23737379"
+        },
+        "openlibrary": {
+          "type": "literal",
+          "value": "OL20645179W"
+        },
+        "goodreads": {
+          "type": "literal",
+          "value": "72463055"
         }
       },
       {
@@ -172,6 +233,18 @@
           "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
           "type": "literal",
           "value": "2020-01-01T00:00:00Z"
+        },
+        "librarything": {
+          "type": "literal",
+          "value": "23737379"
+        },
+        "openlibrary": {
+          "type": "literal",
+          "value": "OL20645179W"
+        },
+        "goodreads": {
+          "type": "literal",
+          "value": "72463055"
         }
       },
       {
@@ -206,6 +279,18 @@
           "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
           "type": "literal",
           "value": "2020-01-01T00:00:00Z"
+        },
+        "librarything": {
+          "type": "literal",
+          "value": "23737379"
+        },
+        "openlibrary": {
+          "type": "literal",
+          "value": "OL20645179W"
+        },
+        "goodreads": {
+          "type": "literal",
+          "value": "72463055"
         }
       },
       {
@@ -240,6 +325,18 @@
           "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
           "type": "literal",
           "value": "2020-01-01T00:00:00Z"
+        },
+        "librarything": {
+          "type": "literal",
+          "value": "23737379"
+        },
+        "openlibrary": {
+          "type": "literal",
+          "value": "OL20645179W"
+        },
+        "goodreads": {
+          "type": "literal",
+          "value": "72463055"
         }
       },
       {
@@ -274,6 +371,18 @@
           "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
           "type": "literal",
           "value": "2020-01-01T00:00:00Z"
+        },
+        "librarything": {
+          "type": "literal",
+          "value": "23737379"
+        },
+        "openlibrary": {
+          "type": "literal",
+          "value": "OL20645179W"
+        },
+        "goodreads": {
+          "type": "literal",
+          "value": "72463055"
         }
       }
     ]

@@ -4,6 +4,7 @@ import {
   type AwardLookup,
   type AwardSource,
   awardStage,
+  type BookRef,
   buildAwardIndex,
   createAwardSocket,
   createIndexedAwardLookup,
@@ -33,6 +34,7 @@ const entry = (overrides: Partial<AwardEntry> = {}): AwardEntry => ({
   source: "one",
   award: { id: "1", name: "Example Prize", aliases: ["The Example"] },
   workId: "w1",
+  title: "The Example Book",
   stages: [{ stage: "longlist", label: "Longlist" }],
   year: 2024,
   category: "Fiction",
@@ -74,10 +76,10 @@ describe("award index", () => {
 });
 
 describe("award socket", () => {
-  const lookup = (id: string, answer: () => Promise<AwardEntry[]>): AwardLookup => ({
+  const lookup = (id: string, answer: (book?: BookRef) => Promise<AwardEntry[]>): AwardLookup => ({
     id,
-    byIsbn: answer,
-    search: answer,
+    forBook: answer,
+    search: () => answer(),
   });
 
   it("combines sources and reports a failed source without hiding the others", async () => {
@@ -92,6 +94,27 @@ describe("award socket", () => {
       failures: [{ source: "two", message: "The Wikidata Query Service could not be reached." }],
     });
     await expect(socket.byIsbn("bad")).rejects.toThrow("valid ISBN");
+    await expect(socket.forBook({ title: " ", ids: { goodreads: "" } })).rejects.toThrow("ISBN, a title or a work ID");
+  });
+
+  it("offers work IDs one source found to every source once", async () => {
+    // Wikidata links its work to a LibraryThing work; LibraryThing knows the book only by that ID.
+    const asked: BookRef[] = [];
+    const linked = entry({ source: "linked", workIds: { wikidata: "Q1", librarything: "115" } });
+    const feed = entry({ source: "feed", workId: "115", workIds: { librarything: "115" } });
+    const socket = createAwardSocket([
+      lookup("linked", async (book) => (book?.title ? [linked] : [])),
+      lookup("feed", async (book) => {
+        if (book) asked.push(book);
+        return book?.ids?.librarything === "115" ? [feed] : [];
+      }),
+    ]);
+    const { entries } = await socket.forBook({ title: "Example", author: "A. Writer" });
+    expect(entries).toEqual([linked, feed]);
+    expect(asked).toEqual([
+      { title: "Example", author: "A. Writer", ids: {} },
+      { ids: { wikidata: "Q1", librarything: "115" } },
+    ]);
   });
 
   it("fails when every source fails, and refuses entries attributed to another source", async () => {
@@ -117,7 +140,8 @@ describe("award socket", () => {
       },
     };
     const indexed = createIndexedAwardLookup(file);
-    expect(await indexed.byIsbn("9780143036692")).toHaveLength(1);
+    expect(await indexed.forBook({ title: "example book: a novel" })).toHaveLength(1);
+    expect(await indexed.forBook({ isbn: "9780143036692" })).toHaveLength(1);
     expect(await indexed.search({ award: "example" })).toHaveLength(1);
     expect(reads).toBe(1);
   });

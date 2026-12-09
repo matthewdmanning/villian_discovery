@@ -1,6 +1,19 @@
 {
   "head": {
-    "vars": ["work", "workLabel", "statement", "won", "award", "awardLabel", "time", "stage", "stageLabel"]
+    "vars": [
+      "work",
+      "workLabel",
+      "statement",
+      "won",
+      "award",
+      "awardLabel",
+      "time",
+      "stage",
+      "stageLabel",
+      "librarything",
+      "openlibrary",
+      "goodreads"
+    ]
   },
   "results": {
     "bindings": [
@@ -45,6 +58,18 @@
           "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
           "type": "literal",
           "value": "2022-01-01T00:00:00Z"
+        },
+        "librarything": {
+          "type": "literal",
+          "value": "25901921"
+        },
+        "openlibrary": {
+          "type": "literal",
+          "value": "OL24521130W"
+        },
+        "goodreads": {
+          "type": "literal",
+          "value": "87609499"
         }
       },
       {
@@ -88,6 +113,18 @@
           "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
           "type": "literal",
           "value": "2022-01-01T00:00:00Z"
+        },
+        "librarything": {
+          "type": "literal",
+          "value": "25901921"
+        },
+        "openlibrary": {
+          "type": "literal",
+          "value": "OL24521130W"
+        },
+        "goodreads": {
+          "type": "literal",
+          "value": "87609499"
         }
       }
     ]

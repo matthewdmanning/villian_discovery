@@ -13,16 +13,6 @@
           "type": "uri",
           "value": "http://www.wikidata.org/entity/Q110281143"
         }
-      },
-      {
-        "item": {
-          "type": "uri",
-          "value": "http://www.wikidata.org/entity/Q134417505"
-        },
-        "work": {
-          "type": "uri",
-          "value": "http://www.wikidata.org/entity/Q110281143"
-        }
       }
     ]
   }
