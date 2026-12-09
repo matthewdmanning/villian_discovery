@@ -3,6 +3,7 @@ import { MediaTypeSchema } from "../../../../src/libby/config.ts";
 import { isValidSuspendDays } from "../../../../src/libby/libby-client.ts";
 import { useStore } from "../../app/store.tsx";
 import { choicesOf, DEFAULTS, getPath, rangeOf } from "../../shared/config.ts";
+import { FormatIcon } from "../../shared/FormatIcon.tsx";
 import { labelFor, type SpecComponent, screen } from "../../shared/spec.ts";
 import { Advanced, Field, NumberField, OrderedList, Panel, Screen, Segmented, sz, Toggle } from "../../shared/ui.tsx";
 
@@ -102,6 +103,7 @@ function MediaOrder() {
     <OrderedList
       label={labelFor("settings", "mediaTypes", "Media types")}
       items={config.mediaTypes}
+      render={(type) => <FormatIcon type={type} />}
       onChange={(v) => set("mediaTypes", v)}
       extra={MediaTypeSchema.options.filter((m) => !have.has(m))}
       onAdd={(m) => set("mediaTypes", [...config.mediaTypes, m])}

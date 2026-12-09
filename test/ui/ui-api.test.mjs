@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseConfig } from "../../src/libby/config.ts";
 import { call } from "../../ui/src/app/live-api.ts";
-import { demoApi } from "../../ui/src/shared/api.ts";
+import { demoApi } from "../../ui/src/demo/demo-api.ts";
 
 describe("liveApi call", () => {
   afterEach(() => {

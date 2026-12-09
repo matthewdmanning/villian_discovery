@@ -209,7 +209,8 @@ export const extensionApi: LibraryApi = {
       });
     },
   },
-  tags: cachedRead(reads, "tags", tags),
+  // The same envelope as Libby, the live server and the demo.
+  tags: cachedRead(reads, "tags", async () => ({ tags: await tags() })),
   lookupIsbn: cachedRead(reads, "lookupIsbn", (isbn: string) => bookMetadata.byIsbn(isbn)),
   resolveIsbn: cachedRead(reads, "resolveIsbn", (isbn: string) => bookMetadata.resolveIsbn(isbn)),
   listAvailability: cachedRead(reads, "listAvailability", async (titleId: string) => {

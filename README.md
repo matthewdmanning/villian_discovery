@@ -179,7 +179,7 @@ Each result has the input `isbn`, a provider-specific source `itemId`, and relat
 `ui/` = browser shell over the library, one screen per CLI command. Layout and screens follow [`docs/wireframes`](docs/wireframes/README.md).
 
 ```sh
-cd ui && npm install && npm run dev
+cd ui && npm install && npm run dev -- --mode demo
 ```
 
 Runs on built-in demo data (`demo` badge): nothing reaches Libby. Screenshots of every screen and key state: [docs/screenshots](docs/screenshots/README.md).

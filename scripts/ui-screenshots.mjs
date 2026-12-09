@@ -2,7 +2,7 @@ import { mkdir, readdir, rm } from "node:fs/promises";
 import { chromium } from "playwright-core";
 
 // Captures every visible screen and its key states from demo data into docs/screenshots.
-// Run against `npm run dev --prefix ui`; same browser settings as `npm run test:ui`.
+// Run against `npm run dev --prefix ui -- --mode demo`; same browser settings as `npm run test:ui`.
 const OUT = new URL("../docs/screenshots/", import.meta.url);
 const DESKTOP = { width: 1280, height: 900 };
 const PHONE = { width: 390, height: 844 };
@@ -78,8 +78,8 @@ try {
       async ([source, value]) => {
         const loaded = performance
           .getEntriesByType("resource")
-          .findLast((entry) => new URL(entry.name).pathname === "/src/shared/api.ts");
-        const api = (await import(loaded?.name ?? "/src/shared/api.ts")).demoApi;
+          .findLast((entry) => new URL(entry.name).pathname === "/src/demo/demo-api.ts");
+        const api = (await import(loaded?.name ?? "/src/demo/demo-api.ts")).demoApi;
         window.originals ??= {};
         new Function("api", "value", "originals", source)(api, value, window.originals);
       },

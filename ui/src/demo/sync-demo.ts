@@ -13,7 +13,7 @@ import {
   type SyncPlan,
   type SyncPreviewOptions,
 } from "../../../src/sync/sync-plan.ts";
-import { DAY_MS } from "./format.ts";
+import { DAY_MS } from "../shared/format.ts";
 import { DEMO_SYNC_SNAPSHOTS } from "./sync-demo-data.ts";
 import { loadUserSyncSettings, saveUserSyncSettings } from "./sync-settings.ts";
 

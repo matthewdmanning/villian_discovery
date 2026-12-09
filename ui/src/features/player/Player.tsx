@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import type { ComponentType } from "react";
 import { useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { DEMO_AUDIOBOOK } from "../../demo/demo-audiobook.ts";
 import { labelForAction } from "../../shared/spec.ts";
 import { Empty, Panel, Screen, sz } from "../../shared/ui.tsx";
 import { useIsPhone } from "./layout.ts";
@@ -28,7 +29,6 @@ import {
   chapterEnd,
   clipTag,
   createPlayer,
-  DEMO_AUDIOBOOK,
   formatRate,
   formatTime,
   hasTag,

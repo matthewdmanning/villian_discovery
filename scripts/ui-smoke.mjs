@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
-// Run against `npm run dev --prefix ui`; requires installed Chrome (or BROWSER_CHANNEL=msedge).
+// Run against `npm run dev --prefix ui -- --mode demo`; requires installed Chrome (or BROWSER_CHANNEL=msedge).
 const browser = await chromium.launch({
   ...(process.env.BROWSER_EXECUTABLE_PATH
     ? { executablePath: process.env.BROWSER_EXECUTABLE_PATH }
@@ -18,6 +18,7 @@ try {
   });
   await page.goto(process.env.UI_URL ?? "http://127.0.0.1:5173");
   const nav = page.locator("aside");
+  assert.equal(await nav.getByText("demo", { exact: true }).count(), 1);
   // Retired screens stay out of the navigation (#33).
   for (const name of ["Connect Libby", "Library cards", "Book list", "Rules", "Plan & results"])
     assert.equal(
@@ -80,8 +81,8 @@ try {
   await page.evaluate(async () => {
     const loaded = performance
       .getEntriesByType("resource")
-      .findLast((entry) => new URL(entry.name).pathname === "/src/shared/api.ts");
-    window.testDemoApi = (await import(loaded?.name ?? "/src/shared/api.ts")).demoApi;
+      .findLast((entry) => new URL(entry.name).pathname === "/src/demo/demo-api.ts");
+    window.testDemoApi = (await import(loaded?.name ?? "/src/demo/demo-api.ts")).demoApi;
   });
 
   await page.evaluate(() => {
@@ -112,7 +113,7 @@ try {
   await page.getByRole("button", { name: "Refresh cards", exact: true }).waitFor();
   assert.deepEqual(errors, [], "browser errors or duplicate React keys");
 
-  const syncButton = () => page.locator("main").getByRole("button", { name: "Sync", exact: true });
+  const syncButton = () => page.locator("main").getByRole("button", { name: "Gather data", exact: true });
   await nav.getByRole("button", { name: "Shelf", exact: true }).click();
   await nav.getByRole("button", { name: "Sync", exact: true }).click();
   // The comparison runs on its own when Sync opens.
@@ -120,13 +121,13 @@ try {
   // Right after a preview, Sync can run again: repeated reads are throttled where they are made.
   const previewAgain = syncButton();
   assert.equal(await previewAgain.isDisabled(), false);
-  assert.equal(await previewAgain.textContent(), "Sync");
+  assert.equal(await previewAgain.textContent(), "Gather data");
   assert.equal(await previewAgain.getAttribute("title"), null);
   const openTab = (name) => page.getByRole("tab", { name, exact: true }).click();
   const bookItem = (book) =>
     page
       .locator('main section:not([aria-label="Past checkouts"]) li')
-      .filter({ has: page.locator("span.truncate", { hasText: book }) });
+      .filter({ has: page.locator("span.font-display", { hasText: book }) });
   const squash = (text) => text.replace(/\s+/g, " ").trim();
   const bookLine = async (book) => {
     const summary = bookItem(book).locator("summary");
@@ -149,23 +150,21 @@ try {
     await bookItem("Piranesi").getByText("In Progress", { exact: true }).getAttribute("class"),
     /text-status-progress/,
   );
+
   assert.match(squash(await bookItem("Piranesi").textContent()), /shelves: ?Libby: Favorites ?or ?Fable: Book club/);
   assert.equal(await page.locator("svg.lucide-triangle-alert").count(), 0);
   assert.match(await bookLine("Dune"), /^Dune ?100%.*Finished$/);
   await openTab("Shelf");
   assert.match(
     await bookLine("Dune"),
-    /^Dune ?Frank Herbert · Narrated by Scott Brick · 9 days left ?100% ?\+80%.*Finished$/,
+    /^Dune ?Frank Herbert · Narrated by Scott Brick · 9 days left ?100% ?\+80%.*Finished/,
   );
-  // Dune's pulldown links to the separate review flow; progress stays on the line.
-  await bookItem("Dune").locator("summary").click();
+  // Review remains available even without other detail rows.
   assert.equal(await bookItem("Dune").getByRole("button", { name: "Review Dune", exact: true }).count(), 1);
-  assert.doesNotMatch(squash(await bookItem("Dune").locator("details > ul").textContent()), /progress/i);
   await bookItem("Dune").getByRole("button", { name: "Review Dune", exact: true }).click();
   await page.getByRole("heading", { name: "How would you rate it?", exact: true }).waitFor();
   assert.equal(await page.getByRole("slider", { name: "Rating: 0 of 5 stars" }).count(), 1);
   await nav.getByRole("button", { name: "Sync", exact: true }).click();
-  await bookItem("Dune").locator("summary").click();
   const pastCheckouts = page.getByRole("region", { name: "Past checkouts" });
   await pastCheckouts.getByText("Kindred", { exact: true }).waitFor();
   assert.match(squash(await pastCheckouts.textContent()), /Piranesi.*In Progress.*Kindred.*Not in Fable/);
@@ -197,6 +196,9 @@ try {
   await openTab("Shelf");
   await syncButton().click();
   await openTab("Library");
+  const piranesiMore = bookItem("Piranesi").getByRole("button", { name: /More details/ });
+  // The conflict is the first visible detail and needs no extra reveal.
+  assert.equal(await piranesiMore.count(), 1);
   await page.getByRole("button", { name: "Use Libby shelves for Piranesi", exact: true }).click();
   await openTab("Shelf");
   const removal = page.getByRole("checkbox", { name: "Apply shelves to Fable for Piranesi", exact: true });
@@ -209,6 +211,11 @@ try {
   await syncButton().click();
   await openTab("Library");
   await bookItem("Piranesi").waitFor();
+  const finalDetails = bookItem("Piranesi").locator("details");
+  assert.equal(await finalDetails.evaluate((details) => details.open), false);
+  await finalDetails.locator("summary").click();
+  const finalMore = bookItem("Piranesi").getByRole("button", { name: /More details/ });
+  await finalMore.click();
   assert.match(squash(await bookItem("Piranesi").textContent()), /shelves: ?Favorites/);
   await openTab("Settings");
   for (const removed of ["Libby progress across editions", "Book matching"])

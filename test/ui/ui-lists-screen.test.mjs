@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "../../ui/node_modules/react/index.js";
 import { createRoot } from "../../ui/node_modules/react-dom/client.js";
 import { StoreProvider } from "../../ui/src/app/store.tsx";
+import { demoApi } from "../../ui/src/demo/demo-api.ts";
 import { SearchScreen } from "../../ui/src/features/search/Search.tsx";
-import { demoApi } from "../../ui/src/shared/api.ts";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -485,11 +485,13 @@ describe("Unified search", () => {
     await pickTag("Includes", "Favorites");
     await submit("9780593135204");
 
-    const disclosure = container.querySelector("section details");
-    expect(text()).toContain(`ISBNs: ${isbns.slice(0, 3).join(", ")}`);
-    expect(disclosure?.querySelector("summary")?.textContent).toBe("Show all 5 ISBNs");
-    expect(disclosure?.open).toBe(false);
-    expect(disclosure?.textContent).toContain(isbns.join(", "));
+    const more = buttonText("More ISBNs (4 additional)");
+    expect(text()).toContain(`ISBNs: ${isbns[0]}`);
+    expect(text()).not.toContain(isbns[1]);
+    expect(more?.getAttribute("aria-expanded")).toBe("false");
+    await click(more);
+    expect(text()).toContain(`ISBNs: ${isbns.join(", ")}`);
+    expect(buttonText("Fewer ISBNs (4 additional)")?.getAttribute("aria-expanded")).toBe("true");
   });
 
   it("runs ISBN fallback alongside catalog search for an ordinary untagged ISBN query", async () => {

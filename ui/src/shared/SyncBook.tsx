@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
-import { createContext, Fragment, type ReactNode, useContext } from "react";
+import { Children, createContext, Fragment, type ReactNode, useContext } from "react";
+import { usePreview } from "./Preview.tsx";
 import type { BookSummary, StatusKey } from "./sync-books.ts";
 
 const STATUSES = {
@@ -28,7 +29,9 @@ export function Stars({ value }: { value: number }) {
 /** Use this component to show a reading status in its semantic color. */
 export function ReadingStatus({ status }: { status: StatusKey }) {
   return (
-    <span className={`whitespace-nowrap font-sans text-sm font-extrabold ${STATUSES[status].className}`}>
+    <span
+      className={`inline-block whitespace-nowrap rounded-field border border-current bg-current/10 px-2 py-0.5 font-sans text-sm font-bold ${STATUSES[status].className}`}
+    >
       {STATUSES[status].label}
     </span>
   );
@@ -129,6 +132,8 @@ export function BookLine({
   action?: ReactNode;
 }) {
   const columns = useContext(ColumnsContext);
+  const detailRows = Children.toArray(details).filter((row) => row !== "");
+  const preview = usePreview(detailRows, "details");
   const fields = [
     columns.progress && (
       <span
@@ -155,18 +160,21 @@ export function BookLine({
   // Phones wrap the fields under the title; wider screens align them in columns.
   const grid = "flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 sm:grid sm:gap-x-6 sm:gap-y-0";
   const style = {
-    gridTemplateColumns: ["minmax(0,2fr)", ...fields.map(() => "minmax(max-content,1fr)"), "1rem"].join(" "),
+    gridTemplateColumns: ["minmax(0,2fr)", ...fields.map(() => "minmax(max-content,1fr)")].join(" "),
   };
   const cells = (
     <>
       <span className="flex min-w-0 basis-full items-center gap-2 sm:basis-auto">
+        {details && (
+          <ChevronDown className="size-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+        )}
         {lead}
         <span className="min-w-0">
-          <span className="block truncate pr-1 font-display text-lg font-semibold italic">
+          <span className="block break-words pr-1 font-display text-base font-semibold">
             {book.title}
             {pending && <span className="sr-only"> (needs sync)</span>}
           </span>
-          {byline && <span className="block text-xs break-words opacity-75">{byline}</span>}
+          {byline && <span className="block break-words text-sm opacity-80">{byline}</span>}
         </span>
       </span>
       {fields}
@@ -183,7 +191,6 @@ export function BookLine({
       <li className={highlight}>
         <div className={grid} style={style}>
           {cells}
-          <span />
         </div>
         {action}
       </li>
@@ -191,14 +198,13 @@ export function BookLine({
   return (
     <li className={highlight}>
       <details className="group" open={open}>
-        <summary className={`${grid} cursor-pointer list-none [&::-webkit-details-marker]:hidden`} style={style}>
+        <summary className={`${grid} disclosure-trigger`} style={style}>
           {cells}
-          <ChevronDown
-            className="ms-auto size-4 transition-transform group-open:rotate-180 sm:ms-0"
-            aria-hidden="true"
-          />
         </summary>
-        <ul className="pb-2 pl-10 text-sm">{details}</ul>
+        <div className="pb-4 ps-6 text-sm">
+          <ul id={preview.id}>{preview.visible}</ul>
+          {preview.control}
+        </div>
       </details>
       {action}
     </li>

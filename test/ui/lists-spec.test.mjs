@@ -4,10 +4,10 @@ import { act, createElement } from "../../ui/node_modules/react/index.js";
 import { createRoot } from "../../ui/node_modules/react-dom/client.js";
 import { renderToStaticMarkup } from "../../ui/node_modules/react-dom/server.node.js";
 import { StoreProvider } from "../../ui/src/app/store.tsx";
+import { demoApi } from "../../ui/src/demo/demo-api.ts";
 import { LibraryRows } from "../../ui/src/features/search/ListResult.tsx";
 import { sortListItems } from "../../ui/src/features/search/list-results.ts";
 import { SearchScreen } from "../../ui/src/features/search/Search.tsx";
-import { demoApi } from "../../ui/src/shared/api.ts";
 
 /** Product rules for Lists. */
 

@@ -4,6 +4,8 @@ import type { SyncField, SyncProvider } from "../../../../src/sync/sync.ts";
 import { SYNC_FALLBACKS } from "../../../../src/sync/sync-config.ts";
 import { syncDecisionKey } from "../../../../src/sync/sync-plan.ts";
 import { useStore } from "../../app/store.tsx";
+import { FormatIcon } from "../../shared/FormatIcon.tsx";
+import { formatIcon } from "../../shared/format.ts";
 import { BookLine, BookSections, ProgressValue, ReadingStatus, Stars } from "../../shared/SyncBook.tsx";
 import { labelForAction } from "../../shared/spec.ts";
 import { type BookSummary, hasValue, LINE_FIELDS } from "../../shared/sync-books.ts";
@@ -262,6 +264,7 @@ export function SyncScreen({
                     ? !["checkedOut", "finished"].includes(row.field)
                     : !LINE_FIELDS.has(row.field) && hasValue(row.value),
                 );
+                details.sort((a, b) => Number(Boolean(b.conflict)) - Number(Boolean(a.conflict)));
                 return (
                   <BookLine
                     key={book.groupId}
@@ -308,14 +311,20 @@ export function SyncScreen({
                           <Check className="size-4" role="img" aria-label="Exact ISBN match" />
                         </div>
                         <div className="min-w-0">
-                          <span>{matchHeading(book)}</span>
+                          <span>
+                            {matchHeading({ ...book, format: undefined })}{" "}
+                            {book.format && <FormatIcon type={book.format} />}
+                          </span>
                         </div>
                       </div>
                     );
                   }
                   return (
                     <label key={bookId} className="flex flex-col gap-2 text-sm font-semibold">
-                      <span>{matchHeading(book)}</span>
+                      <span>
+                        {matchHeading({ ...book, format: undefined })}{" "}
+                        {book.format && <FormatIcon type={book.format} />}
+                      </span>
                       <select
                         className="select w-full"
                         aria-label={`Match ${book.title}`}
@@ -336,6 +345,9 @@ export function SyncScreen({
                           <optgroup label="Fable library">
                             {picker.libraryCandidates.map((candidate) => (
                               <option key={`library:${candidate.bookId}`} value={`library:${candidate.bookId}`}>
+                                {candidate.format && candidate.format !== "print"
+                                  ? `${formatIcon(candidate.format)} `
+                                  : ""}
                                 {formatEdition(candidate)}
                               </option>
                             ))}
@@ -345,6 +357,9 @@ export function SyncScreen({
                           <optgroup label="Fable catalog">
                             {picker.catalogCandidates.map((candidate) => (
                               <option key={`catalog:${candidate.id}`} value={`catalog:${candidate.id}`}>
+                                {candidate.format && candidate.format !== "print"
+                                  ? `${formatIcon(candidate.format)} `
+                                  : ""}
                                 {formatEdition(candidate)}
                               </option>
                             ))}
@@ -465,20 +480,21 @@ export function SyncScreen({
                 const progressCell =
                   line.progressCell !== undefined ? <ProgressValue value={line.progressCell} /> : undefined;
                 const libbyId = line.libbyId;
-                const reviewLink = libbyId && !retained && (
-                  <li key="review" className="py-1.5">
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-outline"
-                      onClick={() => {
-                        setReviewBook(libbyId);
-                        go("reviews");
-                      }}
-                    >
-                      Review {book.title}
-                    </button>
-                  </li>
-                );
+                const reviewLink =
+                  libbyId && !retained ? (
+                    <span className="py-1.5">
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline"
+                        onClick={() => {
+                          setReviewBook(libbyId);
+                          go("reviews");
+                        }}
+                      >
+                        Review {book.title}
+                      </button>
+                    </span>
+                  ) : null;
                 const links = (openLoan && loan) || fablePage;
                 return (
                   <BookLine
@@ -491,8 +507,9 @@ export function SyncScreen({
                         <p className="pb-2 text-sm opacity-70">
                           Last seen on your Shelf. Sync is unavailable after return.
                         </p>
-                      ) : links ? (
+                      ) : links || reviewLink ? (
                         <div className="flex flex-wrap items-center gap-x-3 pb-2 text-sm">
+                          {reviewLink}
                           {openLoan && loan && (
                             <button
                               type="button"
@@ -541,22 +558,23 @@ export function SyncScreen({
                       </>
                     }
                     details={
-                      detailOperations.length || conflictingFields.length || reviewLink
+                      detailOperations.length || conflictingFields.length
                         ? [
-                            reviewLink,
+                            ...detailOperations
+                              .toSorted((a, b) => Number(Boolean(b.removal)) - Number(Boolean(a.removal)))
+                              .map((operation) => (
+                                <SyncChange
+                                  key={operation.id}
+                                  operation={operation}
+                                  disabled={busy || !saved}
+                                  selected={review.selected.includes(operation.id)}
+                                  removalApproved={review.removals.includes(operation.id)}
+                                  outcome={outcomeOf(operation.id)}
+                                  onSelect={(value) => toggleReview("selected", operation.id, value)}
+                                  onRemoval={(value) => toggleReview("removals", operation.id, value)}
+                                />
+                              )),
                             ...conflictingFields.map(fieldDetail),
-                            ...detailOperations.map((operation) => (
-                              <SyncChange
-                                key={operation.id}
-                                operation={operation}
-                                disabled={busy || !saved}
-                                selected={review.selected.includes(operation.id)}
-                                removalApproved={review.removals.includes(operation.id)}
-                                outcome={outcomeOf(operation.id)}
-                                onSelect={(value) => toggleReview("selected", operation.id, value)}
-                                onRemoval={(value) => toggleReview("removals", operation.id, value)}
-                              />
-                            )),
                           ]
                         : undefined
                     }

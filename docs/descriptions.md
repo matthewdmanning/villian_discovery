@@ -1,10 +1,10 @@
-## `createDemoRunner` — ui/src/shared/api.ts
+## `createDemoRunner` — ui/src/demo/demo-api.ts
 
 Use this function to build the production runner backed by deterministic demo HTTP responses for one UI run.
 Inputs: `config` — the resolved UI configuration; `books` — requests used to seed fake responses.
 Dependencies: `LibbyClient`, `ThunderClient`, `Runner`, `demoFetch`, `silentLogger`.
 
-## `demoFetch` — ui/src/shared/api.ts
+## `demoFetch` — ui/src/demo/demo-api.ts
 
 Use this function to provide deterministic in-memory Libby and Thunder responses when the browser demo runs.
 Inputs: `config` — the resolved UI configuration; `books` — requests used to identify search and title lookups.
@@ -46,7 +46,7 @@ Use these functions to compare library snapshots and retain the last successful 
 Inputs: None; state and the API come from `useStore`.
 Dependencies: `useStore`, `api.sync`, `setSyncResult`, `Screen`, `Panel`, `SourceValue`.
 
-## `demoApi.sync` — ui/src/shared/api.ts
+## `demoApi.sync` — ui/src/demo/demo-api.ts
 
 Use this method to preview reconciliation with deterministic example snapshots.
 Inputs: None.
@@ -225,77 +225,77 @@ Use this component to edit one user's validated sync settings; choices come from
 Inputs: The typed parameters provide the source values, user context, or UI controls described above.
 Dependencies: The project types and helpers referenced by this function in ui/src/features/sync/SyncSettings.tsx.
 
-## `settingsKey` — ui/src/shared/sync-settings.ts
+## `settingsKey` — ui/src/demo/sync-settings.ts
 
 Use this function to address demo settings by their owning account; production storage remains a runtime decision.
 Inputs: The typed parameters provide the source values, user context, or UI controls described above.
-Dependencies: The project types and helpers referenced by this function in ui/src/shared/sync-settings.ts.
+Dependencies: The project types and helpers referenced by this function in ui/src/demo/sync-settings.ts.
 
-## `loadUserSyncSettings` — ui/src/shared/sync-settings.ts
+## `loadUserSyncSettings` — ui/src/demo/sync-settings.ts
 
 Use this function to load a demo user's overrides over shipped fallbacks; corrupt saved settings are reported rather than silently ignored.
 Inputs: The typed parameters provide the source values, user context, or UI controls described above.
-Dependencies: The project types and helpers referenced by this function in ui/src/shared/sync-settings.ts.
+Dependencies: The project types and helpers referenced by this function in ui/src/demo/sync-settings.ts.
 
-## `saveUserSyncSettings` — ui/src/shared/sync-settings.ts
+## `saveUserSyncSettings` — ui/src/demo/sync-settings.ts
 
 Use this function to validate and save one demo user's overrides; invalid data never replaces the previous saved settings.
 Inputs: The typed parameters provide the source values, user context, or UI controls described above.
-Dependencies: The project types and helpers referenced by this function in ui/src/shared/sync-settings.ts.
+Dependencies: The project types and helpers referenced by this function in ui/src/demo/sync-settings.ts.
 
-## `journalKey` — ui/src/shared/sync-demo.ts
+## `journalKey` — ui/src/demo/sync-demo.ts
 
 Use this function to address only the current demo account's plan outcomes.
 Inputs: The typed parameters provide the source values, user context, or UI controls described above.
-Dependencies: The project types and helpers referenced by this function in ui/src/shared/sync-demo.ts.
+Dependencies: The project types and helpers referenced by this function in ui/src/demo/sync-demo.ts.
 
-## `sync-demo.withLock` — ui/src/shared/sync-demo.ts
+## `sync-demo.withLock` — ui/src/demo/sync-demo.ts
 
 Use this method to exclude concurrent demo writes and settings changes for the same user.
 Inputs: The typed parameters provide the source values, user context, or UI controls described above.
-Dependencies: The project types and helpers referenced by this function in ui/src/shared/sync-demo.ts.
+Dependencies: The project types and helpers referenced by this function in ui/src/demo/sync-demo.ts.
 
-## `sync-demo.read` — ui/src/shared/sync-demo.ts
+## `sync-demo.read` — ui/src/demo/sync-demo.ts
 
 Use this method to read only this user's retained outcomes for a particular plan.
 Inputs: The typed parameters provide the source values, user context, or UI controls described above.
-Dependencies: The project types and helpers referenced by this function in ui/src/shared/sync-demo.ts.
+Dependencies: The project types and helpers referenced by this function in ui/src/demo/sync-demo.ts.
 
-## `sync-demo.write` — ui/src/shared/sync-demo.ts
+## `sync-demo.write` — ui/src/demo/sync-demo.ts
 
 Use this method to record demo outcomes before a write and after verification.
 Inputs: The typed parameters provide the source values, user context, or UI controls described above.
-Dependencies: The project types and helpers referenced by this function in ui/src/shared/sync-demo.ts.
+Dependencies: The project types and helpers referenced by this function in ui/src/demo/sync-demo.ts.
 
-## `demoAdapter` — ui/src/shared/sync-demo.ts
+## `demoAdapter` — ui/src/demo/sync-demo.ts
 
 Use this function to build a simulated provider; its writes replace guarded in-memory fields and never call a network service.
 Inputs: The typed parameters provide the source values, user context, or UI controls described above.
-Dependencies: The project types and helpers referenced by this function in ui/src/shared/sync-demo.ts.
+Dependencies: The project types and helpers referenced by this function in ui/src/demo/sync-demo.ts.
 
-## `sync-demo.getSyncSettings` — ui/src/shared/sync-demo.ts
+## `sync-demo.getSyncSettings` — ui/src/demo/sync-demo.ts
 
 Use this method to load the current demo user's settings over the shipped fallback file.
 Inputs: The typed parameters provide the source values, user context, or UI controls described above.
-Dependencies: The project types and helpers referenced by this function in ui/src/shared/sync-demo.ts.
+Dependencies: The project types and helpers referenced by this function in ui/src/demo/sync-demo.ts.
 
-## `sync-demo.saveSyncSettings` — ui/src/shared/sync-demo.ts
+## `sync-demo.saveSyncSettings` — ui/src/demo/sync-demo.ts
 
 Use this method to save validated user overrides and invalidate prior plans whose settings changed.
 Inputs: The typed parameters provide the source values, user context, or UI controls described above.
-Dependencies: The project types and helpers referenced by this function in ui/src/shared/sync-demo.ts.
+Dependencies: The project types and helpers referenced by this function in ui/src/demo/sync-demo.ts.
 
-## `sync-demo.previewSync` — ui/src/shared/sync-demo.ts
+## `sync-demo.previewSync` — ui/src/demo/sync-demo.ts
 
 Use this method to retain a trusted preview server-side in the simulated account boundary; the UI receives a separate copy.
 Inputs: The typed parameters provide the source values, user context, or UI controls described above.
-Dependencies: The project types and helpers referenced by this function in ui/src/shared/sync-demo.ts.
+Dependencies: The project types and helpers referenced by this function in ui/src/demo/sync-demo.ts.
 
-## `sync-demo.applySync` — ui/src/shared/sync-demo.ts
+## `sync-demo.applySync` — ui/src/demo/sync-demo.ts
 
 Use this method to apply only a retained demo plan by ID; arbitrary client plan payloads are never accepted.
 Inputs: The typed parameters provide the source values, user context, or UI controls described above.
-Dependencies: The project types and helpers referenced by this function in ui/src/shared/sync-demo.ts.
+Dependencies: The project types and helpers referenced by this function in ui/src/demo/sync-demo.ts.
 
 ## `displaySyncValue` — ui/src/features/sync/sync-format.ts
 

@@ -4,10 +4,10 @@ import { SYNC_FALLBACKS } from "../../src/sync/sync-config.ts";
 import { act, createElement } from "../../ui/node_modules/react/index.js";
 import { createRoot } from "../../ui/node_modules/react-dom/client.js";
 import { StoreProvider, useStore } from "../../ui/src/app/store.tsx";
+import { demoApi } from "../../ui/src/demo/demo-api.ts";
 import { Shelf } from "../../ui/src/features/shelf/Shelf.tsx";
 import { LibraryCards as Cards } from "../../ui/src/features/sync/LibraryCards.tsx";
 import { SyncScreen } from "../../ui/src/features/sync/Sync.tsx";
-import { demoApi } from "../../ui/src/shared/api.ts";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -91,11 +91,11 @@ describe("refresh buttons", () => {
         },
       }),
     });
-    expect(container.textContent).toContain("LoanNarrated by Loan Voiceaudiobook");
+    expect(container.textContent).toContain("LoanNarrated by Loan VoiceAudiobook");
     await click(button("Holds"));
-    expect(container.textContent).toContain("HoldNarrated by Hold Voiceaudiobook");
+    expect(container.textContent).toContain("HoldNarrated by Hold VoiceAudiobook");
     await click(button("Returned"));
-    expect(container.textContent).toContain("AudioNarrated by Actual Voiceaudiobook");
+    expect(container.textContent).toContain("AudioNarrated by Actual VoiceAudiobook");
     expect(container.textContent).toContain("Unknown");
   });
 

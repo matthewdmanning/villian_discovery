@@ -66,7 +66,7 @@ export function Panel({
 export function Advanced({ title, children }: { title: string; children: ReactNode }) {
   return (
     <details className="collapse collapse-arrow surface" open={options.showAdvanced}>
-      <summary className="collapse-title font-display text-lg font-semibold">{title}</summary>
+      <summary className="collapse-title disclosure-trigger font-display text-lg font-semibold">{title}</summary>
       <div className="collapse-content">{children}</div>
     </details>
   );
@@ -246,7 +246,7 @@ export function OrderedList(props: {
               className="btn btn-outline btn-sm rounded-full border-dashed"
               onClick={() => props.onAdd?.(it)}
             >
-              + {it}
+              + {props.render ? props.render(it) : it}
             </button>
           </li>
         ))}

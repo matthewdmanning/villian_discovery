@@ -2,6 +2,7 @@ import { Download, ListChecks, Rocket } from "lucide-react";
 import { useRef, useState } from "react";
 import { useStore } from "../../app/store.tsx";
 import type { BookResult, ResultStatus } from "../../shared/api.ts";
+import { FormatIcon } from "../../shared/FormatIcon.tsx";
 import { screen } from "../../shared/spec.ts";
 import { ConfirmRun, dash, Empty, Panel, Screen, StatusBadge, sz } from "../../shared/ui.tsx";
 import { useRun } from "../../shared/use-run.ts";
@@ -160,7 +161,7 @@ export function Results() {
                       </td>
                       <td className="font-semibold">{dash(r.title ?? r.input)}</td>
                       <td>{dash(r.author)}</td>
-                      <td>{dash(r.mediaType)}</td>
+                      <td>{r.mediaType ? <FormatIcon type={r.mediaType} /> : "—"}</td>
                       <td>
                         <code className="font-mono text-sm">{dash(r.library)}</code>
                       </td>
@@ -184,10 +185,14 @@ export function Results() {
                     <StatusBadge status={r.status} />
                   </div>
                   <p className="text-sm opacity-70">
+                    {!r.message && r.mediaType && (
+                      <>
+                        <FormatIcon type={r.mediaType} /> ·{" "}
+                      </>
+                    )}
                     {r.message ??
                       [
                         r.cardName,
-                        r.mediaType,
                         r.loanDays && `${r.loanDays} days`,
                         r.estimatedWaitDays !== undefined && `${r.estimatedWaitDays}d wait`,
                       ]

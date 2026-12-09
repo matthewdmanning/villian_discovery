@@ -52,3 +52,5 @@ export const liveApi: LibraryApi = {
   getSyncSettings: () => call("GET", "sync/settings"),
   saveSyncSettings: (input) => call("PUT", "sync/settings", input),
 };
+
+export { liveApi as api };

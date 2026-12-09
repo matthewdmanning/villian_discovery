@@ -9,5 +9,14 @@ export const EDITION_FORMAT_LABELS = { ...FORMAT_LABELS, print: "Physical book" 
 
 /** Label a Libby media type id; an unknown type is shown as it is. */
 export function formatLabel(type: string): string {
-  return Object.hasOwn(FORMAT_LABELS, type) ? FORMAT_LABELS[type as keyof typeof FORMAT_LABELS] : type;
+  const key = type.toLowerCase();
+  return Object.hasOwn(EDITION_FORMAT_LABELS, key)
+    ? EDITION_FORMAT_LABELS[key as keyof typeof EDITION_FORMAT_LABELS]
+    : type;
+}
+
+/** Compact format symbols also work in native select options. */
+export const FORMAT_ICONS: Record<string, string> = { ebook: "📖", audiobook: "🎧", magazine: "📰" };
+export function formatIcon(type: string): string {
+  return FORMAT_ICONS[type.toLowerCase()] ?? formatLabel(type);
 }

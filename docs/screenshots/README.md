@@ -1,6 +1,6 @@
 # UI screenshots
 
-Demo data (`npm run dev --prefix ui`), 2× scale. Desktop 1280×900; phone 390×844. Shelf's populated states use sample data the script injects; the demo has no Libby shelf.
+Demo data (`npm run dev --prefix ui -- --mode demo`), 2× scale. Desktop 1280×900; phone 390×844. Shelf's populated states use sample data the script injects; the demo has no Libby shelf.
 
 To regenerate, start the UI dev server, then run `node scripts/ui-screenshots.mjs` from the repository root. It accepts the same `BROWSER_EXECUTABLE_PATH` and `BROWSER_CHANNEL` options as `npm run test:ui` and replaces this folder's PNGs.
 

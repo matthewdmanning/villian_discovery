@@ -5,7 +5,9 @@ import type { BookRequest } from "../../../../src/borrow/input.ts";
 import { mediaNarrators } from "../../../../src/borrow/matcher.ts";
 import { useStore } from "../../app/store.tsx";
 import type { Match } from "../../shared/api.ts";
-import { FORMAT_LABELS, formatLabel } from "../../shared/format.ts";
+import { FormatIcon } from "../../shared/FormatIcon.tsx";
+import { formatIcon, formatLabel } from "../../shared/format.ts";
+import { usePreview } from "../../shared/Preview.tsx";
 import { screen } from "../../shared/spec.ts";
 import { dash, Empty, Panel, Screen } from "../../shared/ui.tsx";
 import { errorMessage, useResource } from "../../shared/use-resource.ts";
@@ -52,7 +54,9 @@ function Avail({ m }: { m: Match }) {
   return m.media.isAvailable === true ? (
     <span className="badge badge-success badge-sm font-semibold">Available</span>
   ) : (
-    <span className="badge badge-ghost badge-sm">{m.media.isAvailable === false ? "Waitlist" : "Unknown"}</span>
+    <span className={`badge badge-sm ${m.media.isAvailable === false ? "badge-warning" : "badge-ghost"}`}>
+      {m.media.isAvailable === false ? "Waitlist" : "Unknown"}
+    </span>
   );
 }
 
@@ -210,21 +214,15 @@ function IsbnSuggestions({ suggestions }: { suggestions: BookRecord[] }) {
   );
 }
 
-const PREVIEW_ISBNS = 3;
-
-/** An Open Library work can list dozens of ISBNs; show a short preview and reveal the rest on request. */
+/** An Open Library work can list dozens of ISBNs; show the first and reveal the rest with the shared preview control. */
 function SuggestionIsbns({ isbns }: { isbns: string[] }) {
-  const preview = <p className="text-sm">ISBNs: {isbns.slice(0, PREVIEW_ISBNS).join(", ")}</p>;
-  if (isbns.length <= PREVIEW_ISBNS) return preview;
+  const preview = usePreview(isbns, "ISBNs");
   return (
     <>
-      {preview}
-      <details className="text-sm">
-        <summary className="cursor-pointer rounded-field focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-          Show all {isbns.length} ISBNs
-        </summary>
-        <p className="break-words">{isbns.join(", ")}</p>
-      </details>
+      <p id={preview.id} className="text-sm break-words">
+        {isbns.length === 1 ? "ISBN" : "ISBNs"}: {preview.visible.join(", ")}
+      </p>
+      {preview.control}
     </>
   );
 }
@@ -279,8 +277,8 @@ function CatalogResults({ matches }: { matches: Match[] }) {
           >
             <option value="">All formats</option>
             {formats.map((type) => (
-              <option key={type} value={type}>
-                {formatLabel(type)}
+              <option key={type} value={type} aria-label={formatLabel(type)}>
+                {formatIcon(type)} {formatLabel(type)}
               </option>
             ))}
           </select>
@@ -309,7 +307,11 @@ function CatalogResults({ matches }: { matches: Match[] }) {
         {visibleGroups.map((group) => (
           <li key={group.key}>
             <details className="group">
-              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-field py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+              <summary className="disclosure-trigger flex items-center gap-3 py-4">
+                <ChevronDown
+                  aria-hidden="true"
+                  className="size-4 shrink-0 transition-transform group-open:rotate-180"
+                />
                 <span className="min-w-0 flex-1">
                   <span className="block font-display text-lg font-semibold">{group.title}</span>
                   <span className="block text-sm opacity-75">{group.author ?? "Unknown author"}</span>
@@ -317,52 +319,8 @@ function CatalogResults({ matches }: { matches: Match[] }) {
                 <span className="text-sm">
                   {group.matches.length} {group.matches.length === 1 ? "option" : "options"}
                 </span>
-                <ChevronDown
-                  aria-hidden="true"
-                  className="size-5 shrink-0 transition-transform group-open:rotate-180"
-                />
               </summary>
-              <ul className="space-y-2 pb-4">
-                {group.matches.map((m) => {
-                  const type = m.media.type?.id?.toLowerCase();
-                  const narrators = type === "audiobook" ? mediaNarrators(m.media) : [];
-                  const format =
-                    type === "ebook" || type === "audiobook"
-                      ? FORMAT_LABELS[type]
-                      : (m.media.type?.name ?? m.media.type?.id ?? "Unknown format");
-                  const color =
-                    type === "ebook"
-                      ? "border-format-ebook bg-format-ebook/15"
-                      : type === "audiobook"
-                        ? "border-format-audiobook bg-format-audiobook/15"
-                        : "border-base-300 bg-base-200";
-                  return (
-                    <li key={`${m.card.cardId}-${m.media.id}`} className={`rounded-field border-s-4 p-3 ${color}`}>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="font-semibold">
-                          {format} · {m.card.cardName ?? m.card.library?.name ?? m.card.advantageKey}
-                        </p>
-                        <Avail m={m} />
-                      </div>
-                      {narrators.length > 0 && <p className="text-sm opacity-75">Narrated by {narrators.join(", ")}</p>}
-                      <div className="flex flex-wrap items-center gap-x-3">
-                        <Metric label="Available / total copies" value={copies(m)}>
-                          <BookCopy aria-hidden="true" className="size-4" />
-                        </Metric>
-                        <Metric label="Holds" value={String(dash(m.media.holdsCount))}>
-                          <Users aria-hidden="true" className="size-4" />
-                        </Metric>
-                        <Metric label="Estimated wait" value={waitD(m)}>
-                          <Clock aria-hidden="true" className="size-4" />
-                        </Metric>
-                      </div>
-                      {m.card.cardName && (
-                        <p className="text-sm opacity-70">{m.card.library?.name ?? m.card.advantageKey}</p>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+              <CatalogOptions matches={group.matches} />
             </details>
           </li>
         ))}
@@ -370,5 +328,50 @@ function CatalogResults({ matches }: { matches: Match[] }) {
     </Panel>
   ) : (
     <Empty icon={<Search className="size-7" />} title="No match" />
+  );
+}
+
+export function CatalogOptions({ matches }: { matches: Match[] }) {
+  const preview = usePreview(matches, "options");
+  return (
+    <div className="pb-4">
+      <ul id={preview.id} className="space-y-2">
+        {preview.visible.map((m) => {
+          const type = m.media.type?.id?.toLowerCase();
+          const narrators = type === "audiobook" ? mediaNarrators(m.media) : [];
+          const format = type ?? m.media.type?.name ?? "Unknown format";
+          const color =
+            m.media.isAvailable === true
+              ? "border-success bg-success/15"
+              : m.media.isAvailable === false
+                ? "border-warning bg-warning/15"
+                : "border-base-300 bg-base-200";
+          return (
+            <li key={`${m.card.cardId}-${m.media.id}`} className={`rounded-field border-s-4 p-3 ${color}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold">
+                  <FormatIcon type={format} /> · {m.card.cardName ?? m.card.library?.name ?? m.card.advantageKey}
+                </p>
+                <Avail m={m} />
+              </div>
+              {narrators.length > 0 && <p className="text-sm opacity-75">Narrated by {narrators.join(", ")}</p>}
+              <div className="flex flex-wrap items-center gap-x-3">
+                <Metric label="Available / total copies" value={copies(m)}>
+                  <BookCopy aria-hidden="true" className="size-4" />
+                </Metric>
+                <Metric label="Holds" value={String(dash(m.media.holdsCount))}>
+                  <Users aria-hidden="true" className="size-4" />
+                </Metric>
+                <Metric label="Estimated wait" value={waitD(m)}>
+                  <Clock aria-hidden="true" className="size-4" />
+                </Metric>
+              </div>
+              {m.card.cardName && <p className="text-sm opacity-70">{m.card.library?.name ?? m.card.advantageKey}</p>}
+            </li>
+          );
+        })}
+      </ul>
+      {preview.control}
+    </div>
   );
 }

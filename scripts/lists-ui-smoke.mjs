@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
-// Phone-width checks for tag filtering on the Search screen. Run against `npm run dev --prefix ui`.
+// Phone-width checks for tag filtering on the Search screen. Run against `npm run dev --prefix ui -- --mode demo`.
 const browser = await chromium.launch({
   ...(process.env.BROWSER_EXECUTABLE_PATH
     ? { executablePath: process.env.BROWSER_EXECUTABLE_PATH }
