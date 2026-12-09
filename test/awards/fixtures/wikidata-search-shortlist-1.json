@@ -1,0 +1,86 @@
+{
+  "head": {
+    "vars": ["award", "awardLabel"]
+  },
+  "results": {
+    "bindings": [
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q124119999"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Not the Booker Prize"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q1191419"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Russian Booker Prize"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q160082"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Booker Prize"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q2052291"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "International Booker Prize"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q245643"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "The Best of the Booker"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q16702679"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Student Booker prize"
+        }
+      },
+      {
+        "award": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q17016998"
+        },
+        "awardLabel": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Natural World Book Prize"
+        }
+      }
+    ]
+  }
+}
