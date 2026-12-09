@@ -51,7 +51,9 @@ function Avail({ m }: { m: Match }) {
   return m.media.isAvailable === true ? (
     <span className="badge badge-success badge-sm font-semibold">Available</span>
   ) : (
-    <span className="badge badge-ghost badge-sm">{m.media.isAvailable === false ? "Waitlist" : "Unknown"}</span>
+    <span className={`badge badge-sm ${m.media.isAvailable === false ? "badge-warning" : "badge-ghost"}`}>
+      {m.media.isAvailable === false ? "Waitlist" : "Unknown"}
+    </span>
   );
 }
 
