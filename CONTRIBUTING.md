@@ -41,7 +41,7 @@ For user-facing behavior, prepare the local app or extension before handing it o
 
 ### Review and merge
 
-1. Before publishing the PR candidate, run `npm run ci` and build each affected frontend with `npm run build --prefix ui` or `npm run build --prefix extension`.
+1. Before publishing the PR candidate, run `npm run ci`; it builds the library, UI, and extension.
 2. When asked to open a PR, target `main` and use the [PR template](.github/pull_request_template.md). Link the issues it addresses and reuse the test results and relevant screenshots from the local handoff. Use the connected GitHub integration for PR operations.
 3. Have a different model review the PR diff against the linked issues' acceptance criteria. Use the GPT-6-sol reviewer when it did not implement the change. Address findings on the same branch and rerun checks affected by the fixes.
 4. Test-drive the affected flow again if review changes a user journey, permissions, or saved data behavior. For smaller fixes, repeat the relevant check and record the result in the PR. Squash-merge once review is resolved, required GitHub checks pass, and the merge is authorized.
