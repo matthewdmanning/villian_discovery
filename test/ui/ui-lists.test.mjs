@@ -70,7 +70,7 @@ it("shows library counts, wait and the right Libby actions", async () => {
   expect(html).toContain("7 days");
   expect(html).toContain("Borrow at First in Libby");
   expect(html).not.toContain("Place hold at second in Libby");
-  expect(html).toContain("Show 2 more libraries");
+  expect(html).toContain("More libraries (2 additional)");
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const container = document.createElement("div");
   const root = createRoot(container);

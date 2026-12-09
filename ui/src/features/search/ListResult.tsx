@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { ListLibraryAvailability } from "../../../../src/libby/libby-list-availability.ts";
 import type { ListItem } from "../../../../src/libby/libby-lists.ts";
 import type { LibbyTag } from "../../../../src/libby/libby-tags-cache.ts";
+import { usePreview } from "../../shared/Preview.tsx";
 import { libbyTitleUrl, listLibraryDetails } from "./list-results.ts";
 
 export function LibraryRows({
@@ -14,7 +15,14 @@ export function LibraryRows({
   titleId: string;
   demo: boolean;
 }) {
-  const [showAll, setShowAll] = useState(false);
+  const ordered = [...rows].sort((a, b) => {
+    const rank = (row: ListLibraryAvailability) => {
+      const { action, notOwned } = listLibraryDetails(row);
+      return action === "Borrow" ? 0 : action === "Place hold" ? 1 : notOwned ? 3 : 2;
+    };
+    return rank(a) - rank(b);
+  });
+  const preview = usePreview(ordered, "libraries");
   if (!rows.length) return <p className="py-2 text-sm">No library cards found.</p>;
   return (
     <div>
@@ -33,8 +41,8 @@ export function LibraryRows({
               <th>Checkout</th>
             </tr>
           </thead>
-          <tbody>
-            {(showAll ? rows : rows.slice(0, 1)).map(({ card, status, media }) => {
+          <tbody id={preview.id}>
+            {preview.visible.map(({ card, status, media }) => {
               const { checkedOut, total, notOwned, action } = listLibraryDetails({
                 card,
                 status,
@@ -89,16 +97,7 @@ export function LibraryRows({
           </tbody>
         </table>
       </div>
-      {rows.length > 1 && (
-        <button
-          type="button"
-          className="link min-h-11 text-sm font-semibold"
-          aria-expanded={showAll}
-          onClick={() => setShowAll(!showAll)}
-        >
-          {showAll ? "Show fewer libraries" : `Show ${rows.length - 1} more libraries`}
-        </button>
-      )}
+      {preview.control}
     </div>
   );
 }

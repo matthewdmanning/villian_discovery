@@ -27,7 +27,7 @@ Never mock a third-party API or endpoint that does not have authoritative source
 
 ## UI Presentation
 
-- Represent ebook, audiobook, and magazine formats with icons throughout the UI; provide accessible names for each icon. Use borders or shading tied directly to visible status labels, and show one complete preview row in expanded data lists with an accessible option to reveal the rest.
+- Represent ebook, audiobook, and magazine formats with icons throughout the UI; provide accessible names for each icon. Native select options must include readable format names because they cannot reliably render SVG icons. Use borders or shading tied directly to visible status labels, and show one complete preview row in expanded data lists with an accessible option to reveal the rest.
 
 ## Code Style and Tests
 

@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
-import { Children, createContext, Fragment, type ReactNode, useContext, useState } from "react";
+import { Children, createContext, Fragment, type ReactNode, useContext } from "react";
+import { usePreview } from "./Preview.tsx";
 import type { BookSummary, StatusKey } from "./sync-books.ts";
 
 const STATUSES = {
@@ -131,8 +132,8 @@ export function BookLine({
   action?: ReactNode;
 }) {
   const columns = useContext(ColumnsContext);
-  const [showAll, setShowAll] = useState(false);
-  const detailRows = Children.toArray(details);
+  const detailRows = Children.toArray(details).filter((row) => row !== "");
+  const preview = usePreview(detailRows, "details");
   const fields = [
     columns.progress && (
       <span
@@ -201,17 +202,8 @@ export function BookLine({
           {cells}
         </summary>
         <div className="pb-4 ps-6 text-sm">
-          <ul>{showAll ? detailRows : detailRows.slice(0, 1)}</ul>
-          {detailRows.length > 1 && (
-            <button
-              type="button"
-              className="link min-h-11 font-semibold"
-              aria-expanded={showAll}
-              onClick={() => setShowAll(!showAll)}
-            >
-              {showAll ? "Show fewer details" : `Show ${detailRows.length - 1} more details`}
-            </button>
-          )}
+          <ul id={preview.id}>{preview.visible}</ul>
+          {preview.control}
         </div>
       </details>
       {action}

@@ -61,6 +61,7 @@ export function Books() {
     choices: readonly string[],
     onChange: (v: string | undefined) => void,
     label: string,
+    renderChoice: (choice: string) => string = (choice) => choice,
   ) => (
     <select
       aria-label={label}
@@ -70,8 +71,8 @@ export function Books() {
     >
       <option value="">{label}</option>
       {choices.map((c) => (
-        <option key={c} value={c} aria-label={label === "format" ? formatLabel(c) : undefined}>
-          {label === "format" ? formatIcon(c) : c}
+        <option key={c} value={c}>
+          {renderChoice(c)}
         </option>
       ))}
     </select>
@@ -82,6 +83,7 @@ export function Books() {
       MEDIA,
       (v) => edit(index, { mediaTypes: v ? [MediaTypeSchema.parse(v)] : undefined }),
       "format",
+      (type) => `${formatIcon(type)} ${formatLabel(type)}`,
     ),
     action: cellSelect(
       b.action,

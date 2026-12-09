@@ -1,6 +1,6 @@
 import { editionIsbn } from "../../../../src/sync/sync-editions.ts";
 import type { SyncOperation } from "../../../../src/sync/sync-plan.ts";
-import { DAY_MS, EDITION_FORMAT_LABELS, formatIcon } from "../../shared/format.ts";
+import { DAY_MS, EDITION_FORMAT_LABELS } from "../../shared/format.ts";
 import { hasValue } from "../../shared/sync-books.ts";
 
 export const SYNC_FIELD_LABELS: Record<string, string> = {
@@ -51,21 +51,18 @@ export function hasExactIsbnMatch(book: IsbnSource, candidates: IsbnSource[]): b
 }
 
 /** Use this function to label a match-picker edition with its title, format, and any author and ISBN. */
-export function formatEdition(
-  edition: {
-    title: string;
-    subtitle?: string | undefined;
-    author?: string | undefined;
-    isbn?: string | undefined;
-    format?: keyof typeof EDITION_FORMAT_LABELS | undefined;
-  },
-  icons = false,
-): string {
+export function formatEdition(edition: {
+  title: string;
+  subtitle?: string | undefined;
+  author?: string | undefined;
+  isbn?: string | undefined;
+  format?: keyof typeof EDITION_FORMAT_LABELS | undefined;
+}): string {
   return [
     edition.title,
     edition.subtitle,
     edition.author && `by ${edition.author}`,
-    edition.format ? (icons ? formatIcon(edition.format) : EDITION_FORMAT_LABELS[edition.format]) : "Format unknown",
+    edition.format ? EDITION_FORMAT_LABELS[edition.format] : "Format unknown",
     edition.isbn && `ISBN ${edition.isbn}`,
   ]
     .filter(Boolean)

@@ -4,7 +4,9 @@ import type { BookRequest } from "../../../../src/borrow/input.ts";
 import { mediaNarrators } from "../../../../src/borrow/matcher.ts";
 import { useStore } from "../../app/store.tsx";
 import type { Match } from "../../shared/api.ts";
+import { FormatIcon } from "../../shared/FormatIcon.tsx";
 import { formatIcon, formatLabel } from "../../shared/format.ts";
+import { usePreview } from "../../shared/Preview.tsx";
 import { screen } from "../../shared/spec.ts";
 import { dash, Empty, Panel, Screen } from "../../shared/ui.tsx";
 import { errorMessage, useResource } from "../../shared/use-resource.ts";
@@ -198,7 +200,7 @@ function CatalogResults({ matches }: { matches: Match[] }) {
             <option value="">All formats</option>
             {formats.map((type) => (
               <option key={type} value={type} aria-label={formatLabel(type)}>
-                {formatIcon(type)}
+                {formatIcon(type)} {formatLabel(type)}
               </option>
             ))}
           </select>
@@ -251,12 +253,12 @@ function CatalogResults({ matches }: { matches: Match[] }) {
   );
 }
 
-function CatalogOptions({ matches }: { matches: Match[] }) {
-  const [showAll, setShowAll] = useState(false);
+export function CatalogOptions({ matches }: { matches: Match[] }) {
+  const preview = usePreview(matches, "options");
   return (
     <div className="pb-4">
-      <ul className="space-y-2">
-        {(showAll ? matches : matches.slice(0, 1)).map((m) => {
+      <ul id={preview.id} className="space-y-2">
+        {preview.visible.map((m) => {
           const type = m.media.type?.id?.toLowerCase();
           const narrators = type === "audiobook" ? mediaNarrators(m.media) : [];
           const format = type ?? m.media.type?.name ?? "Unknown format";
@@ -270,10 +272,7 @@ function CatalogOptions({ matches }: { matches: Match[] }) {
             <li key={`${m.card.cardId}-${m.media.id}`} className={`rounded-field border-s-4 p-3 ${color}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-semibold">
-                  <span role="img" aria-label={formatLabel(format)} title={formatLabel(format)}>
-                    {formatIcon(format)}
-                  </span>{" "}
-                  · {m.card.cardName ?? m.card.library?.name ?? m.card.advantageKey}
+                  <FormatIcon type={format} /> · {m.card.cardName ?? m.card.library?.name ?? m.card.advantageKey}
                 </p>
                 <Avail m={m} />
               </div>
@@ -294,16 +293,7 @@ function CatalogOptions({ matches }: { matches: Match[] }) {
           );
         })}
       </ul>
-      {matches.length > 1 && (
-        <button
-          type="button"
-          className="link min-h-11 text-sm font-semibold"
-          aria-expanded={showAll}
-          onClick={() => setShowAll(!showAll)}
-        >
-          {showAll ? "Show fewer options" : `Show ${matches.length - 1} more options`}
-        </button>
-      )}
+      {preview.control}
     </div>
   );
 }

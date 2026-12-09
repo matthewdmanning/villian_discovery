@@ -1,7 +1,7 @@
 import { libbyIdOf } from "../../../../src/reviews/review-io.ts";
 import type { BookSnapshot } from "../../../../src/sync/sync.ts";
 import type { SyncOperation, SyncPlan, SyncPreviewOptions } from "../../../../src/sync/sync-plan.ts";
-import { EDITION_FORMAT_LABELS, formatIcon } from "../../shared/format.ts";
+import { EDITION_FORMAT_LABELS } from "../../shared/format.ts";
 import { type BookSummary, LINE_FIELDS, type StatusKey, summarizeBooks, toStatusKey } from "../../shared/sync-books.ts";
 import { hasExactIsbnMatch, loanTimeLeft } from "./sync-format.ts";
 
@@ -60,9 +60,9 @@ export function matchPickerBookIds(plan: SyncPlan): string[] {
 }
 
 /** Use this function to label a Libby book in the match picker with its author, format and ISBN. */
-export function matchHeading(book: Pick<BookSnapshot, "title" | "author" | "format" | "isbn">, icons = false): string {
+export function matchHeading(book: Pick<BookSnapshot, "title" | "author" | "format" | "isbn">): string {
   return `Match ${book.title} by ${book.author ?? "Unknown author"}${
-    book.format ? ` · ${icons ? formatIcon(book.format) : EDITION_FORMAT_LABELS[book.format]}` : ""
+    book.format ? ` · ${EDITION_FORMAT_LABELS[book.format]}` : ""
   }${book.isbn ? ` · ISBN ${book.isbn}` : ""}`;
 }
 

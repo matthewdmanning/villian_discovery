@@ -2,6 +2,7 @@ import { BookOpen, RefreshCw } from "lucide-react";
 import { useCallback, useState } from "react";
 import { useStore } from "../../app/store.tsx";
 import type { ShelfData, ShelfEntry, ShelfTab } from "../../shared/api.ts";
+import { FormatIcon } from "../../shared/FormatIcon.tsx";
 import { Empty, Panel, RefreshButton, Screen } from "../../shared/ui.tsx";
 import { useResource } from "../../shared/use-resource.ts";
 
@@ -38,7 +39,11 @@ function ShelfRows({ items, kind }: { items: ShelfEntry[]; kind: "checkedOut" | 
           </div>
           <div className="flex shrink-0 gap-3 text-sm opacity-70">
             {(item.cardName ?? item.cardId) && <span>{item.cardName ?? item.cardId}</span>}
-            {item.mediaType && <span>{item.mediaType}</span>}
+            {item.mediaType && (
+              <span>
+                <FormatIcon type={item.mediaType} />
+              </span>
+            )}
             {item.holdListPosition !== undefined && <span>#{item.holdListPosition} in line</span>}
           </div>
         </li>
