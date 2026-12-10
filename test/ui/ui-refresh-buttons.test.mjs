@@ -69,6 +69,39 @@ const plain = (el) => ({
   describedBy: el.getAttribute("aria-describedby"),
 });
 
+describe("shelf loading", () => {
+  it("asks for details of only the returned titles on screen", async () => {
+    const items = Array.from({ length: 25 }, (_, index) => ({ id: `${index}`, title: `Book ${index}` }));
+    const shelfTitles = vi.fn(async (ids) =>
+      Object.fromEntries(ids.map((id) => [id, { mediaType: "audiobook", narrators: ["Actual Voice"] }])),
+    );
+    await mount(Shelf, { shelfSection: async () => ({ status: "available", items }), shelfTitles });
+
+    await click(button("Returned"));
+    await flush();
+
+    expect(shelfTitles.mock.calls).toEqual([[items.slice(0, 20).map((item) => item.id)]]);
+    expect(container.textContent).toContain("Narrated by Actual Voice");
+  });
+
+  it("shows a tab's earlier rows while it loads again", async () => {
+    const reload = deferred();
+    const loan = { status: "available", items: [{ id: "loan", title: "Kept Loan" }] };
+    const shelfSection = vi
+      .fn()
+      .mockResolvedValueOnce(loan)
+      .mockResolvedValueOnce({ status: "available", items: [] })
+      .mockReturnValueOnce(reload.promise);
+    await mount(Shelf, { shelfSection });
+
+    await click(button("Holds"));
+    await click(button("Checked out"));
+
+    expect(container.textContent).toContain("Kept Loan");
+    expect(container.textContent).toContain("Refreshing shelf…");
+  });
+});
+
 describe("refresh buttons", () => {
   it("shows verified format and narrator on every shelf tab while keeping rows without metadata", async () => {
     await mount(Shelf, {

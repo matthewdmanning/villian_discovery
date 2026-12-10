@@ -6,6 +6,7 @@ import type { LibbyClient } from "./libby-client.js";
 import {
   type CardInfo,
   METADATA_DEADLINE_MS,
+  type Metadata,
   resolveMetadata,
   type ShelfCatalog,
   withMetadata,
@@ -130,7 +131,8 @@ export async function listShelfSection(
   logger: Pick<Logger, "warn"> = silentLogger,
 ): Promise<ShelfTab> {
   const state = await client.sync();
-  if (section === "returned") return returnedTab(client, state.loans, catalog);
+  // Returned history can be long, so its rows come back at once; `lookUpTitles` fills in the rows on screen.
+  if (section === "returned") return returnedTab(client, state.loans);
   const deadline = AbortSignal.timeout(METADATA_DEADLINE_MS);
   const cards = new Map(
     (state.cards ?? []).map((card) => [
@@ -146,6 +148,18 @@ export async function listShelfSection(
     catalog,
     logger,
   );
+}
+
+/** Use this function to find the format and narrators of returned titles by title ID. */
+export async function lookUpTitles(
+  titleIds: readonly string[],
+  catalog: ShelfCatalog,
+): Promise<Record<string, Metadata>> {
+  const deadline = AbortSignal.timeout(METADATA_DEADLINE_MS);
+  const found = await mapLimit(titleIds, LOOKUP_CONCURRENCY, async (id) => {
+    return [id, await resolveMetadata(id, { narrators: [] }, undefined, catalog, deadline)] as const;
+  });
+  return Object.fromEntries(found);
 }
 
 /** Read Libby's current loans and holds, and returned titles (see `readReturnedRows`). */

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { listShelf, type ShelfTab } from "../../src/libby/libby-shelf.js";
+import { listShelf, listShelfSection, lookUpTitles, type ShelfTab } from "../../src/libby/libby-shelf.js";
+import { createTitleCache, type ShelfCatalog } from "../../src/libby/shelf-metadata.js";
+import type { JsonObjectFile } from "../../src/shared/json-file.js";
 import { returnedClient } from "../fixtures.js";
 
 /** Use this function to read available shelf rows in assertions without weakening the unavailable-state contract. */
@@ -358,5 +360,68 @@ describe("listShelf", () => {
     } finally {
       timeout.mockRestore();
     }
+  });
+});
+
+/** Our own store contract, kept in memory. */
+function memoryFile(): JsonObjectFile {
+  let saved = "{}";
+  return {
+    read: async () => JSON.parse(saved),
+    write: async (next) => {
+      saved = JSON.stringify(next);
+    },
+  };
+}
+
+/** A `ShelfCatalog` that knows every title as an ebook and records what it was asked. */
+function ebookCatalog(asked: string[]): ShelfCatalog {
+  const read = async (id: string) => {
+    asked.push(id);
+    return { id, title: id, type: { id: "ebook" } };
+  };
+  return { getMedia: read, getLibraryMedia: (_library, id) => read(id) };
+}
+
+describe("returned section", () => {
+  it("returns rows without asking the catalog", async () => {
+    const asked: string[] = [];
+    const tab = await listShelfSection(
+      { sync: async () => ({ loans: [] }), ...returnedClient([{ titleId: "1", title: "One" }]) } as never,
+      "returned",
+      ebookCatalog(asked),
+    );
+
+    expect(tab).toEqual({ status: "available", items: [{ id: "1", title: "One" }] });
+    expect(asked).toEqual([]);
+  });
+});
+
+describe("title cache", () => {
+  it("asks the catalog once for a title, also after a restart", async () => {
+    const asked: string[] = [];
+    const file = memoryFile();
+    const quiet = { warn: () => {} };
+    await lookUpTitles(["7"], createTitleCache(ebookCatalog(asked), file, quiet));
+
+    const again = await lookUpTitles(["7"], createTitleCache(ebookCatalog(asked), file, quiet));
+
+    expect(again).toEqual({ "7": { mediaType: "ebook", narrators: [] } });
+    expect(asked).toEqual(["7"]);
+  });
+
+  it("tries a failed lookup again", async () => {
+    const asked: string[] = [];
+    const down: ShelfCatalog = {
+      getMedia: async () => Promise.reject(new Error("catalog down")),
+      getLibraryMedia: async () => Promise.reject(new Error("catalog down")),
+    };
+    const file = memoryFile();
+    const quiet = { warn: () => {} };
+    await lookUpTitles(["7"], createTitleCache(down, file, quiet));
+
+    await lookUpTitles(["7"], createTitleCache(ebookCatalog(asked), file, quiet));
+
+    expect(asked).toEqual(["7"]);
   });
 });

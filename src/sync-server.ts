@@ -29,8 +29,9 @@ import { type ConfigInput, configFromEnv, mergeConfig, parseConfig } from "./lib
 import { LibbyClient } from "./libby/libby-client.js";
 import { createCardCache, listLibraryAvailability } from "./libby/libby-list-availability.js";
 import { readLists, readPastCheckouts } from "./libby/libby-lists.js";
-import { listShelf, listShelfSection } from "./libby/libby-shelf.js";
+import { listShelf, listShelfSection, lookUpTitles } from "./libby/libby-shelf.js";
 import { createQueryCooldown, withCooldown } from "./libby/query-cooldown.js";
+import { createTitleCache } from "./libby/shelf-metadata.js";
 import { ThunderClient } from "./libby/thunder-client.js";
 import { parseTimelineImportInput } from "./libby/timeline-import.js";
 import { createTimelineFileCache, type TimelineCache, timelineAccountScope } from "./libby/timeline-store.js";
@@ -38,6 +39,7 @@ import { createReviewFileStore } from "./reviews/review-file-store.js";
 import { createReviewRoutes } from "./reviews/review-routes.js";
 import { ProviderError } from "./shared/errors.js";
 import { createNodeGatewayFetch } from "./shared/gateway/node-gateway.js";
+import { createJsonObjectFile } from "./shared/json-file.js";
 import { createLogger } from "./shared/logger.js";
 import { disconnectedAdapter, fableAdapter, libbyAdapter } from "./sync/sync-adapters.js";
 import { resolveSyncSettings } from "./sync/sync-config.js";
@@ -92,6 +94,11 @@ const publicCatalog = new ThunderClient({
   retries: 0,
   ...(config.http.thunderBaseUrl ? { baseUrl: config.http.thunderBaseUrl } : {}),
 });
+const shelfCatalog = createTitleCache(
+  publicCatalog,
+  createJsonObjectFile(join(dirname(config.auth.tokenFile), "shelf-titles.json"), "Invalid Shelf title cache"),
+  logger,
+);
 const SETTINGS_FILE = join(dirname(config.auth.tokenFile), "sync-settings.json");
 const reviews = createReviewFileStore(join(dirname(config.auth.tokenFile), "reviews.json"));
 const history = createShelfHistoryFileStore(join(dirname(config.auth.tokenFile), "pending-shelf-history.json"));
@@ -283,10 +290,16 @@ export const apiRoutes: Record<string, Handler> = {
     return { ok: true };
   },
   "GET /api/cards": async () => (await (await libby()).sync()).cards ?? [],
-  "GET /api/shelf": async () => listShelf(await shelfClient(), publicCatalog, logger),
-  "GET /api/shelf/checkedOut": async () => listShelfSection(await shelfClient(), "checkedOut", publicCatalog, logger),
-  "GET /api/shelf/holds": async () => listShelfSection(await shelfClient(), "holds", publicCatalog, logger),
-  "GET /api/shelf/returned": async () => listShelfSection(await shelfClient(), "returned", publicCatalog, logger),
+  "GET /api/shelf": async () => listShelf(await shelfClient(), shelfCatalog, logger),
+  "GET /api/shelf/checkedOut": async () => listShelfSection(await shelfClient(), "checkedOut", shelfCatalog, logger),
+  "GET /api/shelf/holds": async () => listShelfSection(await shelfClient(), "holds", shelfCatalog, logger),
+  "GET /api/shelf/returned": async () => listShelfSection(await shelfClient(), "returned", shelfCatalog, logger),
+  "POST /api/shelf/titles": async (input) => {
+    const ids = (input as { ids?: unknown } | null)?.ids;
+    if (!Array.isArray(ids) || ids.length > 40 || !ids.every((id) => typeof id === "string" && id))
+      throw new Error("Send up to 40 title IDs.");
+    return lookUpTitles(ids, shelfCatalog);
+  },
   // Direct import path for a Libby share URL ({ url }) or exported JSON ({ timeline }),
   // matching LibbyToNotion/Booklife/probe-books.mjs when browser UI automation is unavailable.
   "POST /api/timeline/import": async (input) => {
@@ -357,6 +370,7 @@ const routes = withCooldown(
       "GET /api/shelf/checkedOut",
       "GET /api/shelf/holds",
       "GET /api/shelf/returned",
+      "POST /api/shelf/titles",
       "GET /api/lists",
       "GET /api/past-checkouts",
       "POST /api/lists/availability",
