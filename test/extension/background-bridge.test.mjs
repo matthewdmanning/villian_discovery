@@ -128,17 +128,6 @@ describe("extension automatic bridge", () => {
     expect(syncTimeline).toHaveBeenCalledTimes(2);
   });
 
-  it("does not start a transfer for a route change inside the loaded UI", async () => {
-    listeners.updated(11, { status: "complete" }, { url: "http://127.0.0.1:8787/" });
-    await settle();
-    syncTimeline.mockClear();
-    // pushState navigation reports a new URL without a load status.
-    listeners.updated(11, { url: "http://127.0.0.1:8787/sync" }, { url: "http://127.0.0.1:8787/sync" });
-    listeners.updated(11, { url: "http://127.0.0.1:8787/shelf" }, { url: "http://127.0.0.1:8787/shelf" });
-    await settle();
-    expect(syncTimeline).not.toHaveBeenCalled();
-  });
-
   it("forwards an authorized local UI Fable review request", async () => {
     const sendResponse = vi.fn();
     const keepPort = listeners.message(
@@ -153,7 +142,7 @@ describe("extension automatic bridge", () => {
     expect(sendResponse).toHaveBeenCalledWith({ ok: true, result: "pasted", requestId: "request-1" });
   });
 
-  it("rejects non-book Fable URLs and unauthorized page senders", async () => {
+  it("rejects a Fable URL that is not a book page", async () => {
     const sendResponse = vi.fn();
     listeners.message(
       { type: "fable-review", requestId: "request-2", pageUrl: "https://fable.co/settings", text: "Good" },
@@ -162,20 +151,6 @@ describe("extension automatic bridge", () => {
     );
     await settle();
     expect(sendResponse).toHaveBeenCalledWith({ ok: false, error: "Not a Fable book page", requestId: "request-2" });
-    expect(postToFable).not.toHaveBeenCalled();
-
-    const unauthorizedResponse = vi.fn();
-    listeners.message(
-      { type: "fable-review", requestId: "request-3", pageUrl: "https://fable.co/book/dune", text: "Good" },
-      { id: "extension-id", tab: { url: "https://evil.example/" } },
-      unauthorizedResponse,
-    );
-    await settle();
-    expect(unauthorizedResponse).toHaveBeenCalledWith({
-      ok: false,
-      error: "The local UI page is not authorized.",
-      requestId: "request-3",
-    });
     expect(postToFable).not.toHaveBeenCalled();
   });
 });

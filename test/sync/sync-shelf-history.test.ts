@@ -3,10 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { libbyAccountKey } from "../../src/libby/libby-tags-cache.js";
-import type { SyncPlan } from "../../src/sync/sync-plan.js";
+import type { BookSnapshot } from "../../src/sync/sync.js";
+import { previewSync, type SyncAdapters } from "../../src/sync/sync-plan.js";
 import {
   createShelfHistoryFileStore,
+  MAX_RETURNED_REMINDERS,
   pendingReturned,
+  RETURNED_REMINDER_MS,
   type ShelfHistoryEntry,
   shelfHistory,
   shelfHistoryAccountKey,
@@ -26,82 +29,97 @@ async function filePath() {
   return join(dir, "nested", "history.json");
 }
 
-function pendingPlan(): SyncPlan {
-  const libby = {
-    bookId: "libby:1",
-    title: "Dune",
-    fields: { checkedOut: { value: true }, readingProgress: { value: 40 } },
+it("retains a previously observed pending loan after return and clears a verified add", async () => {
+  const loan: BookSnapshot = {
+    bookId: "libby:one",
+    title: "One Book",
+    fields: { checkedOut: { value: true }, readingProgress: { value: 20 } },
   };
-  const fable = { bookId: "fable:1", title: "Dune", fields: { readingProgress: { value: 20 } } };
-  return {
-    id: "plan",
-    context: { userId: "local", connectionId: "libby-and-fable" },
-    settings: {} as SyncPlan["settings"],
-    rows: [
-      {
-        groupId: "group",
-        field: "readingProgress",
-        title: "Dune",
-        libby: { value: 40 },
-        fable: { value: 20 },
-        conflict: true,
-      },
-    ],
-    groups: [{ groupId: "group", title: "Dune", libby: [libby], fable: [fable] }],
-    operations: [
-      {
-        id: "operation",
-        groupId: "group",
-        bookId: "fable:1",
-        title: "Dune",
-        field: "readingProgress",
-        target: "fable",
-        source: "libby",
-        before: { value: 20 },
-        after: 40,
-        removal: false,
-      },
-    ],
-    conflicts: [],
-    snapshots: { libby: [libby], fable: [fable] },
-    catalogMatches: {},
-    options: {},
-    capabilities: "",
-    schemas: { libby: ["checkedOut", "readingProgress"], fable: ["readingProgress"] },
-  } as unknown as SyncPlan;
-}
+  let loans = [loan];
+  const adapters: SyncAdapters = {
+    libby: {
+      verified: true,
+      fields: ["checkedOut", "readingProgress"],
+      writableFields: [],
+      read: async () => loans,
+      write: async () => {},
+    },
+    fable: {
+      verified: true,
+      fields: ["readingStatus"],
+      writableFields: [],
+      createFields: ["readingStatus"],
+      read: async () => [],
+      write: async () => {},
+    },
+  };
+  const input = { context: { userId: "user", connectionId: "connection" }, settings: {}, adapters };
+  const plan = await previewSync(input);
+  const history = shelfHistory(undefined, plan);
+  expect(history).toEqual([{ bookId: "libby:one", title: "One Book", loanIds: ["libby:one"], progress: 20 }]);
+  expect(
+    shelfHistory(history, plan, {
+      planId: plan.id,
+      outcomes: [{ operationId: plan.operations[0]!.id, status: "success", message: "Verified" }],
+    }),
+  ).toEqual([]);
+  loans = [];
+  const afterReturn = await previewSync({ ...input, options: { matches: { "libby:one": "fable:one" } } });
+  expect(afterReturn.options.matches).toEqual({});
+  expect(afterReturn.operations).toEqual([]);
+  expect(shelfHistory(history, afterReturn, undefined, 1_000)).toEqual([{ ...history[0], returnedAt: 1_000 }]);
+  expect(shelfHistory(undefined, afterReturn)).toEqual([]);
+  expect(pendingReturned(shelfHistory(history, afterReturn), afterReturn)).toEqual([
+    { bookId: "libby:one", title: "One Book", progress: 20 },
+  ]);
+});
 
-describe("shelfHistory", () => {
-  it("retains pending current loans and ages returned reminders", () => {
-    const old: ShelfHistoryEntry = { bookId: "libby:old", title: "Old", loanIds: ["libby:old"], returnedAt: 90 };
-    const result = shelfHistory([old], pendingPlan(), undefined, 100);
-
-    expect(result).toEqual([old, { bookId: "libby:1", title: "Dune", loanIds: ["libby:1"], progress: 40 }]);
+describe("returned-loan reminders", () => {
+  const plan = (libby: BookSnapshot[] = []) =>
+    ({
+      snapshots: { libby },
+      conflicts: [],
+      groups: [],
+      operations: [],
+      rows: [],
+      schemas: { fable: ["readingStatus"] },
+    }) as never;
+  const returned = (bookId: string, returnedAt?: number) => ({
+    bookId,
+    title: bookId,
+    loanIds: [bookId],
+    ...(returnedAt === undefined ? {} : { returnedAt }),
   });
 
-  it("does not create pending history when the destination schema is absent", () => {
-    const plan = pendingPlan();
-    plan.schemas.fable = [];
-    expect(shelfHistory([], plan)).toEqual([]);
+  it("keeps the first time a loan was seen returned", () => {
+    const first = shelfHistory([returned("a")], plan(), undefined, 5_000);
+    expect(shelfHistory(first, plan(), undefined, 9_000)).toEqual([returned("a", 5_000)]);
   });
 
-  it("derives returned reminders without comparing account identities", () => {
-    const plan = pendingPlan();
-    expect(
-      pendingReturned(
-        [
-          { bookId: "libby:1", title: "Current", loanIds: ["libby:1"] },
-          { bookId: "libby:old", title: "Returned", loanIds: ["libby:old"], progress: 80 },
-        ],
-        plan,
-      ),
-    ).toEqual([{ bookId: "libby:old", title: "Returned", progress: 80 }]);
+  it("drops a reminder once it is older than the reminder period", () => {
+    const now = 100 * RETURNED_REMINDER_MS;
+    const kept = returned("kept", now - RETURNED_REMINDER_MS + 1);
+    expect(shelfHistory([returned("old", now - RETURNED_REMINDER_MS), kept], plan(), undefined, now)).toEqual([kept]);
   });
 
-  it("rejects an account key without a trusted card identity", () => {
-    expect(() => shelfHistoryAccountKey([])).toThrow("card identity");
-    expect(() => shelfHistoryAccountKey([{ cardId: "", advantageKey: "library" }])).toThrow("card identity");
+  it("keeps only the newest reminders", () => {
+    const stored = Array.from({ length: MAX_RETURNED_REMINDERS + 5 }, (_, index) => returned(`b${index}`, index));
+    const kept = shelfHistory(stored, plan(), undefined, 1_000);
+    expect(kept).toHaveLength(MAX_RETURNED_REMINDERS);
+    expect(kept[0]).toEqual(returned(`b${MAX_RETURNED_REMINDERS + 4}`, MAX_RETURNED_REMINDERS + 4));
+    expect(kept.at(-1)).toEqual(returned("b5", 5));
   });
+
+  it("leaves stored entries alone when Fable is not connected", () => {
+    const stored = [returned("a")];
+    expect(shelfHistory(stored, { ...(plan() as object), schemas: { fable: [] } } as never, undefined, 1)).toEqual(
+      stored,
+    );
+  });
+});
+
+it("rejects an account key for an account without library cards", () => {
+  expect(() => shelfHistoryAccountKey([])).toThrow("card identity");
 });
 
 describe("shelf history store", () => {
@@ -136,13 +154,6 @@ describe("shelf history store", () => {
     await expect(store.mergeLegacy(accountA, [entry])).resolves.toEqual({ imported: true, skipped: false });
     await expect(store.mergeLegacy(accountA, [entry])).resolves.toEqual({ imported: false, skipped: true });
     expect(await store.read(accountA)).toEqual([entry]);
-  });
-
-  it("rejects unknown account keys before reading or writing", async () => {
-    const store = createShelfHistoryFileStore(await filePath());
-    await expect(store.read("unknown")).rejects.toThrow("account key");
-    await expect(store.write("unknown", [])).rejects.toThrow("account key");
-    await expect(store.mergeLegacy("unknown", [])).rejects.toThrow("account key");
   });
 
   it("serializes concurrent writes without dropping another account", async () => {

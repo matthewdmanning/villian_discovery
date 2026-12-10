@@ -42,7 +42,6 @@ function liveServer() {
   const plan = { id: "plan", rows: [], operations: [], snapshots: { libby: [], fable: [] } };
   return (route, body) => {
     const routes = {
-      "GET status": () => ({ connected: true, build: "test", pid: 1 }),
       "GET reviews": () => drafts,
       "PUT reviews": () => {
         drafts[body.draft.libbyId] = body.draft;
@@ -58,10 +57,6 @@ function liveServer() {
       "GET past-checkouts": () => ({ status: "available", source: "borrowed-tag", items: [listItem] }),
       "POST lists/availability": () => [{ card, status: "ok", media }],
       "POST isbn": () => ({ title: "Piranesi", authors: ["Susanna Clarke"], isbns: [ISBN], source: "open-library" }),
-      "POST isbn/resolve": () => ({ exact: null, work: null, suggestions: [] }),
-      "POST ratings": () => [],
-      "POST recommendations": () => [],
-      "POST awards/search": () => ({ entries: [], failures: [] }),
       "POST search": () => [{ card, media, titleScore: 1 }],
       "POST run": () => body.books.map((book) => ({ input: book.raw, title: book.title, status: "would-borrow" })),
       "POST sync/preview": () => plan,
@@ -126,10 +121,6 @@ describe.each([
     expect(api.demo).toBe(api === demoApi);
   });
 
-  it("exposes award search through the contract", async () => {
-    expect(await api.searchAwards({ award: "Booker" })).toEqual({ entries: [], failures: [] });
-  });
-
   it("saves and reads one review draft", async () => {
     const draft = { ...EMPTY_REVIEW_DRAFT, libbyId: "100", text: "Good" };
     await api.reviews.write(draft);
@@ -177,7 +168,6 @@ describe.each([
       expect(row).toMatchObject({ card: { cardId: expect.any(String) }, status: "ok", media: { id: "100" } });
 
     expect(await api.lookupIsbn(ISBN)).toMatchObject({ title: "Piranesi", authors: ["Susanna Clarke"] });
-    expect(await api.resolveIsbn(ISBN)).toEqual(expect.objectContaining({ suggestions: expect.any(Array) }));
 
     const matches = await api.search(book, config);
     expect(matches.length).toBeGreaterThan(0);

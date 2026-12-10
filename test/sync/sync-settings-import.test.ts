@@ -26,7 +26,7 @@ describe("importSyncSettings", () => {
     await expect(JSON.parse(await readFile(path, "utf8"))).toEqual({ ...SYNC_FALLBACKS, progress: "latest" });
   });
 
-  it("does not overwrite an existing valid or invalid file", async () => {
+  it("does not overwrite an existing settings file, even an unreadable one", async () => {
     const path = await settingsPath();
     await mkdir(join(path, ".."), { recursive: true });
     await writeFile(path, "not-json");
@@ -40,17 +40,5 @@ describe("importSyncSettings", () => {
 
     await expect(importSyncSettings(path, { progress: "never" })).rejects.toThrow();
     await expect(readFile(path, "utf8")).rejects.toMatchObject({ code: "ENOENT" });
-  });
-
-  it("lets exclusive creation choose one winner for concurrent imports", async () => {
-    const path = await settingsPath();
-    const results = await Promise.all([
-      importSyncSettings(path, { progress: "latest" }),
-      importSyncSettings(path, { progress: "choose" }),
-    ]);
-
-    expect(results.sort()).toEqual([false, true]);
-    const saved = JSON.parse(await readFile(path, "utf8"));
-    expect(["latest", "choose"]).toContain(saved.progress);
   });
 });

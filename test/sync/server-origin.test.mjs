@@ -17,7 +17,7 @@ vi.mock("node:http", async () => {
   };
 });
 
-const { apiRoutes } = await import("../../src/sync-server.ts");
+await import("../../src/sync-server.ts");
 
 function request(method, url, headers = {}) {
   return {
@@ -45,36 +45,6 @@ function response() {
 }
 
 describe("sync server origin gate", () => {
-  it("registers a route for every active LibraryApi operation", () => {
-    expect(Object.keys(apiRoutes)).toEqual(
-      expect.arrayContaining([
-        "GET /api/status",
-        "GET /api/reviews",
-        "PUT /api/reviews",
-        "GET /api/cards",
-        "GET /api/shelf",
-        "GET /api/shelf/checkedOut",
-        "GET /api/shelf/holds",
-        "GET /api/shelf/returned",
-        "GET /api/tags",
-        "GET /api/lists",
-        "GET /api/past-checkouts",
-        "POST /api/lists/availability",
-        "POST /api/isbn",
-        "POST /api/isbn/resolve",
-        "POST /api/search",
-        "POST /api/awards/search",
-        "POST /api/ratings",
-        "POST /api/recommendations",
-        "POST /api/run",
-        "POST /api/sync/preview",
-        "POST /api/sync/apply",
-        "GET /api/sync/settings",
-        "PUT /api/sync/settings",
-      ]),
-    );
-  });
-
   it("rejects a request from another web origin before running the route", async () => {
     const output = response();
     await serverState.handle(

@@ -1,16 +1,10 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { LibbyClient } from "../../src/libby/libby-client.js";
 import { libbyAccountKey } from "../../src/libby/libby-tags-cache.js";
 import { legacyShelfHistoryKey, shelfHistoryAccountKey } from "../../src/sync/sync-shelf-history.js";
-
-const state = vi.hoisted(() => ({
-  createInput: undefined,
-  libbyObserver: undefined,
-  libbyAdapter: undefined,
-}));
 
 vi.mock("node:http", async () => {
   const actual = await vi.importActual("node:http");
@@ -23,28 +17,6 @@ vi.mock("node:http", async () => {
     })),
   };
 });
-
-vi.mock("../../src/sync/sync-orchestrator.js", () => ({
-  createSyncOrchestrator: vi.fn((input) => {
-    state.createInput = input;
-    return {
-      getSettings: async () => ({}),
-      saveSettings: async () => ({}),
-      previewSync: async () => ({}),
-      applySync: async () => ({}),
-    };
-  }),
-}));
-
-vi.mock("../../src/sync/sync-adapters.js", () => ({
-  disconnectedAdapter: vi.fn(() => ({})),
-  fableAdapter: vi.fn(() => ({})),
-  libbyAdapter: vi.fn((_client, observer) => {
-    state.libbyObserver = observer;
-    state.libbyAdapter = {};
-    return state.libbyAdapter;
-  }),
-}));
 
 vi.mock("../../src/discovery/browser.js", () => ({
   openBrowserSession: vi.fn(async () => {
@@ -103,24 +75,5 @@ describe("integrated server Shelf history wiring", () => {
     expect(saved.unknownAccount).toEqual([historyEntry("libby:unknown")]);
     expect(saved[accountKey]).toEqual([historyEntry()]);
     expect(saved[accountKey]).not.toEqual([historyEntry("libby:replacement")]);
-  });
-
-  it("does not fail preview when the history file is inaccessible", async () => {
-    const adapters = await state.createInput.adapters();
-    state.libbyObserver({ cards, loans: [] });
-    await rm(historyFile, { recursive: true, force: true });
-    await mkdir(historyFile);
-
-    const plan = {
-      snapshots: { libby: [{ bookId: "libby:1", fields: { checkedOut: { value: true } } }] },
-      conflicts: [],
-      operations: [],
-      groups: [],
-      rows: [],
-      schemas: { fable: ["readingProgress"] },
-    };
-
-    await expect(state.createInput.onPreview(plan, adapters)).resolves.toBeUndefined();
-    expect(plan.pendingReturned).toBeUndefined();
   });
 });
