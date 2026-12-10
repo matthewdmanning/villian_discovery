@@ -28,7 +28,7 @@ Command screens map to a CLI command (`cli`). Sync is a browser-only reconciliat
 
 ## Screens
 
-Visible: Sync, Shelf, Search, Audiobook player. Sign in to Libby with `libby-shelf login`; the app has no sign-in screen.
+Visible: Sync, Reviews, Shelf, Awards, Search, Audiobook player. Awards and Reviews have no sketch here. Sign in to Libby with `libby-shelf login`; the app has no sign-in screen.
 
 ### sync › Settings tab › Library cards (`cards` region)
 

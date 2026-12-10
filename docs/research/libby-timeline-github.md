@@ -1,7 +1,9 @@
 # Libby timeline export evidence
 
 This note records public source evidence for developers investigating timeline
-retrieval. The user states that timeline retrieval requires browser interaction.
+retrieval. Libby offers the timeline only through the **Export Timeline** action
+in a signed-in page; the browser extension automates it
+(`extension/src/timeline-store.ts`).
 
 - [LibbyToNotion's instructions](https://github.com/nanbhas/LibbyToNotion/blob/main/README.md#L46-L54)
   direct the user to select **Export Timeline** and **Data (json)** in Libby,

@@ -3,35 +3,12 @@ import { type ReviewDraft, useStore } from "../../app/store.tsx";
 import { Stars } from "../../shared/SyncBook.tsx";
 import { copyAndOpen, type PostReview } from "../../shared/SyncReview.tsx";
 import { Panel, Screen } from "../../shared/ui.tsx";
-import {
-  draftFor,
-  effectiveRating,
-  jumpTo,
-  reviewChoices,
-  skipPatch,
-  submitOutcome,
-  toggleChoice,
-} from "./review-flow.ts";
-import {
-  AUDIENCE,
-  CATEGORIES,
-  EMOJIS,
-  EXTENSION_STEPS,
-  HIGHLIGHTS,
-  type ReviewStep,
-  SPICE,
-  STEPS,
-} from "./reviews-config.ts";
+import { draftFor, effectiveRating, jumpTo, reviewChoices, submitOutcome, toggleChoice } from "./review-flow.ts";
+import { AUDIENCE, EMOJIS, HIGHLIGHTS, type ReviewStep, STEPS } from "./reviews-config.ts";
 import { useReviewSubmit } from "./use-review-submit.ts";
 
 /** Compose a review for a matched Fable book. */
-export function Reviews({
-  postReview = copyAndOpen,
-  showStepNavigation = true,
-}: {
-  postReview?: PostReview;
-  showStepNavigation?: boolean;
-} = {}) {
+export function Reviews({ postReview = copyAndOpen }: { postReview?: PostReview } = {}) {
   const {
     syncResult,
     reviewBook,
@@ -43,10 +20,9 @@ export function Reviews({
     flushReviews,
   } = useStore();
   const [step, setStep] = useState(0);
-  const steps = showStepNavigation ? STEPS : EXTENSION_STEPS;
+  const steps = STEPS;
   const currentStep = steps[step];
   const field = currentStep?.field;
-  const [hoverRating, setHoverRating] = useState<number>();
   const [message, setMessage] = useState("");
   const { busy, send } = useReviewSubmit({ flushReviews, postReview, setMessage });
   const heading = useRef<HTMLHeadingElement>(null);
@@ -69,17 +45,6 @@ export function Reviews({
     setReviewBook(libbyId);
     setStep(0);
     setMessage("");
-  };
-  const skip = () => {
-    if (currentStep?.field === "text") {
-      // Leave without posting; the written text stays saved.
-      setReviewBook(undefined);
-      setStep(0);
-      return;
-    }
-    if (currentStep && "kind" in currentStep) change(skipPatch(currentStep));
-    setMessage("");
-    setStep(step + 1);
   };
 
   return (
@@ -124,27 +89,25 @@ export function Reviews({
             ← All books
           </button>
           <p className="font-display text-lg font-semibold">{selected.title}</p>
-          {showStepNavigation && (
-            <nav aria-label="Review progress" className="my-4">
-              <ol className="flex flex-wrap gap-2">
-                {steps.map(({ step: label }, index) => (
-                  <li key={label} aria-current={index === step ? "step" : undefined}>
-                    <button
-                      type="button"
-                      className={`btn btn-sm ${index === step ? "btn-primary" : "btn-ghost"}`}
-                      onClick={() => {
-                        const target = jumpTo(index, Boolean(effectiveRating(draft, selected)));
-                        setStep(target.step);
-                        setMessage(target.message);
-                      }}
-                    >
-                      {index + 1}. {label}
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            </nav>
-          )}
+          <nav aria-label="Review progress" className="my-4">
+            <ol className="flex flex-wrap gap-2">
+              {steps.map(({ step: label }, index) => (
+                <li key={label} aria-current={index === step ? "step" : undefined}>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${index === step ? "btn-primary" : "btn-ghost"}`}
+                    onClick={() => {
+                      const target = jumpTo(index, Boolean(effectiveRating(draft, selected)));
+                      setStep(target.step);
+                      setMessage(target.message);
+                    }}
+                  >
+                    {index + 1}. {label}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </nav>
           <form
             onSubmit={async (event) => {
               event.preventDefault();
@@ -171,65 +134,26 @@ export function Reviews({
             </h2>
             {field === "rating" && (
               <div className="space-y-6">
-                {showStepNavigation ? (
-                  <div>
-                    <label htmlFor="review-rating" className="block font-semibold mb-2">
-                      Rating: {effectiveRating(draft, selected)} of 5 stars
-                    </label>
-                    <div className="text-4xl mb-3">
-                      <Stars value={effectiveRating(draft, selected)} />
-                    </div>
-                    <input
-                      id="review-rating"
-                      name="rating"
-                      type="range"
-                      min="0"
-                      max="5"
-                      step="0.25"
-                      value={effectiveRating(draft, selected)}
-                      className="range range-primary w-full"
-                      onChange={(event) => change({ rating: Number(event.target.value) })}
-                    />
-                    <p className="text-sm opacity-75">Move in quarter-star steps.</p>
+                <div>
+                  <label htmlFor="review-rating" className="block font-semibold mb-2">
+                    Rating: {effectiveRating(draft, selected)} of 5 stars
+                  </label>
+                  <div className="text-4xl mb-3">
+                    <Stars value={effectiveRating(draft, selected)} />
                   </div>
-                ) : (
-                  <fieldset>
-                    <legend className="font-semibold mb-2">Choose a rating</legend>
-                    <div className="relative inline-block text-4xl">
-                      <Stars value={hoverRating ?? effectiveRating(draft, selected)} />
-                      <span className="absolute inset-0 flex">
-                        {Array.from({ length: 20 }, (_, index) => {
-                          const value = (index + 1) / 4;
-                          return (
-                            <label
-                              key={value}
-                              className="h-full flex-1 cursor-pointer focus-within:outline-2 focus-within:outline-primary"
-                              onMouseEnter={() => setHoverRating(value)}
-                              onMouseLeave={() => setHoverRating(undefined)}
-                            >
-                              <input
-                                type="radio"
-                                name="rating"
-                                value={value}
-                                aria-label={`${value} of 5 stars`}
-                                checked={draft.rating === value}
-                                onChange={() => change({ rating: value })}
-                                className="sr-only"
-                              />
-                            </label>
-                          );
-                        })}
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute right-0 bottom-0 rounded bg-base-100 px-1 text-xs font-bold"
-                      >
-                        {hoverRating ?? effectiveRating(draft, selected)}
-                      </span>
-                    </div>
-                    <p className="text-sm opacity-75">Choose in quarter-star steps.</p>
-                  </fieldset>
-                )}
+                  <input
+                    id="review-rating"
+                    name="rating"
+                    type="range"
+                    min="0"
+                    max="5"
+                    step="0.25"
+                    value={effectiveRating(draft, selected)}
+                    className="range range-primary w-full"
+                    onChange={(event) => change({ rating: Number(event.target.value) })}
+                  />
+                  <p className="text-sm opacity-75">Move in quarter-star steps.</p>
+                </div>
                 <label className="flex min-h-12 items-center gap-3">
                   <input
                     type="checkbox"
@@ -268,64 +192,6 @@ export function Reviews({
                 </div>
               </fieldset>
             )}
-            {field === "spice" && (
-              <fieldset>
-                <legend className="mb-3">Choose one, or skip this question.</legend>
-                <div className="grid grid-cols-2 gap-2">
-                  {SPICE.map(([emoji, label]) => (
-                    <label
-                      key={label}
-                      className={`flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-box border p-2 text-center focus-within:outline-2 focus-within:outline-primary ${draft.spice === label ? "border-primary bg-primary/10" : "border-base-300"}`}
-                    >
-                      <input
-                        type="radio"
-                        name="spice"
-                        value={label}
-                        className="sr-only"
-                        checked={draft.spice === label}
-                        onChange={() => change({ spice: label })}
-                      />
-                      <span aria-hidden="true" className="text-3xl">
-                        {emoji}
-                      </span>
-                      <span>{label}</span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-            )}
-            {currentStep &&
-              currentStep.step in CATEGORIES &&
-              currentStep.field !== "rating" &&
-              "kind" in currentStep &&
-              currentStep.kind === "multi" &&
-              (() => {
-                const category = currentStep.step as keyof typeof CATEGORIES;
-                const field = currentStep.field;
-                return (
-                  <fieldset>
-                    <legend className="mb-3">Pick any number, or skip this question.</legend>
-                    <div className="grid grid-cols-2 gap-2">
-                      {CATEGORIES[category].map((label) => (
-                        <label
-                          key={label}
-                          className={`flex min-h-12 cursor-pointer items-center justify-center rounded-box border p-2 text-center focus-within:outline-2 focus-within:outline-primary ${(draft[field] ?? []).includes(label) ? "border-primary bg-primary/10" : "border-base-300"}`}
-                        >
-                          <input
-                            type="checkbox"
-                            name={field}
-                            value={label}
-                            className="sr-only"
-                            checked={(draft[field] ?? []).includes(label)}
-                            onChange={() => toggle(field, label)}
-                          />
-                          {label}
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
-                );
-              })()}
             {(field === "highlights" || field === "audience") && (
               <fieldset>
                 <legend className="mb-3">Pick any number, or skip this question.</legend>
@@ -344,11 +210,9 @@ export function Reviews({
                           checked={(draft[field] ?? []).includes(label)}
                           onChange={() => toggle(field, label)}
                         />
-                        {showStepNavigation && (
-                          <span aria-hidden="true" className="text-3xl">
-                            {icon}
-                          </span>
-                        )}
+                        <span aria-hidden="true" className="text-3xl">
+                          {icon}
+                        </span>
                         <span className="mt-1 text-sm">{label}</span>
                       </label>
                     );
@@ -383,11 +247,6 @@ export function Reviews({
               >
                 Back
               </button>
-              {!showStepNavigation && field !== "rating" && (
-                <button type="button" className="btn btn-ghost" disabled={busy} onClick={skip}>
-                  Skip
-                </button>
-              )}
               <button type="submit" className="btn btn-primary" disabled={busy}>
                 {step === steps.length - 1
                   ? (selected.pageUrl ?? draft.pageUrl)

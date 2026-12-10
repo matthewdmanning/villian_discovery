@@ -1,7 +1,33 @@
-import { describe, expect, it } from "vitest";
-import { MAX_RETURNED_REMINDERS, RETURNED_REMINDER_MS, shelfHistory } from "../../extension/src/sync-shelf-history.js";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { libbyAccountKey } from "../../src/libby/libby-tags-cache.js";
 import type { BookSnapshot } from "../../src/sync/sync.js";
 import { previewSync, type SyncAdapters } from "../../src/sync/sync-plan.js";
+import {
+  createShelfHistoryFileStore,
+  MAX_RETURNED_REMINDERS,
+  pendingReturned,
+  RETURNED_REMINDER_MS,
+  type ShelfHistoryEntry,
+  shelfHistory,
+  shelfHistoryAccountKey,
+} from "../../src/sync/sync-shelf-history.js";
+
+const dirs: string[] = [];
+const accountA = libbyAccountKey([{ cardId: "card-a", advantageKey: "library-a" }]);
+const accountB = libbyAccountKey([{ cardId: "card-b", advantageKey: "library-b" }]);
+
+afterEach(async () => {
+  await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+});
+
+async function filePath() {
+  const dir = await mkdtemp(join(tmpdir(), "shelf-history-"));
+  dirs.push(dir);
+  return join(dir, "nested", "history.json");
+}
 
 it("retains a previously observed pending loan after return and clears a verified add", async () => {
   const loan: BookSnapshot = {
@@ -43,6 +69,9 @@ it("retains a previously observed pending loan after return and clears a verifie
   expect(afterReturn.operations).toEqual([]);
   expect(shelfHistory(history, afterReturn, undefined, 1_000)).toEqual([{ ...history[0], returnedAt: 1_000 }]);
   expect(shelfHistory(undefined, afterReturn)).toEqual([]);
+  expect(pendingReturned(shelfHistory(history, afterReturn), afterReturn)).toEqual([
+    { bookId: "libby:one", title: "One Book", progress: 20 },
+  ]);
 });
 
 describe("returned-loan reminders", () => {
@@ -86,5 +115,44 @@ describe("returned-loan reminders", () => {
     expect(shelfHistory(stored, { ...(plan() as object), schemas: { fable: [] } } as never, undefined, 1)).toEqual(
       stored,
     );
+  });
+});
+
+it("rejects an account key for an account without library cards", () => {
+  expect(() => shelfHistoryAccountKey([])).toThrow("card identity");
+});
+
+describe("shelf history store", () => {
+  it("keeps account histories isolated and preserves unknown accounts", async () => {
+    const path = await filePath();
+    const store = createShelfHistoryFileStore(path);
+    const entry: ShelfHistoryEntry = { bookId: "libby:1", title: "Dune", loanIds: ["libby:1"] };
+    await store.write(accountA, [entry]);
+    await store.write(accountB, [{ ...entry, bookId: "libby:2", loanIds: ["libby:2"] }]);
+
+    expect(await store.read(accountA)).toEqual([entry]);
+    expect(await store.read(accountB)).toEqual([{ ...entry, bookId: "libby:2", loanIds: ["libby:2"] }]);
+  });
+
+  it("does not replace an invalid existing account record", async () => {
+    const path = await filePath();
+    await mkdir(join(path, ".."), { recursive: true });
+    await writeFile(path, JSON.stringify({ [accountA]: { damaged: true }, unknown: ["keep"] }));
+    const store = createShelfHistoryFileStore(path);
+    const entry: ShelfHistoryEntry = { bookId: "libby:1", title: "Dune", loanIds: ["libby:1"] };
+
+    await expect(store.write(accountA, [entry])).rejects.toThrow();
+    await expect(readFile(path, "utf8")).resolves.toContain("damaged");
+    await expect(readFile(path, "utf8")).resolves.toContain("keep");
+  });
+
+  it("imports legacy history once without replacing existing server history", async () => {
+    const path = await filePath();
+    const store = createShelfHistoryFileStore(path);
+    const entry: ShelfHistoryEntry = { bookId: "libby:1", title: "Dune", loanIds: ["libby:1"] };
+
+    await expect(store.mergeLegacy(accountA, [entry])).resolves.toEqual({ imported: true, skipped: false });
+    await expect(store.mergeLegacy(accountA, [entry])).resolves.toEqual({ imported: false, skipped: true });
+    expect(await store.read(accountA)).toEqual([entry]);
   });
 });

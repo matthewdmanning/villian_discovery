@@ -18,7 +18,7 @@
 
 ## Testing
 
-- [ ] `npm run ci` passes locally (Biome, typecheck, tests, build)
+- [ ] `npm run ci` passes locally (Biome, typecheck, tests, library/UI/extension build, CLI smoke)
 - [ ] New/changed behavior has tests (HTTP faked; no live calls)
 - [ ] Manually verified with `--dry-run` against a real account (optional; describe)
 

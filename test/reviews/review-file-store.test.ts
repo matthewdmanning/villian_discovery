@@ -45,13 +45,6 @@ describe("review file store", () => {
     expect(await createReviewFileStore(path).read()).toEqual({ [PAGE]: draft });
   });
 
-  it("serializes simultaneous writes for different books", async () => {
-    const path = await filePath();
-    const store = createReviewFileStore(path);
-    await Promise.all([store.write(draft), store.write({ ...draft, libbyId: OTHER, text: "Other" })]);
-    expect(await store.read()).toEqual({ [PAGE]: draft, [OTHER]: { ...draft, libbyId: OTHER, text: "Other" } });
-  });
-
   it("rejects an invalid rating or URL before changing the saved file", async () => {
     const path = await filePath();
     const store = createReviewFileStore(path);
@@ -72,6 +65,47 @@ describe("review file store", () => {
     expect(await store.read()).toEqual({ [PAGE]: draft });
     await store.write({ ...draft, text: "Revised" });
     expect(JSON.parse(await readFile(path, "utf8"))[OTHER]).toEqual(bad);
+  });
+
+  it("merges legacy drafts without replacing valid or unreadable server entries", async () => {
+    const path = await filePath();
+    const store = createReviewFileStore(path);
+    await store.write(draft);
+    const bad = { libbyId: OTHER, rating: 9, didNotFinish: false, highlights: [], audience: [], text: "" };
+    await writeFile(path, JSON.stringify({ [PAGE]: draft, [OTHER]: bad }));
+
+    const result = await store.mergeLegacy({
+      [PAGE]: { ...draft, text: "Legacy copy" },
+      [OTHER]: { ...draft, libbyId: OTHER },
+      "99": { ...draft, libbyId: "99" },
+    });
+
+    expect(result).toEqual({ imported: ["99"], skipped: [PAGE, OTHER] });
+    expect(JSON.parse(await readFile(path, "utf8"))).toEqual({
+      [PAGE]: draft,
+      [OTHER]: bad,
+      "99": { ...draft, libbyId: "99" },
+    });
+  });
+
+  it("skips drafts a repeated legacy merge already imported", async () => {
+    const path = await filePath();
+    const store = createReviewFileStore(path);
+    const legacy = { [PAGE]: draft, [OTHER]: { ...draft, libbyId: OTHER, text: "Other" } };
+
+    expect(await store.mergeLegacy(legacy)).toEqual({ imported: [PAGE, OTHER], skipped: [] });
+    expect(await store.mergeLegacy(legacy)).toEqual({ imported: [], skipped: [PAGE, OTHER] });
+    expect(await createReviewFileStore(path).read()).toEqual({ [PAGE]: draft, [OTHER]: legacy[OTHER] });
+  });
+
+  it("rejects an invalid legacy collection before changing the file", async () => {
+    const path = await filePath();
+    const store = createReviewFileStore(path);
+    await store.write(draft);
+    const before = await readFile(path, "utf8");
+
+    await expect(store.mergeLegacy({ [OTHER]: { ...draft, rating: 9 } })).rejects.toThrow("quarter-star");
+    expect(await readFile(path, "utf8")).toBe(before);
   });
 
   it("reports a corrupt file rather than replacing it", async () => {

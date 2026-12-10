@@ -41,7 +41,7 @@ For user-facing behavior, prepare the local app or extension before handing it o
 
 ### Review and merge
 
-1. Before publishing the PR candidate, run `npm run ci` and build each affected frontend with `npm run build --prefix ui` or `npm run build --prefix extension`.
+1. Before publishing the PR candidate, run `npm run ci`; it builds the library, UI, and extension.
 2. When asked to open a PR, target `main` and use the [PR template](.github/pull_request_template.md). Link the issues it addresses and reuse the test results and relevant screenshots from the local handoff. Use the connected GitHub integration for PR operations.
 3. Have a different model review the PR diff against the linked issues' acceptance criteria. Use the GPT-6-sol reviewer when it did not implement the change. Address findings on the same branch and rerun checks affected by the fixes.
 4. Test-drive the affected flow again if review changes a user journey, permissions, or saved data behavior. For smaller fixes, repeat the relevant check and record the result in the PR. Squash-merge once review is resolved, required GitHub checks pass, and the merge is authorized.
@@ -87,17 +87,17 @@ Set `LIBBY_LIVE_CATALOG_TEST=1` and run `npm test -- test/discovery/catalog-sear
 
 Set `AWARDS_LIVE_WIKIDATA_TEST=1` and run `npm test -- test/awards/wikidata-awards.live.test.mjs` to check the Wikidata award queries against the live Wikidata Query Service. The test needs internet access and no account.
 
-Libby's Timeline page and its `share.libbyapp.com` export have no authoritative documentation, so tests do not fake them; `test/libby/timeline-export.live.test.mjs` checks them against the real site instead. Set `LIBBY_LIVE_TIMELINE_TEST=1` to export the timeline with the web app's saved browser profile (sign in to Libby there first, and stop the web app, which locks the profile), and to run the extension's export script in Libby's Timeline page. Set `LIBBY_LIVE_TIMELINE_RETURNED_TITLE_ID` to the title ID of a book the account has returned; the browser test requires it and checks that the export and the Shelf's Returned rows include it, and that a refresh exports only this year. Set `LIBBY_LIVE_TIMELINE_SHARE_URL` to an export link to check that it parses (and holds that title, when set). The link grants access to your history, so keep it out of shell history and logs. The tests check shape only and print no titles, dates or links.
+Libby's Timeline page and its `share.libbyapp.com` export have no authoritative documentation, so tests do not fake them; `test/libby/timeline-export.live.test.mjs` checks them against the real site instead. Set `LIBBY_LIVE_TIMELINE_TEST=1` to run the extension's export script in Libby's Timeline page, using the web app's saved browser profile (sign in to Libby there first, and stop the web app, which locks the profile). Set `LIBBY_LIVE_TIMELINE_SHARE_URL` to an export link to check that it parses. Set `LIBBY_LIVE_TIMELINE_RETURNED_TITLE_ID` to the title ID of a book the account has returned to also check that the export and the Shelf's Returned rows include it. The link grants access to your history, so keep it out of shell history and logs. The tests check shape only and print no titles, dates or links.
 
 ## CI
 
-| Workflow      | Runs                         | Jobs                                                                                                    |
-| ------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `ci.yml`      | PR, push `main`, merge queue | Biome + typecheck · tests Node 26 + build + CLI smoke · PR title lint · branch name · dependency review |
-| `codeql.yml`  | PR, push `main`, weekly      | CodeQL JS/TS + Actions                                                                                  |
-| `secrets.yml` | PR, push `main`, weekly      | TruffleHog                                                                                              |
+| Workflow      | Runs                         | Jobs                                                                                                            |
+| ------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`      | PR, push `main`, merge queue | Branch name + PR title + Biome + typecheck · tests + library/UI/extension build + CLI smoke · dependency review |
+| `codeql.yml`  | PR, push `main`, weekly      | CodeQL JS/TS + Actions                                                                                          |
+| `secrets.yml` | PR, push `main`, weekly      | TruffleHog                                                                                                      |
 
-Recommended branch protection for `main`: require PR, require status checks (`Format & lint`, `Test (Node 26)`, `PR title (Conventional Commits)`, `Branch name`, `Dependency review`, `Analyze (javascript-typescript)`, `Analyze (actions)`, `TruffleHog`), squash merge only.
+Recommended branch protection for `main`: require PR, require status checks (`Format, lint & PR checks`, `Test & build`, `Dependency review`, `Analyze (javascript-typescript)`, `Analyze (actions)`, `TruffleHog`), squash merge only.
 
 ## Secrets
 

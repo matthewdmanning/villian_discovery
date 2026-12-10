@@ -6,7 +6,7 @@
 - `src/` holds the entry points (`cli.ts`, `index.ts`, `sync-server.ts`) and one folder per feature: `libby/` (client, auth, shelf, lists, tags), `borrow/` (CLI planner, runner, matcher, input), `books/` (metadata, ratings, recommendations, Recombee), `awards/` (literary award sources, stages, search), `sync/`, `reviews/`, `discovery/`, and `shared/` (errors, HTTP, logger, types, utilities).
 - `test/` mirrors those folders (`test/<feature>/`), plus `test/ui/`, `test/extension/` and `test/tooling/`; shared fixtures live in `test/fixtures.ts`.
 - `ui/` is the web interface, and `extension/` is the browser extension. Each has its own package scripts and lockfile. `ui/src/` has `app/` (shell, store, theme), `features/<feature>/` (screens, components and hooks for one feature), `shared/` and `shims/`.
-- `scripts/` holds smoke checks and repository tooling. `docs/`, `examples/`, and `fable-lists/` contain documentation, sample inputs, and list data.
+- `scripts/` holds smoke checks and repository tooling. `docs/` holds documentation and `examples/` holds sample inputs.
 - Generated output goes to `dist/` or each app's build directory; do not hand-edit generated files.
 
 ## Setup and Development
@@ -15,15 +15,15 @@ Use Node.js 26 (`.nvmrc`) and install the locked dependencies with `npm ci`.
 
 ```sh
 npm run ci                         # format/lint, typecheck, tests, build, CLI smoke check
-npm run build                      # compile the CLI and library into dist/
+npm run build                      # build the library (dist/), the web UI, and the extension
 npm run test:ui                    # run the UI browser smoke check
-npm run build --prefix ui          # typecheck and build the web UI
-npm run build --prefix extension   # typecheck and build the browser extension
+npm run build --prefix ui          # build only the web UI (faster)
+npm run build --prefix extension   # build only the extension (faster)
 ```
 
-Run a focused test with `npm test -- test/<name>.test.ts`. Tests should fake HTTP and must not require a live Libby account. The optional catalog live test is documented in `CONTRIBUTING.md`.
+Run a focused test with `npm test -- test/<name>.test.ts`. Tests fake HTTP and never need a live Libby account. Never mock a third-party API or endpoint that has no authoritative source documentation. The optional live tests are documented in `CONTRIBUTING.md`.
 
-Never mock a third-party API or endpoint that does not have authoritative source documentation. This rule limits the HTTP fakes above.
+There is no concurrency. Two accounts of the same type cannot be open at the same time. Providers cannot send two messages at once. Do not write code or tests for concurrent cases.
 
 ## UI Presentation
 
@@ -40,14 +40,14 @@ Follow the existing TypeScript patterns: two spaces, double quotes, semicolons, 
 
 ## Agent Profiles
 
-- Shared skills live in `.agents/skills/`; `.claude/skills/<name>` is a repository-relative link to the same skill. Keep `.agents/skills/` canonical and do not duplicate skill contents.
+- Shared skills live in `.agents/skills/`; `.claude/skills` is a local relative symlink to `../.agents/skills`; it is not committed (see `.claude/README.md`). Keep `.agents/skills/` canonical and do not duplicate skill contents.
 - Keep four profiles in `.codex/agents/`: Luna High for bounded coding work, Terra for UI/UX implementation and review, GPT-6-sol for code review, and Terra for test-driving user flows.
 - Use kebab-case filenames and snake_case profile names. Keep each profile's `developer_instructions` focused on its role, project constraints, verification, and concise handoff.
 - Keep project policies in this file and `docs/CONTEXT.md`; agent definitions should point here rather than copy large rule sets. Never store credentials or machine-specific absolute paths in tracked configuration.
 
 ## Commits and Pull Requests
 
-Use Conventional Commit subjects such as `fix(sync): retain selected matches`. Branches follow `<type>/[<issue>-]<description>`, for example `feat/42-list-filters`; validate with `node scripts/branch-name.ts`. Follow the [development workflow](CONTRIBUTING.md#workflow), starting with [alignment and GitHub issues](CONTRIBUTING.md#align-and-file-issues) before implementation.
+Use Conventional Commit subjects such as `fix(sync): retain selected matches`, and name branches as [CONTRIBUTING.md](CONTRIBUTING.md#branch-names) describes. Follow the [development workflow](CONTRIBUTING.md#workflow), starting with [alignment and GitHub issues](CONTRIBUTING.md#align-and-file-issues) before implementation.
 
 ## Alignment Notes
 

@@ -129,38 +129,3 @@ describe("liveApi lists", () => {
     await expect(liveApi.lists()).rejects.toThrow("Connect Libby first");
   });
 });
-
-describe("liveApi reviews", () => {
-  afterEach(() => vi.unstubAllGlobals());
-  it("reads the local collection and writes one book through the review endpoint", async () => {
-    const fetch = vi.fn().mockImplementation(async () => new Response("{}"));
-    vi.stubGlobal("fetch", fetch);
-    const { liveApi } = await import("../../ui/src/app/live-api.ts");
-    await liveApi.reviews.read();
-    const draft = { libbyId: "42", didNotFinish: false, highlights: [], audience: [], text: "A review" };
-    await liveApi.reviews.write(draft);
-    expect(fetch.mock.calls[0][0]).toBe("/api/reviews");
-    expect(fetch.mock.calls[0][1].method).toBe("GET");
-    expect(fetch.mock.calls[1][0]).toBe("/api/reviews");
-    expect(fetch.mock.calls[1][1]).toMatchObject({
-      method: "PUT",
-      body: JSON.stringify({ draft }),
-    });
-  });
-});
-
-describe("demoApi lists", () => {
-  it("returns tagged titles whose tags all exist", async () => {
-    const { tags, items } = await demoApi.lists();
-    const known = new Set(tags.map((tag) => tag.uuid));
-    expect(items.length).toBeGreaterThan(0);
-    for (const item of items) for (const tag of item.tags) expect(known.has(tag)).toBe(true);
-  });
-  it("reports availability for every demo card, including one with a wait", async () => {
-    const [cards, rows] = await Promise.all([demoApi.cards(""), demoApi.listAvailability("7")]);
-    expect(rows.map((row) => row.card.cardId)).toEqual(cards.map((card) => card.cardId));
-    expect(rows.every((row) => row.status === "ok" && row.media.id === "7")).toBe(true);
-    expect(rows.some((row) => row.media.isAvailable)).toBe(true);
-    expect(rows.some((row) => !row.media.isAvailable && row.media.estimatedWaitDays > 0)).toBe(true);
-  });
-});

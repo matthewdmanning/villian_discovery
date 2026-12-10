@@ -21,11 +21,10 @@ async function bundledModules(app, mode) {
 const demoModules = (ids) => ids.filter((id) => id.includes("/ui/src/demo/")).map((id) => id.split("/").at(-1));
 
 describe("demo code in builds", () => {
-  // The player has no real audio source yet, so issue #81 allows its fixture in every build.
+  // The player has no real audio source yet, so issue #81 allows its fixture in the UI builds.
   it.each([
     ["ui", "production"],
     ["ui", "live"],
-    ["extension", undefined],
   ])(
     "keeps demo data out of the %s %s build",
     async (app, mode) => {
@@ -33,6 +32,10 @@ describe("demo code in builds", () => {
     },
     60_000,
   );
+
+  it("keeps demo modules out of the extension build", async () => {
+    expect(demoModules(await bundledModules("extension"))).toEqual([]);
+  }, 60_000);
 
   it("puts the demo data source in the demo build", async () => {
     expect(demoModules(await bundledModules("ui", "demo"))).toContain("demo-api.ts");

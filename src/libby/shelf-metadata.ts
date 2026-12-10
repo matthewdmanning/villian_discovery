@@ -41,7 +41,7 @@ export async function resolveMetadata(
   catalog: ShelfCatalog | undefined,
   deadline: AbortSignal,
 ): Promise<Metadata> {
-  if (!catalog) return own;
+  if (!catalog || !needsLookup(own)) return own;
   const reads = [
     () => catalog.getMedia(titleId, deadline),
     ...(card ? [() => catalog.getLibraryMedia(card.advantageKey, titleId, deadline)] : []),

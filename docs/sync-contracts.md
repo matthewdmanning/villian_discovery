@@ -21,7 +21,9 @@ A read-only check on 2026-11-16 found:
 
 The tagged list in Search reads `GET /tags` and each tag's `GET /tag/{uuid}/{base64-name}?enc=1` using the Libby session. It combines the returned taggings by title ID. With no included tags, the list covers titles in at least one tag. Included tags must all match and excluded tags must all be absent by default. With the Boolean option enabled, each column can contain OR groups whose selected tags are combined with AND. A title must match an include group (unless none is selected) and must not match an exclude group.
 
-The **Returned** tab on the Shelf screen reads the same endpoints, but only for Libby's Borrowed tag (any case, with or without emoji). It lists the tag's titles that are not checked out now. Taggings carry no card, so returned rows show no library. If the tag is missing or cannot be read, the tab says why, and loans and holds still load. It is not possible to test whether this tab works without a live Libby account: the tests fake Libby's tag responses, and the demo has no Shelf data. Whether every returned title keeps its Borrowed tag, and whether `sortTitle` and `sortAuthor` read well as a display title and author, are unverified.
+**Past checkouts** on the Sync screen reads the same endpoints, but only for Libby's Borrowed tag (any case, with or without emoji). Whether every returned title keeps its Borrowed tag is unverified.
+
+The **Returned** tab on the Shelf screen lists titles from Libby's loan timeline that are not checked out now. The browser extension exports the timeline from a signed-in Libby tab and uploads it to `POST /api/timeline/import`; without an upload, the tab says so. The export automation is unverified against a live Libby session.
 
 A live check on 2026-11-19 (a signed-in Chrome profile, with the user adding books by hand) found:
 
@@ -29,7 +31,7 @@ A live check on 2026-11-19 (a signed-in Chrome profile, with the user adding boo
 - Fable `GET /api/search?q=<text>&type=book` returns `{ books: [{ id, title, subtitle, isbn, … }] }`.
 - Fable `POST /api/me/book-lists/picker` with `{ book_id, book_list_ids, exclude_from }` returns `{ "applied": true }`. It adds a book to the listed lists and removes it from the `exclude_from` lists.
 
-The only verified write is adding a Libby loan that Fable lacks to Currently Reading (`createFields` in `fableAdapter`). Every other live write stays unverified. The demo uses simulated providers and must never be presented as account synchronization.
+The only verified write is adding a Libby loan that Fable lacks to Currently Reading (`createFields` in `fableAdapter`). The local server does not enable it yet, so live sync only reads. Every other live write stays unverified. The demo uses simulated providers and must never be presented as account synchronization.
 
 ## Verifying a capability
 
@@ -37,7 +39,7 @@ The only verified write is adding a Libby loan that Fable lacks to Currently Rea
 2. Record browser Network traffic while you personally make one reversible change. Cover list/tag membership, ordinary notes, progress/status, privacy, and clearing separately. Passage annotations need their edition and location anchors checked separately.
 3. Establish the exact method, path, request/response shapes, required headers, before/after values, edit timestamps or versions, and a confirming read. Do not infer a write endpoint from a readable URL.
 4. Check whether the operation implicitly removes memberships, changes visibility, duplicates on retry, or affects circulation. Sync must not call borrow/return/renew/hold operations.
-5. Keep raw HAR captures outside version control. The existing `site-check discover` command produces value-free schemas, but account-specific path segments still need review before any evidence is committed.
+5. Keep raw HAR captures outside version control. `site-check record` captures the requests of a change you make by hand, and `site-check discover` produces value-free schemas, but account-specific path segments still need review before any evidence is committed.
 6. Enable only the verified field-level operation in the trusted provider adapter and add an HTTP-faked regression check. A missing field, unknown timestamp, expired login, or incomplete read cannot be treated as a deletion or a default value.
 
 The authenticated runtime, credential/session storage, and deployment model remain separate decisions. Production must scope connections, user settings, plans, and durable operation outcomes to the authenticated user. The browser demo's storage and in-memory providers are not production implementations.

@@ -8,7 +8,8 @@ Include: affected version/commit, impact, reproduction. Never include real token
 
 ## Scope
 
-- Credential handling: identity token storage (`auth.ts`, mode `600`), logging, error messages.
+- Credential handling: identity token storage (`src/libby/auth.ts`, mode `600`), logging, error messages.
+- The local server (`src/sync-server.ts`) and the browser extension bridge (`extension/`), which hand the Libby identity token and timeline over port 8787.
 - Request construction against Libby/OverDrive endpoints.
 - Supply chain: dependencies, GitHub Actions.
 

@@ -1,5 +1,5 @@
 # Claude Code project skills
 
-The `skills/` entry is a repository-relative directory symlink to `../.agents/skills/`. `.agents/skills/` is the canonical copy. Keep the link relative so it works in other checkouts.
+`.agents/skills/` is the canonical copy of the project skills. Claude Code reads them through `.claude/skills`, a relative directory symlink to `../.agents/skills/` that each checkout creates; it is not committed. Create it with `ln -s ../.agents/skills .claude/skills`.
 
-On Windows, configure Git to materialize symlinks (`core.symlinks=true`) or create a local junction from `.claude/skills` to `.agents/skills`. Claude Code follows symlinked skill folders.
+On Windows, create a junction instead: `mklink /J .claude\skills .agents\skills`. Claude Code follows linked skill folders.

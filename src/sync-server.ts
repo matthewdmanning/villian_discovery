@@ -24,7 +24,7 @@ import { Runner, selectCards } from "./borrow/runner.js";
 import { type BrowserSession, openBrowserSession, openSite } from "./discovery/browser.js";
 import { browserGet, type FableGet, LIBRARY_URL, waitForLogin } from "./discovery/export-lists.js";
 import { createClients } from "./index.js";
-import { readTokenFile } from "./libby/auth.js";
+import { readTokenFile, writeTokenFile } from "./libby/auth.js";
 import { type ConfigInput, configFromEnv, mergeConfig, parseConfig } from "./libby/config.js";
 import { LibbyClient } from "./libby/libby-client.js";
 import { createCardCache, listLibraryAvailability } from "./libby/libby-list-availability.js";
@@ -32,15 +32,8 @@ import { readLists, readPastCheckouts } from "./libby/libby-lists.js";
 import { listShelf, listShelfSection } from "./libby/libby-shelf.js";
 import { createQueryCooldown, withCooldown } from "./libby/query-cooldown.js";
 import { ThunderClient } from "./libby/thunder-client.js";
-import { createLibbyAccountCheck, createTimelineBrowserSource } from "./libby/timeline-browser.js";
 import { parseTimelineImportInput } from "./libby/timeline-import.js";
-import {
-  createTimelineFileCache,
-  createTimelineStore,
-  type TimelineStore,
-  timelineAccountScope,
-  timelineForShelf,
-} from "./libby/timeline-store.js";
+import { createTimelineFileCache, type TimelineCache, timelineAccountScope } from "./libby/timeline-store.js";
 import { createReviewFileStore } from "./reviews/review-file-store.js";
 import { createReviewRoutes } from "./reviews/review-routes.js";
 import { ProviderError } from "./shared/errors.js";
@@ -49,6 +42,14 @@ import { createLogger } from "./shared/logger.js";
 import { disconnectedAdapter, fableAdapter, libbyAdapter } from "./sync/sync-adapters.js";
 import { resolveSyncSettings } from "./sync/sync-config.js";
 import { createSyncOrchestrator, type SyncOrchestrator } from "./sync/sync-orchestrator.js";
+import { importSyncSettings } from "./sync/sync-settings-import.js";
+import {
+  createShelfHistoryFileStore,
+  legacyShelfHistoryKey,
+  pendingReturned,
+  shelfHistory,
+  shelfHistoryAccountKey,
+} from "./sync/sync-shelf-history.js";
 
 const PORT = Number(process.env.LIBBY_SHELF_PORT ?? 8787);
 // A rebuild rewrites this file, so its time stamp tells a running copy from a newer build.
@@ -93,6 +94,9 @@ const publicCatalog = new ThunderClient({
 });
 const SETTINGS_FILE = join(dirname(config.auth.tokenFile), "sync-settings.json");
 const reviews = createReviewFileStore(join(dirname(config.auth.tokenFile), "reviews.json"));
+const history = createShelfHistoryFileStore(join(dirname(config.auth.tokenFile), "pending-shelf-history.json"));
+const historyAccounts = new WeakMap<object, string>();
+const cooldown = createQueryCooldown();
 const context = { userId: "local", connectionId: "libby-and-fable" };
 let fable: Promise<FableGet> | undefined;
 let browser: Promise<BrowserSession> | undefined;
@@ -106,6 +110,22 @@ async function savedToken(): Promise<string> {
 
 async function libby(): Promise<LibbyClient> {
   return new LibbyClient({ ...http, identityToken: await savedToken() });
+}
+
+/** Use this function to save the identity token from the extension's signed-in Libby tab, the only Libby session that works; it keeps a token only when its account has cards, and rewrites nothing when the token is already saved. */
+async function saveBrowserSession(input: unknown): Promise<{ saved: boolean }> {
+  const identityToken = (input as { identityToken?: unknown } | null)?.identityToken;
+  if (typeof identityToken !== "string" || !identityToken.trim() || identityToken.length > 4_096)
+    throw new Error("Invalid Libby session");
+  const current = await readTokenFile(config.auth.tokenFile).catch(() => undefined);
+  if (current === identityToken) return { saved: false };
+  const state = await new LibbyClient({ ...http, identityToken }).sync();
+  if (!state.cards?.length) throw new Error("The Libby session has no library cards");
+  await writeTokenFile(config.auth.tokenFile, identityToken);
+  if (current) logger.warn("The saved Libby login was replaced by the browser extension's Libby session.");
+  // A new account makes every kept read stale.
+  cooldown.clear();
+  return { saved: true };
 }
 
 /** Cards change rarely; opening titles in Lists reuses one card list for a minute. */
@@ -140,31 +160,32 @@ function session(): Promise<BrowserSession> {
   return browser;
 }
 
-const timelineStores = new Map<string, TimelineStore>();
+const timelineStores = new Map<string, TimelineCache>();
 
 /** Use this function to find the timeline store for `identityToken`; depends on `timelineStores` and the store factories. */
-function timelineStoreFor(identityToken: string): TimelineStore {
+function timelineStoreFor(identityToken: string): TimelineCache {
   const scope = timelineAccountScope(identityToken);
   let store = timelineStores.get(scope);
   if (!store) {
-    store = createTimelineStore(
-      createTimelineFileCache(join(dirname(config.auth.tokenFile), `timeline-${scope}.json`), scope),
-      // The shared browser keeps its own Libby sign-in; only a capture from this token's account may be saved here.
-      createTimelineBrowserSource(session, { checkAccount: createLibbyAccountCheck(identityToken, http) }),
-    );
+    store = createTimelineFileCache(join(dirname(config.auth.tokenFile), `timeline-${scope}.json`), scope);
     timelineStores.set(scope, store);
   }
   return store;
 }
 
-/** Use this function to create a Shelf client for the signed-in Libby account, with `savedToken` and the shared browser supplying its timeline cache. */
+/** Use this function to create a Shelf client for the signed-in Libby account, with `savedToken` supplying its timeline cache. */
 async function shelfClient() {
   const identityToken = await savedToken();
   const client = new LibbyClient({ ...http, identityToken });
   const timeline = timelineStoreFor(identityToken);
   return {
     sync: () => client.sync(),
-    timelineLoans: async () => ({ timeline: (await timelineForShelf(timeline))?.entries ?? [] }),
+    // Only the extension's Chrome session can export the timeline; this process never opens its own browser for it.
+    timelineLoans: async () => {
+      const saved = await timeline.read();
+      if (!saved) throw new Error("No timeline yet. Click the Libby Shelf extension icon in Chrome to send it.");
+      return { timeline: saved.entries };
+    },
   };
 }
 
@@ -187,8 +208,19 @@ function fableGet(): Promise<FableGet> {
 async function adapters() {
   const [client, get] = await Promise.all([libby().catch(() => undefined), fableGet().catch(() => undefined)]);
   if (!client && !get) throw new Error("Connect Libby or log in to Fable first");
+  const libbySide = client
+    ? libbyAdapter(
+        client,
+        (state) => {
+          if (state.cards?.length && Array.isArray(state.loans))
+            historyAccounts.set(libbySide, shelfHistoryAccountKey(state.cards));
+          else historyAccounts.delete(libbySide);
+        },
+        publicCatalog,
+      )
+    : disconnectedAdapter();
   return {
-    libby: client ? libbyAdapter(client, undefined, publicCatalog) : disconnectedAdapter(),
+    libby: libbySide,
     fable: get ? fableAdapter(get) : disconnectedAdapter(),
   };
 }
@@ -212,15 +244,44 @@ const sync: SyncOrchestrator = createSyncOrchestrator({
   metadata: bookMetadata,
   readSettings: loadSettings,
   writeSettings: async (settings) => writeFile(SETTINGS_FILE, `${JSON.stringify(settings, null, 2)}\n`),
+  async onPreview(plan, { libby }) {
+    const key = historyAccounts.get(libby);
+    if (!key) return;
+    try {
+      const entries = shelfHistory(await history.read(key), plan);
+      plan.pendingReturned = pendingReturned(entries, plan);
+      await history.write(key, entries);
+    } catch (error) {
+      logger.warn(`Could not update pending Shelf history: ${String(error)}`);
+    }
+  },
+  async onApply(plan, report, { libby }) {
+    const key = historyAccounts.get(libby);
+    if (!key) return;
+    try {
+      await history.write(key, shelfHistory(await history.read(key), plan, report));
+    } catch (error) {
+      logger.warn(`Could not update pending Shelf history: ${String(error)}`);
+    }
+  },
 });
 
 type Handler = (input: unknown) => Promise<unknown>;
-const apiRoutes: Record<string, Handler> = {
+export const apiRoutes: Record<string, Handler> = {
   "GET /api/status": async () => ({
+    // The browser extension checks `app` before sending private data to whatever answers on this port.
+    app: "libby-shelf",
     connected: !!(config.auth.identityToken ?? (await readTokenFile(config.auth.tokenFile))),
     build: BUILD,
     pid: process.pid,
   }),
+  "POST /api/libby/session": saveBrowserSession,
+  // The extension has no screen; it sends its failures here so they show in this process's log.
+  "POST /api/extension/report": async (input) => {
+    const message = (input as { message?: unknown } | null)?.message;
+    if (typeof message === "string" && message.trim()) logger.warn(`Extension: ${message.slice(0, 1_000)}`);
+    return { ok: true };
+  },
   "GET /api/cards": async () => (await (await libby()).sync()).cards ?? [],
   "GET /api/shelf": async () => listShelf(await shelfClient(), publicCatalog, logger),
   "GET /api/shelf/checkedOut": async () => listShelfSection(await shelfClient(), "checkedOut", publicCatalog, logger),
@@ -266,7 +327,17 @@ const apiRoutes: Record<string, Handler> = {
   },
   "GET /api/sync/settings": sync.getSettings,
   ...createReviewRoutes(reviews),
+  "POST /api/reviews/import": async (input) => reviews.mergeLegacy((input as { drafts?: unknown } | null)?.drafts),
   "PUT /api/sync/settings": sync.saveSettings,
+  "POST /api/sync/settings/import": async (input) => ({ imported: await importSyncSettings(SETTINGS_FILE, input) }),
+  "POST /api/sync/history/import": async (input) => {
+    const histories = (input as { histories?: unknown } | null)?.histories;
+    if (!histories || typeof histories !== "object" || Array.isArray(histories))
+      throw new Error("Invalid Shelf history");
+    const key = shelfHistoryAccountKey((await (await libby()).sync()).cards ?? []);
+    const legacy = (histories as Record<string, unknown>)[legacyShelfHistoryKey(key)];
+    return legacy === undefined ? { imported: false, skipped: false } : history.mergeLegacy(key, legacy);
+  },
   "POST /api/sync/preview": async (input) => {
     return sync.previewSync((input ?? {}) as Parameters<typeof sync.previewSync>[0]);
   },
@@ -299,9 +370,17 @@ const routes = withCooldown(
       "POST /api/sync/preview",
     ],
     // Anything that changes an account or settings makes kept reads stale.
-    writes: ["POST /api/run", "PUT /api/sync/settings", "POST /api/sync/apply", "POST /api/timeline/import"],
+    writes: [
+      "POST /api/run",
+      "PUT /api/sync/settings",
+      "POST /api/sync/settings/import",
+      "POST /api/sync/history/import",
+      "POST /api/reviews/import",
+      "POST /api/sync/apply",
+      "POST /api/timeline/import",
+    ],
   },
-  createQueryCooldown(),
+  cooldown,
 );
 
 /** Use this function to serve one built UI file; unknown paths get the app page. */
@@ -313,6 +392,17 @@ async function serveUi(pathname: string, response: ServerResponse) {
   response.writeHead(200, { "content-type": TYPES[extname(path)] ?? "application/octet-stream" }).end(content);
 }
 
+/** Use this function to accept only a loopback Host header, such as `127.0.0.1:8787` or `localhost:5173`. */
+function isLoopbackHost(host: string | undefined): boolean {
+  if (!host) return false;
+  try {
+    const { hostname } = new URL(`http://${host}`);
+    return hostname === "127.0.0.1" || hostname === "localhost";
+  } catch {
+    return false;
+  }
+}
+
 /** Use this function to answer one API request as JSON, or serve the UI; errors carry only their message. */
 async function handle(request: IncomingMessage, response: ServerResponse) {
   const { pathname } = new URL(request.url ?? "/", "http://localhost");
@@ -321,6 +411,8 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   const send = (status: number, value: unknown) =>
     response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value));
   if (!route) return send(404, { error: "Not found" });
+  // A DNS-rebinding page sends its own name as Host and Origin alike; only loopback names reach the API.
+  if (!isLoopbackHost(request.headers.host)) return send(403, { error: "Forbidden" });
   // Another website can post to 127.0.0.1 too; only the app's own page may borrow books or change settings.
   const origin = request.headers.origin;
   if (origin && origin !== `http://${request.headers.host}`) return send(403, { error: "Forbidden" });
