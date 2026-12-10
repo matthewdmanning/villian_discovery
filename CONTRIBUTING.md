@@ -91,11 +91,11 @@ Libby's Timeline page and its `share.libbyapp.com` export have no authoritative 
 
 ## CI
 
-| Workflow      | Runs                         | Jobs                                                                                                    |
-| ------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Workflow      | Runs                         | Jobs                                                                                                            |
+| ------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `ci.yml`      | PR, push `main`, merge queue | Branch name + PR title + Biome + typecheck · tests + library/UI/extension build + CLI smoke · dependency review |
-| `codeql.yml`  | PR, push `main`, weekly      | CodeQL JS/TS + Actions                                                                                  |
-| `secrets.yml` | PR, push `main`, weekly      | TruffleHog                                                                                              |
+| `codeql.yml`  | PR, push `main`, weekly      | CodeQL JS/TS + Actions                                                                                          |
+| `secrets.yml` | PR, push `main`, weekly      | TruffleHog                                                                                                      |
 
 Recommended branch protection for `main`: require PR, require status checks (`Format, lint & PR checks`, `Test & build`, `Dependency review`, `Analyze (javascript-typescript)`, `Analyze (actions)`, `TruffleHog`), squash merge only.
 
