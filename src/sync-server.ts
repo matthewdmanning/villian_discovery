@@ -37,6 +37,7 @@ import { parseTimelineImportInput } from "./libby/timeline-import.js";
 import { createTimelineFileCache, type TimelineCache, timelineAccountScope } from "./libby/timeline-store.js";
 import { createReviewFileStore } from "./reviews/review-file-store.js";
 import { createReviewRoutes } from "./reviews/review-routes.js";
+import { type ApiContract, type ApiRoute, ROUTE_KINDS } from "./shared/api-routes.js";
 import { ProviderError } from "./shared/errors.js";
 import { createNodeGatewayFetch } from "./shared/gateway/node-gateway.js";
 import { createJsonObjectFile } from "./shared/json-file.js";
@@ -274,7 +275,7 @@ const sync: SyncOrchestrator = createSyncOrchestrator({
 });
 
 type Handler = (input: unknown) => Promise<unknown>;
-export const apiRoutes: Record<string, Handler> = {
+export const apiRoutes: { [Route in ApiRoute]: (input: unknown) => Promise<ApiContract[Route]["output"]> } = {
   "GET /api/status": async () => ({
     // The browser extension checks `app` before sending private data to whatever answers on this port.
     app: "libby-shelf",
@@ -360,38 +361,11 @@ export const apiRoutes: Record<string, Handler> = {
 };
 
 // External reads share results for a short cooldown so repeated clicks do not hammer Libby, Fable or catalogs.
-const routes = withCooldown(
+const routesOfKind = (kind: (typeof ROUTE_KINDS)[ApiRoute]) =>
+  (Object.keys(ROUTE_KINDS) as ApiRoute[]).filter((route) => ROUTE_KINDS[route] === kind);
+const routes: Record<string, Handler> = withCooldown(
   apiRoutes,
-  {
-    reads: [
-      "GET /api/cards",
-      "GET /api/shelf/checkedOut",
-      "GET /api/shelf/holds",
-      "GET /api/shelf/returned",
-      "POST /api/shelf/titles",
-      "GET /api/lists",
-      "GET /api/past-checkouts",
-      "POST /api/lists/availability",
-      "GET /api/tags",
-      "POST /api/isbn",
-      "POST /api/isbn/resolve",
-      "POST /api/ratings",
-      "POST /api/recommendations",
-      "POST /api/search",
-      "POST /api/awards/search",
-      "POST /api/sync/preview",
-    ],
-    // Anything that changes an account or settings makes kept reads stale.
-    writes: [
-      "POST /api/run",
-      "PUT /api/sync/settings",
-      "POST /api/sync/settings/import",
-      "POST /api/sync/history/import",
-      "POST /api/reviews/import",
-      "POST /api/sync/apply",
-      "POST /api/timeline/import",
-    ],
-  },
+  { reads: routesOfKind("read"), writes: routesOfKind("write") },
   cooldown,
 );
 
@@ -420,8 +394,13 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   const { pathname } = new URL(request.url ?? "/", "http://localhost");
   if (!pathname.startsWith("/api/")) return serveUi(pathname, response);
   const route = routes[`${request.method} ${pathname}`];
-  const send = (status: number, value: unknown) =>
+  const started = Date.now();
+  // One line per API request, without bodies: they can hold the Libby session and private shelf data.
+  const send = (status: number, value: unknown) => {
+    const error = status >= 400 ? `: ${(value as { error?: string }).error}` : "";
+    logger.info(`${request.method} ${pathname} ${status} ${Date.now() - started}ms${error}`);
     response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value));
+  };
   if (!route) return send(404, { error: "Not found" });
   // A DNS-rebinding page sends its own name as Host and Origin alike; only loopback names reach the API.
   if (!isLoopbackHost(request.headers.host)) return send(403, { error: "Forbidden" });

@@ -6,6 +6,7 @@ import type { ListLibraryAvailability } from "../../../src/libby/libby-list-avai
 import type { ListsData, PastCheckouts } from "../../../src/libby/libby-lists.ts";
 import type { ShelfData } from "../../../src/libby/libby-shelf.ts";
 import type { ReviewIO } from "../../../src/reviews/review-io.ts";
+import type { ApiContract } from "../../../src/shared/api-routes.ts";
 import type { LibbyCard, ThunderMedia } from "../../../src/shared/types.js";
 import type { SyncSettings } from "../../../src/sync/sync-config.ts";
 import type { SyncApplyReport, SyncApprovals, SyncPlan, SyncPreviewOptions } from "../../../src/sync/sync-plan.ts";
@@ -29,7 +30,7 @@ export interface LibraryApi {
   cards(tokenFile: string): Promise<LibbyCard[]>;
   shelfSection(section: keyof ShelfData): Promise<ShelfData[keyof ShelfData]>;
   /** Format and narrators of titles by ID, for rows a section returned without them. */
-  shelfTitles(ids: string[]): Promise<Record<string, { mediaType?: string; narrators: string[] }>>;
+  shelfTitles(ids: string[]): Promise<ApiContract["POST /api/shelf/titles"]["output"]>;
   tags(): Promise<unknown>;
   lists(): Promise<ListsData>;
   /** Past Libby loans, from Libby's Borrowed tag. */

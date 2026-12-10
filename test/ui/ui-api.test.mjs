@@ -20,7 +20,7 @@ describe("liveApi call", () => {
   it("waits for a restarted server and sends a repeatable call again", async () => {
     vi.useFakeTimers();
     const fetch = serverDownOnce();
-    const status = call("GET", "status");
+    const status = call("GET /api/status");
     await vi.advanceTimersByTimeAsync(2_000);
     expect(await status).toEqual({ connected: false });
     expect(fetch).toHaveBeenCalledTimes(2);
@@ -28,7 +28,7 @@ describe("liveApi call", () => {
 
   it("never sends a borrow or apply call twice", async () => {
     const fetch = serverDownOnce();
-    await expect(call("POST", "run", {}, false)).rejects.toThrow("Failed to fetch");
+    await expect(call("POST /api/run", {}, false)).rejects.toThrow("Failed to fetch");
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 });

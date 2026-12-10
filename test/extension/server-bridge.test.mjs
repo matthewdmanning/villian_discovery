@@ -32,6 +32,7 @@ function stubPage({
       : inner(injection),
   );
   const stored = structuredClone(storage);
+  const sessionStored = {};
   vi.stubGlobal("chrome", {
     tabs: {
       query: vi.fn(async (filter) => (filter?.status === "loading" ? loadingTabs : tabs)),
@@ -40,6 +41,10 @@ function stubPage({
     },
     scripting: { executeScript: runScript },
     storage: {
+      session: {
+        get: vi.fn(async () => structuredClone(sessionStored)),
+        set: vi.fn(async (values) => Object.assign(sessionStored, structuredClone(values))),
+      },
       local: {
         get: vi.fn(async () => structuredClone(stored)),
         set: vi.fn(async (values) => Object.assign(stored, structuredClone(values))),
@@ -60,7 +65,7 @@ describe("extension server bridge", () => {
     expect(executeScript).toHaveBeenCalledWith(
       expect.objectContaining({
         target: { tabId: 7 },
-        args: [LOCAL_SERVER_URL, entries],
+        args: [LOCAL_SERVER_URL, "POST /api/timeline/import", entries],
       }),
     );
     expect(request).toHaveBeenCalledWith(
@@ -222,6 +227,22 @@ describe("extension server bridge", () => {
     expect(chrome.scripting.executeScript).toHaveBeenCalledWith(expect.objectContaining({ target: { tabId: 9 } }));
   });
 
+  it("wakes a sleeping local UI tab before uploading through it", async () => {
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ count: 1, updatedAt: 42 })));
+    vi.stubGlobal("location", { origin: LOCAL_SERVER_URL });
+    const sleeping = { id: 7, status: "unloaded", discarded: true, url: `${LOCAL_SERVER_URL}/` };
+    stubPage({ tabs: [sleeping] });
+    // Chrome loads a sleeping tab only once something reloads it.
+    let status = "unloaded";
+    chrome.tabs.reload = vi.fn(async () => {
+      status = "complete";
+    });
+    chrome.tabs.get = vi.fn(async () => ({ ...sleeping, status }));
+
+    await expect(uploadTimeline(entries)).resolves.toEqual({ count: 1, updatedAt: 42 });
+    expect(chrome.tabs.reload).toHaveBeenCalledWith(7);
+  });
+
   it("sends nothing to a process on the port that is not libby-shelf", async () => {
     const request = vi.fn(async (path) => {
       if (path === `${LOCAL_SERVER_URL}/api/status`) return new Response(JSON.stringify({ app: "something-else" }));
@@ -307,5 +328,23 @@ describe("extension server bridge", () => {
     await reportToLocalServer("failed: Open a signed-in Libby tab first.");
     expect(chrome.tabs.create).not.toHaveBeenCalled();
     expect(chrome.scripting.executeScript).not.toHaveBeenCalled();
+  });
+
+  it("sends waiting reports one at a time, oldest first, once the local UI is open", async () => {
+    const posted = [];
+    vi.stubGlobal("fetch", async (_path, init) => {
+      posted.push(JSON.parse(init.body).message);
+      return new Response("{}");
+    });
+    vi.stubGlobal("location", { origin: LOCAL_SERVER_URL });
+    const tabs = [];
+    stubPage({ tabs });
+
+    await reportToLocalServer("failed: first");
+    tabs.push({ id: 7, status: "complete", url: `${LOCAL_SERVER_URL}/` });
+    await reportToLocalServer("sent 2 timeline entries");
+    await reportToLocalServer("sent 3 timeline entries");
+
+    expect(posted).toEqual(["failed: first", "sent 2 timeline entries", "sent 3 timeline entries"]);
   });
 });

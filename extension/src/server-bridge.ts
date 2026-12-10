@@ -1,5 +1,6 @@
 import type { TimelineEntry } from "../../src/libby/libby-timeline.ts";
 import { parseReviewDrafts, type ReviewDrafts } from "../../src/reviews/review-io.ts";
+import type { ApiContract, ApiRoute } from "../../src/shared/api-routes.ts";
 import { SyncSettingsSchema } from "../../src/sync/sync-config.ts";
 import { libbyClient } from "./libby-session.ts";
 import { LOCAL_SERVER_APP, LOCAL_SERVER_URL } from "./local-protocol.ts";
@@ -24,10 +25,14 @@ export class NoLibbySessionError extends Error {
   }
 }
 
-interface TimelineImportResult {
-  count: number;
-  updatedAt: number;
-}
+type TimelineImportResult = ApiContract["POST /api/timeline/import"]["output"];
+
+/** The routes the legacy migration posts to. Injected functions cannot use imports, so routes reach them as arguments. */
+const MIGRATION_ROUTES = {
+  reviews: "POST /api/reviews/import",
+  settings: "POST /api/sync/settings/import",
+  history: "POST /api/sync/history/import",
+} as const satisfies Record<string, ApiRoute>;
 
 type TimelineUploader = (entries: readonly TimelineEntry[]) => Promise<TimelineImportResult>;
 
@@ -65,11 +70,15 @@ interface PageMigrationResult {
 }
 
 /** Use this function in the local UI tab to post validated timeline data through its same-origin server connection. */
-async function postTimelineOnLocalPage(origin: string, entries: readonly TimelineEntry[]): Promise<PageUploadResult> {
+async function postTimelineOnLocalPage(
+  origin: string,
+  route: ApiRoute,
+  entries: readonly TimelineEntry[],
+): Promise<PageUploadResult> {
   if (location.origin !== origin) {
     return { ok: false, error: "The local server tab changed before upload." };
   }
-  const response = await fetch(`${origin}/api/timeline/import`, {
+  const response = await fetch(`${origin}${route.split(" ")[1]}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ timeline: entries }),
@@ -80,30 +89,60 @@ async function postTimelineOnLocalPage(origin: string, entries: readonly Timelin
     : { ok: false, error: result.error ?? "Could not upload the Libby timeline." };
 }
 
-/** Use this function in the local UI tab to write one extension message to the local backend's log. */
-async function postReportOnLocalPage(origin: string, message: string): Promise<{ ok: boolean }> {
-  if (location.origin !== origin) return { ok: false };
-  const response = await fetch(`${origin}/api/extension/report`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ message }),
-  });
-  return { ok: response.ok };
+/** Use this function in the local UI tab to write each extension message to the local backend's log, oldest first. */
+async function postReportsOnLocalPage(origin: string, route: ApiRoute, messages: string[]): Promise<{ sent: number }> {
+  if (location.origin !== origin) return { sent: 0 };
+  let sent = 0;
+  for (const message of messages) {
+    const response = await fetch(`${origin}${route.split(" ")[1]}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ message }),
+    });
+    if (!response.ok) break;
+    sent += 1;
+  }
+  return { sent };
 }
 
-/** Use this function to record an extension result in the local backend's log; a failed report is ignored, and no tab is opened just for it. */
+/** Use this function to log one transfer step to the worker's console. Never pass tokens or shelf data. */
+export const logStep = (step: string) => console.info(`[libby-shelf] ${new Date().toISOString()} ${step}`);
+
+// Reports not yet in the server's log. Session storage keeps them when Chrome stops the idle worker.
+const UNSENT_KEY = "unsentReports";
+const UNSENT_LIMIT = 20;
+
+/** Use this function to read the reports still waiting to reach the server's log. */
+async function unsentReports(): Promise<string[]> {
+  return ((await chrome.storage.session.get(UNSENT_KEY))[UNSENT_KEY] as string[] | undefined) ?? [];
+}
+
+/** Use this function to record an extension result in the local backend's log; a report that cannot be sent waits for the next one, and no tab is opened just for it. */
 export async function reportToLocalServer(message: string): Promise<void> {
-  await runOnLocalPage(postReportOnLocalPage, [message], "No local libby-shelf tab for the report.", {
-    open: false,
-  }).catch(() => undefined);
+  const waiting = [...(await unsentReports()), message].slice(-UNSENT_LIMIT);
+  await chrome.storage.session.set({ [UNSENT_KEY]: waiting });
+  const result = await runOnLocalPage(
+    postReportsOnLocalPage,
+    ["POST /api/extension/report", waiting],
+    "No local libby-shelf tab for the report.",
+    { open: false },
+  ).catch((error: unknown) => {
+    logStep(`report not sent: ${error instanceof Error ? error.message : String(error)}`);
+    return undefined;
+  });
+  if (result?.sent) await chrome.storage.session.set({ [UNSENT_KEY]: waiting.slice(result.sent) });
 }
 
 /** Use this function in the local UI tab to give the local backend the browser's Libby session through its same-origin connection. */
-async function postSessionOnLocalPage(origin: string, identityToken: string): Promise<{ ok: boolean; error?: string }> {
+async function postSessionOnLocalPage(
+  origin: string,
+  route: ApiRoute,
+  identityToken: string,
+): Promise<{ ok: boolean; error?: string }> {
   if (location.origin !== origin) {
     return { ok: false, error: "The local server tab changed before the Libby session was sent." };
   }
-  const response = await fetch(`${origin}/api/libby/session`, {
+  const response = await fetch(`${origin}${route.split(" ")[1]}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ identityToken }),
@@ -114,7 +153,11 @@ async function postSessionOnLocalPage(origin: string, identityToken: string): Pr
 }
 
 /** Use this function in the local UI tab to merge legacy extension data without replacing server-owned records. */
-async function migrateLegacyOnLocalPage(origin: string, legacy: LegacyBridgeData): Promise<PageMigrationResult> {
+async function migrateLegacyOnLocalPage(
+  origin: string,
+  routes: typeof MIGRATION_ROUTES,
+  legacy: LegacyBridgeData,
+): Promise<PageMigrationResult> {
   if (location.origin !== origin) {
     return { ok: false, error: "The local server tab changed before migration." };
   }
@@ -122,7 +165,7 @@ async function migrateLegacyOnLocalPage(origin: string, legacy: LegacyBridgeData
   let importedReviews = 0;
   let skippedReviews = 0;
   if (Object.keys(legacy.reviews).length) {
-    const response = await fetch(`${origin}/api/reviews/import`, {
+    const response = await fetch(`${origin}${routes.reviews.split(" ")[1]}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ drafts: legacy.reviews }),
@@ -138,7 +181,7 @@ async function migrateLegacyOnLocalPage(origin: string, legacy: LegacyBridgeData
   let migratedSettings = false;
   let settingsSkipped = false;
   if (legacy.settings) {
-    const saved = await fetch(`${origin}/api/sync/settings/import`, {
+    const saved = await fetch(`${origin}${routes.settings.split(" ")[1]}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(legacy.settings),
@@ -155,7 +198,7 @@ async function migrateLegacyOnLocalPage(origin: string, legacy: LegacyBridgeData
   let historySkipped = false;
   let historyPending = false;
   if (Object.keys(legacy.histories).length) {
-    const response = await fetch(`${origin}/api/sync/history/import`, {
+    const response = await fetch(`${origin}${routes.history.split(" ")[1]}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ histories: legacy.histories }),
@@ -195,7 +238,12 @@ async function waitForLocalPage(tabId: number): Promise<void> {
     const onUpdated = (id: number, change: { status?: string }, tab: chrome.tabs.Tab) => {
       if (id === tabId && change.status === "complete" && isLocalUiUrl(tab.url)) finish();
     };
-    const timer = setTimeout(() => finish(new Error("The local libby-shelf tab did not finish loading.")), 15_000);
+    const timer = setTimeout(() => {
+      chrome.tabs.get(tabId).then(
+        (tab) => finish(new Error(`The local libby-shelf tab did not finish loading (tab ${tabId} is ${tab.status}).`)),
+        () => finish(new Error("The local libby-shelf tab was closed.")),
+      );
+    }, 15_000);
     chrome.tabs.onUpdated.addListener(onUpdated);
     // The tab can finish loading before the listener is added.
     chrome.tabs.get(tabId).then(
@@ -206,16 +254,22 @@ async function waitForLocalPage(tabId: number): Promise<void> {
 }
 
 /** Use this function in the local UI tab to confirm the process on the port is libby-shelf before anything private is sent to it. */
-async function checkLocalServer(origin: string, app: string): Promise<{ ok: boolean }> {
+async function checkLocalServer(origin: string, route: ApiRoute, app: string): Promise<{ ok: boolean }> {
   if (location.origin !== origin) return { ok: false };
   try {
-    const response = await fetch(`${origin}/api/status`, { cache: "no-store" });
+    const response = await fetch(`${origin}${route.split(" ")[1]}`, { cache: "no-store" });
     const status = (await response.json()) as { app?: unknown };
     return { ok: response.ok && status.app === app };
   } catch {
     return { ok: false };
   }
 }
+
+// Tabs this bridge woke from sleep; their reload must not start another automatic transfer.
+const wokenTabs = new Set<number>();
+
+/** Use this function to learn, once, whether tab `tabId` finished loading only because the bridge woke it. */
+export const takeWokenTab = (tabId: number) => wokenTabs.delete(tabId);
 
 /**
  * Use this function to run one self-contained function in the local UI tab, so its requests carry that page's origin.
@@ -234,16 +288,26 @@ async function runOnLocalPage<Args extends unknown[], Result>(
   const loading = (await chrome.tabs.query({ status: "loading" })).find(
     (candidate) => candidate.id !== undefined && isLocalUiUrl(candidate.pendingUrl),
   );
-  const found = tabs.find((candidate) => candidate.id !== undefined && isLocalUiUrl(candidate.url)) ?? loading;
+  const appTabs = tabs.filter((candidate) => candidate.id !== undefined && isLocalUiUrl(candidate.url));
+  // A loaded tab is used before a sleeping one.
+  const found = appTabs.find((candidate) => !candidate.discarded) ?? loading ?? appTabs[0];
+  logStep(
+    `${func.name}: app tabs [${tabs.map((t) => `${t.id}:${t.status}${t.discarded ? ":discarded" : ""}`).join(", ")}], using ${found?.id ?? (open ? "a new tab" : "none")}`,
+  );
   if (!found && !open) return undefined;
   // Open the app in the background when no tab shows it, so the user never has to.
   const tab = found ?? (await chrome.tabs.create({ url: `${LOCAL_SERVER_URL}/`, active: false }));
   if (tab?.id === undefined) throw new Error(missingTabMessage);
+  // Chrome puts idle tabs to sleep, and a sleeping tab never finishes loading by itself.
+  if (tab.discarded) {
+    wokenTabs.add(tab.id);
+    await chrome.tabs.reload(tab.id);
+  }
   if (tab.status !== "complete") await waitForLocalPage(tab.id);
   const [check] = await chrome.scripting.executeScript({
     target: { tabId: tab.id },
     func: checkLocalServer,
-    args: [LOCAL_SERVER_URL, LOCAL_SERVER_APP],
+    args: [LOCAL_SERVER_URL, "GET /api/status", LOCAL_SERVER_APP],
   });
   if (!check?.result?.ok) throw new Error("The process on port 8787 is not libby-shelf, so nothing was sent to it.");
   const [injection] = await chrome.scripting.executeScript({
@@ -260,7 +324,7 @@ export async function sendLibbySession(): Promise<void> {
   if (!client?.identityToken) throw new NoLibbySessionError();
   const result = await runOnLocalPage(
     postSessionOnLocalPage,
-    [client.identityToken],
+    ["POST /api/libby/session", client.identityToken],
     "Open the local libby-shelf tab before sending the Libby session.",
   );
   if (!result?.ok) throw new Error(result?.error ?? "Could not send the Libby session.");
@@ -327,7 +391,7 @@ export async function migrateLegacyData(): Promise<LegacyMigrationResult> {
   if (!legacy) return NO_MIGRATION;
   const result = await runOnLocalPage(
     migrateLegacyOnLocalPage,
-    [legacy],
+    [MIGRATION_ROUTES, legacy],
     "Open the local libby-shelf tab before migrating extension data.",
   );
   if (!result?.ok) {
@@ -364,7 +428,7 @@ export async function uploadTimeline(
 async function uploadTimelineOnLocalPage(entries: readonly TimelineEntry[]): Promise<TimelineImportResult> {
   const result = await runOnLocalPage(
     postTimelineOnLocalPage,
-    [entries],
+    ["POST /api/timeline/import", entries],
     "Open the local libby-shelf tab before sending its timeline.",
   );
   if (!result?.ok) throw new Error(result?.error ?? "Could not upload the Libby timeline.");
