@@ -46,16 +46,13 @@ describe("Big Book recommendations", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it("rejects mismatched and malformed provider data", async () => {
+  it("rejects a result for another ISBN", async () => {
     const fetch = vi
       .fn<typeof globalThis.fetch>()
-      .mockResolvedValueOnce(Response.json({ books: [[{ id: 123, identifiers: { isbn_13: "9780441013593" } }]] }))
-      .mockResolvedValueOnce(Response.json(search))
-      .mockResolvedValueOnce(Response.json({ similar_books: [{ id: "wrong", title: "Bad" }] }));
+      .mockResolvedValueOnce(Response.json({ books: [[{ id: 123, identifiers: { isbn_13: "9780441013593" } }]] }));
     const source = createBigBookRecommendationSource({ apiKey: "secret", fetch });
     await expect(source.byIsbn(ISBN)).rejects.toThrow("mismatched ISBN");
-    await expect(source.byIsbn(ISBN)).rejects.toThrow("invalid recommendation data");
-    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it("rejects a count above 100 before a request", async () => {

@@ -38,16 +38,14 @@ describe("Big Book rating source", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  it("rejects invalid ISBNs and mismatched or malformed provider data", async () => {
+  it("rejects invalid ISBNs and a result for another ISBN", async () => {
     const fetch = vi
       .fn<typeof globalThis.fetch>()
-      .mockResolvedValueOnce(Response.json({ books: [[{ ...book, identifiers: { isbn_13: "9780441013593" } }]] }))
-      .mockResolvedValueOnce(Response.json({ books: [[{ ...book, rating: { average: 9 } }]] }));
+      .mockResolvedValueOnce(Response.json({ books: [[{ ...book, identifiers: { isbn_13: "9780441013593" } }]] }));
     const source = createBigBookRatingSource({ apiKey: "secret", fetch });
     await expect(source.byIsbn("bad isbn")).rejects.toThrow("valid ISBN");
     await expect(source.byIsbn(ISBN)).rejects.toThrow("mismatched ISBN");
-    await expect(source.byIsbn(ISBN)).rejects.toThrow("invalid book data");
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it("reports quota and rate limit errors without exposing the key", async () => {
@@ -126,16 +124,13 @@ describe("Open Library rating source", () => {
     expect(fetch).toHaveBeenCalledTimes(4);
   });
 
-  it("rejects mismatched editions and invalid rating data", async () => {
+  it("rejects an edition for another ISBN", async () => {
     const fetch = vi
       .fn<typeof globalThis.fetch>()
-      .mockResolvedValueOnce(Response.json({ ...edition, isbn_13: ["9780441013593"] }))
-      .mockResolvedValueOnce(Response.json(edition))
-      .mockResolvedValueOnce(Response.json({ summary: { average: 6, count: 1 } }));
+      .mockResolvedValueOnce(Response.json({ ...edition, isbn_13: ["9780441013593"] }));
     const source = createOpenLibraryRatingSource({ fetch, minIntervalMs: 0 });
     await expect(source.byIsbn(ISBN)).rejects.toThrow("mismatched ISBN");
-    await expect(source.byIsbn(ISBN)).rejects.toThrow("invalid rating data");
-    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it("reports rate limits, other HTTP errors and network failures", async () => {

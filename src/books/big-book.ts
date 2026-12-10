@@ -3,17 +3,18 @@
 import { z } from "zod";
 import { ProviderError } from "../shared/errors.js";
 
+// Provider value ranges are documented by the provider; only the types we read are checked here.
 const book = z.object({
-  id: z.number().int().positive(),
+  id: z.number(),
   title: z.string().trim().min(1).optional(),
   identifiers: z.object({ isbn_13: z.string() }).optional(),
-  rating: z.object({ average: z.number().min(0).max(1) }).optional(),
+  rating: z.object({ average: z.number() }).optional(),
 });
 const search = z.object({ books: z.array(z.array(z.unknown())) });
 const similar = z.object({
   similar_books: z.array(
     z.object({
-      id: z.number().int().positive(),
+      id: z.number(),
       title: z.string().trim().min(1),
       image: z.string().url().optional(),
     }),

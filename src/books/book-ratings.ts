@@ -63,7 +63,7 @@ export function createBigBookRatingSource(options: BigBookRatingOptions): BookRa
 }
 
 const openLibraryRatings = z.object({
-  summary: z.object({ average: z.number().min(1).max(5).nullable(), count: z.number().int().nonnegative() }),
+  summary: z.object({ average: z.number().nullable(), count: z.number() }),
 });
 
 export type OpenLibraryRatingOptions = OpenLibraryOptions;

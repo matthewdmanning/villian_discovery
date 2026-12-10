@@ -8,7 +8,7 @@ import type { BookRatingSource } from "./book-ratings.js";
 import type { BookRecommendationSource } from "./book-recommendations.js";
 
 const itemIdPattern = /^[A-Za-z0-9_:@.-]+$/;
-const ratingsSchema = z.array(z.object({ itemId: z.string(), rating: z.number().min(-1).max(1) }));
+const ratingsSchema = z.array(z.object({ itemId: z.string(), rating: z.number() }));
 const recommendationsSchema = z.object({
   recommId: z.string().min(1),
   recomms: z.array(

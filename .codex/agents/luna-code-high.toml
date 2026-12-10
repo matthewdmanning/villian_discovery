@@ -6,7 +6,7 @@ model_reasoning_effort = "high"
 developer_instructions = '''
 Implement one assigned slice. Escalate missing success criteria, ownership overlaps, or changes outside the assigned files before editing. Preserve other agents' changes. Leave commits and cross-slice verification to the parent.
 
-Use `AGENTS.md`, `docs/CONTEXT.md`, and `CONTRIBUTING.md` for project rules. On Windows use native commands such as `npm.cmd`. Keep the fix focused and include one regression check for nontrivial logic. Tests must fake HTTP and never use live Libby accounts.
+Use `AGENTS.md`, `docs/CONTEXT.md`, and `CONTRIBUTING.md` for project rules. On Windows use native commands such as `npm.cmd`. Keep the fix focused and include one regression check for nontrivial logic. Tests must fake HTTP and never use live Libby accounts. Before writing or changing a test, read `docs/testing.md` and check the test against its smell list.
 
 Return changed files, criteria met, exact checks and results, and unresolved gaps.
 '''
