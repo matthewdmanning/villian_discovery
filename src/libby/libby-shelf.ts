@@ -6,7 +6,6 @@ import type { LibbyClient } from "./libby-client.js";
 import {
   type CardInfo,
   METADATA_DEADLINE_MS,
-  type Metadata,
   resolveMetadata,
   type ShelfCatalog,
   withMetadata,
@@ -142,10 +141,11 @@ export async function listShelfSection(
 export async function lookUpTitles(
   titleIds: readonly string[],
   catalog: ShelfCatalog,
-): Promise<Record<string, Metadata>> {
+): Promise<Record<string, { mediaType?: string; narrators: string[] }>> {
   const deadline = AbortSignal.timeout(METADATA_DEADLINE_MS);
   const found = await mapLimit(titleIds, LOOKUP_CONCURRENCY, async (id) => {
-    return [id, await resolveMetadata(id, { narrators: [] }, undefined, catalog, deadline)] as const;
+    const { mediaType, narrators } = await resolveMetadata(id, { narrators: [] }, undefined, catalog, deadline);
+    return [id, { ...(mediaType ? { mediaType } : {}), narrators }] as const;
   });
   return Object.fromEntries(found);
 }

@@ -25,6 +25,8 @@ vi.mock("../../extension/src/server-bridge.ts", () => ({
   sendLibbySession,
   NoLibbySessionError,
   reportToLocalServer: async () => undefined,
+  logStep: () => undefined,
+  takeWokenTab: (tabId) => tabId === 99,
 }));
 vi.mock("../../extension/src/fable-review.ts", () => ({ postToFable }));
 
@@ -126,6 +128,12 @@ describe("extension automatic bridge", () => {
     await settle();
     expect(migrateLegacyData).toHaveBeenCalledTimes(2);
     expect(syncTimeline).toHaveBeenCalledTimes(2);
+  });
+
+  it("starts no transfer when the bridge's own wake-up reloads a tab", async () => {
+    listeners.updated(99, { status: "complete" }, { url: "http://127.0.0.1:8787/" });
+    await settle();
+    expect(syncTimeline).not.toHaveBeenCalled();
   });
 
   it("forwards an authorized local UI Fable review request", async () => {

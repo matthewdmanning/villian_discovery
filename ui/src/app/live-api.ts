@@ -1,3 +1,4 @@
+import type { ApiContract, ApiRoute } from "../../../src/shared/api-routes.ts";
 import type { LibraryApi } from "../shared/api.ts";
 
 // The launcher restarts a stopped server within seconds; the page waits for it instead of failing.
@@ -8,7 +9,12 @@ const SERVER_RESTART_WAIT_MS = 60_000;
  * server does not answer, a call that is safe to repeat waits for the restarted server and sends again. Borrow
  * and apply calls are never sent twice.
  */
-export async function call<T>(method: string, path: string, body?: unknown, repeatable = true): Promise<T> {
+export async function call<Route extends ApiRoute>(
+  route: Route,
+  body?: ApiContract[Route]["input"],
+  repeatable = true,
+): Promise<ApiContract[Route]["output"]> {
+  const [method, url] = route.split(" ") as [string, string];
   const init: RequestInit = {
     method,
     headers: { "content-type": "application/json" },
@@ -17,14 +23,14 @@ export async function call<T>(method: string, path: string, body?: unknown, repe
   let response: Response;
   for (const deadline = Date.now() + SERVER_RESTART_WAIT_MS; ; await new Promise((r) => setTimeout(r, 2_000))) {
     try {
-      response = await fetch(`/api/${path}`, init);
+      response = await fetch(url, init);
       break;
     } catch (error) {
       if (!repeatable || Date.now() > deadline) throw error;
     }
   }
-  const result = (await response.json()) as T & { error?: string };
-  if (!response.ok) throw new Error(result.error ?? `Request failed: ${path}`);
+  const result = (await response.json()) as ApiContract[Route]["output"] & { error?: string };
+  if (!response.ok) throw new Error(result.error ?? `Request failed: ${url}`);
   return result;
 }
 
@@ -32,26 +38,28 @@ export async function call<T>(method: string, path: string, body?: unknown, repe
 export const liveApi: LibraryApi = {
   demo: false,
   reviews: {
-    read: () => call("GET", "reviews"),
+    read: () => call("GET /api/reviews"),
     // Saving one book's whole draft is safe to repeat after a server restart.
-    write: (draft) => call<void>("PUT", "reviews", { draft }),
+    write: async (draft) => {
+      await call("PUT /api/reviews", { draft });
+    },
   },
-  cards: () => call("GET", "cards"),
-  shelfSection: (section) => call("GET", `shelf/${section}`),
-  shelfTitles: (ids) => call("POST", "shelf/titles", { ids }),
-  tags: () => call("GET", "tags"),
-  lists: () => call("GET", "lists"),
-  pastCheckouts: () => call("GET", "past-checkouts"),
-  listAvailability: (titleId) => call("POST", "lists/availability", { titleId }),
-  lookupIsbn: (isbn) => call("POST", "isbn", { isbn }),
-  resolveIsbn: (isbn) => call("POST", "isbn/resolve", { isbn }),
-  search: (book, config) => call("POST", "search", { book, config }),
-  searchAwards: (query) => call("POST", "awards/search", { query }),
-  run: (books, config) => call("POST", "run", { books, config }, false),
-  previewSync: (options) => call("POST", "sync/preview", options ?? {}),
-  applySync: (planId, approvals) => call("POST", "sync/apply", { planId, approvals }, false),
-  getSyncSettings: () => call("GET", "sync/settings"),
-  saveSyncSettings: (input) => call("PUT", "sync/settings", input),
+  cards: () => call("GET /api/cards"),
+  shelfSection: (section) => call(`GET /api/shelf/${section}`),
+  shelfTitles: (ids) => call("POST /api/shelf/titles", { ids }),
+  tags: () => call("GET /api/tags"),
+  lists: () => call("GET /api/lists"),
+  pastCheckouts: () => call("GET /api/past-checkouts"),
+  listAvailability: (titleId) => call("POST /api/lists/availability", { titleId }),
+  lookupIsbn: (isbn) => call("POST /api/isbn", { isbn }),
+  resolveIsbn: (isbn) => call("POST /api/isbn/resolve", { isbn }),
+  search: (book, config) => call("POST /api/search", { book, config }),
+  searchAwards: (query) => call("POST /api/awards/search", { query }),
+  run: (books, config) => call("POST /api/run", { books, config }, false),
+  previewSync: (options) => call("POST /api/sync/preview", options ?? {}),
+  applySync: (planId, approvals) => call("POST /api/sync/apply", { planId, approvals }, false),
+  getSyncSettings: () => call("GET /api/sync/settings"),
+  saveSyncSettings: (input) => call("PUT /api/sync/settings", input),
 };
 
 export { liveApi as api };

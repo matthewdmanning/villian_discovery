@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseBookLine } from "../../src/borrow/input.ts";
 import { parseConfig } from "../../src/libby/config.ts";
 import { EMPTY_REVIEW_DRAFT } from "../../src/reviews/review-io.ts";
+import { ROUTE_KINDS } from "../../src/shared/api-routes.ts";
 import { resolveSyncSettings, SYNC_FALLBACKS } from "../../src/sync/sync-config.ts";
 import { liveApi } from "../../ui/src/app/live-api.ts";
 import { demoApi } from "../../ui/src/demo/demo-api.ts";
@@ -42,31 +43,37 @@ function liveServer() {
   const plan = { id: "plan", rows: [], operations: [], snapshots: { libby: [], fable: [] } };
   return (route, body) => {
     const routes = {
-      "GET reviews": () => drafts,
-      "PUT reviews": () => {
+      "GET /api/reviews": () => drafts,
+      "PUT /api/reviews": () => {
         drafts[body.draft.libbyId] = body.draft;
         return { saved: true };
       },
-      "GET cards": () => [card],
-      "GET shelf/checkedOut": () => shelf.checkedOut,
-      "GET shelf/holds": () => shelf.holds,
-      "GET shelf/returned": () => shelf.returned,
-      "GET tags": () => ({ tags: [tag] }),
-      "GET lists": () => ({ tags: [tag], items: [listItem] }),
-      "GET past-checkouts": () => ({ status: "available", source: "borrowed-tag", items: [listItem] }),
-      "POST lists/availability": () => [{ card, status: "ok", media }],
-      "POST isbn": () => ({ title: "Piranesi", authors: ["Susanna Clarke"], isbns: [ISBN], source: "open-library" }),
-      "POST search": () => [{ card, media, titleScore: 1 }],
-      "POST run": () => body.books.map((book) => ({ input: book.raw, title: book.title, status: "would-borrow" })),
-      "POST sync/preview": () => plan,
-      "POST sync/apply": () => (body.planId === plan.id ? { planId: plan.id, outcomes: [] } : undefined),
-      "GET sync/settings": () => resolveSyncSettings(settings),
-      "PUT sync/settings": () => {
+      "GET /api/cards": () => [card],
+      "GET /api/shelf/checkedOut": () => shelf.checkedOut,
+      "GET /api/shelf/holds": () => shelf.holds,
+      "GET /api/shelf/returned": () => shelf.returned,
+      "GET /api/tags": () => ({ tags: [tag] }),
+      "GET /api/lists": () => ({ tags: [tag], items: [listItem] }),
+      "GET /api/past-checkouts": () => ({ status: "available", source: "borrowed-tag", items: [listItem] }),
+      "POST /api/lists/availability": () => [{ card, status: "ok", media }],
+      "POST /api/isbn": () => ({
+        title: "Piranesi",
+        authors: ["Susanna Clarke"],
+        isbns: [ISBN],
+        source: "open-library",
+      }),
+      "POST /api/search": () => [{ card, media, titleScore: 1 }],
+      "POST /api/run": () => body.books.map((book) => ({ input: book.raw, title: book.title, status: "would-borrow" })),
+      "POST /api/sync/preview": () => plan,
+      "POST /api/sync/apply": () => (body.planId === plan.id ? { planId: plan.id, outcomes: [] } : undefined),
+      "GET /api/sync/settings": () => resolveSyncSettings(settings),
+      "PUT /api/sync/settings": () => {
         settings = body;
         return resolveSyncSettings(settings);
       },
     };
-    if (!routes[route]) throw new Error(`Unexpected local route: ${route}`);
+    // The route must be one the real server declares.
+    if (!(route in ROUTE_KINDS) || !routes[route]) throw new Error(`Unexpected local route: ${route}`);
     const result = routes[route]();
     return result === undefined
       ? Response.json({ error: "Preview is unavailable" }, { status: 400 })
@@ -84,8 +91,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", network.fetch);
   network.handle = (input, init = {}) => {
     const text = String(input instanceof Request ? input.url : input);
-    if (text.startsWith("/api/"))
-      return local(`${init.method} ${text.slice(5)}`, init.body ? JSON.parse(init.body) : undefined);
+    if (text.startsWith("/api/")) return local(`${init.method} ${text}`, init.body ? JSON.parse(init.body) : undefined);
     // Open Library documents this endpoint: https://openlibrary.org/dev/docs/api/books
     if (new URL(text).hostname === "openlibrary.org")
       return Response.json({ [`ISBN:${ISBN}`]: { title: "Piranesi", authors: [{ name: "Susanna Clarke" }] } });

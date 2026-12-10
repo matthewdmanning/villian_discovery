@@ -3,11 +3,13 @@ import { hasFableReviewFields, isFableBookPage } from "./local-protocol.ts";
 import {
   isLocalUiUrl,
   type LegacyMigrationResult,
+  logStep,
   migrateLegacyData,
   NoLibbySessionError,
   reportToLocalServer,
   sendLibbySession,
   syncTimeline,
+  takeWokenTab,
 } from "./server-bridge.ts";
 
 const ACTION_TITLE = "Send Libby timeline to local server";
@@ -79,7 +81,9 @@ async function clearBridgeBadge(migration?: LegacyMigrationResult, migrationErro
 
 /** Use this function to give the local server the browser's Libby session, migrate retained extension data, and send the current browser timeline. */
 async function transferTimeline() {
+  logStep("transfer: sending the Libby session");
   await sendLibbySession();
+  logStep("transfer: migrating extension data");
   // A failed migration must not hold back the timeline; its data stays in the browser and the next transfer retries it.
   let migration: LegacyMigrationResult | undefined;
   let migrationError: string | undefined;
@@ -88,7 +92,9 @@ async function transferTimeline() {
   } catch (error) {
     migrationError = error instanceof Error ? error.message : "Could not migrate extension data.";
   }
+  logStep(`transfer: exporting the timeline${migrationError ? ` (migration failed: ${migrationError})` : ""}`);
   const result = await syncTimeline();
+  logStep(`transfer: sent ${result.count} timeline entries`);
   return { migration, migrationError, result };
 }
 
@@ -122,7 +128,10 @@ async function runTransfer(options: { automatic?: boolean } = {}) {
     return result;
   } catch (error) {
     // Opening the local app without a Libby tab is normal; only an explicit request needs the warning.
-    if (options.automatic && error instanceof NoLibbySessionError) return undefined;
+    if (options.automatic && error instanceof NoLibbySessionError) {
+      logStep("transfer: skipped, no signed-in Libby tab");
+      return undefined;
+    }
     await reportBridgeFailure(error);
     return undefined;
   }
@@ -155,6 +164,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   }
   if (changeInfo.status !== "complete" || !isLocalUiUrl(tab.url) || autoSyncedTabs.has(tabId)) return;
   autoSyncedTabs.add(tabId);
+  if (takeWokenTab(tabId)) return;
   // A rebuilt extension reloads first; the reload then runs the transfer from `onInstalled`.
   void reloadIfRebuilt().then((reloaded) => (reloaded ? undefined : runTransfer({ automatic: true })));
 });

@@ -8,6 +8,7 @@
     "build": "npm run build:app && npm run build --prefix extension",
     "test": "vitest run",
     "test:ui": "node scripts/ui-smoke.mjs",
+    "test:extension-live": "npm run build && node scripts/extension-live-check.mjs",
     "live": "npm run build:app && node dist/sync-server.js",
     "prepare": "husky && tsc -p tsconfig.build.json",
     "check": "biome check --write .",

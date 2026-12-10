@@ -66,6 +66,15 @@ describe("sync server origin gate", () => {
     expect(output.result.status).toBe(403);
   });
 
+  it("logs each API request's method, path and outcome", async () => {
+    const write = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    await serverState.handle(request("GET", "/api/status", { host: "evil.test" }), response());
+    const logged = write.mock.calls.map(([line]) => String(line));
+    write.mockRestore();
+
+    expect(logged).toEqual([expect.stringMatching(/^\[info\] GET \/api\/status 403 \d+ms: Forbidden\n$/)]);
+  });
+
   it("serves the status route to its own origin", async () => {
     const output = response();
     await serverState.handle(
