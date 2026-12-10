@@ -18,7 +18,7 @@ These come from [AGENTS.md](../AGENTS.md) and [CONTRIBUTING.md](../CONTRIBUTING.
 
 A test earns its place when all of these hold:
 
-1. **Its input can really happen.** It comes from documented API behavior, real user input, a recorded real response, or a real failure mode. A shape no provider sends is not a test case.
+1. **Its input can really happen.** It comes from documented API behavior, real user input, a recorded real response, or a real failure mode. A shape no provider sends is not a test case. Checking that a provider itself works (its value ranges, uptime, or behavior beyond its documentation) is out of scope: do not test it, and do not add range checks for it.
 2. **It checks behavior a user or caller relies on.** It asserts on outputs, rendered text, requests sent, or saved state, not on how the code got there.
 3. **It would fail if that behavior broke, and only then.** A refactor that keeps behavior should not break it.
 4. **A reader can see why it fails.** The name states the behavior; the setup that matters is visible in the test body.

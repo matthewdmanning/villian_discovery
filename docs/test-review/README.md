@@ -35,7 +35,7 @@ On `main` at `05b97ca` the suite passes: 100 test files pass and 3 opt-in live f
 6. **Names that promise more than the test checks.** For example "reports quota and rate limit errors without exposing the key", "…without conflating another format", "disables the shelf's Refresh…", and "refetches availability after a refresh".
 7. **Concurrency and timing tests that do not match real devices.** Local concurrent reads are allowed, but the `sync-matching-regressions` cap tests and the `TAG_CONCURRENCY` test use real sleeps. The `useSync` busy tests and the Fable "two handoffs" test start two user actions at the same instant, which no person can do.
 8. **Leaky state and sleeps.** `ui-sync-shelf-controls` waits on real `setTimeout` loops; `copyAndOpen` tests restore spies at the end of the test, not in `afterEach`; `background-bridge` tests share mock state across tests; `review-flow`'s `until()` helper times out silently.
-9. **Inputs no provider sends.** Big Book average 9, Open Library average 6, Recombee rating 5, a string Big Book `id`, Thunder `null` narrator entries, and available counts above owned copies.
+9. **Inputs no provider sends.** Thunder `null` narrator entries and available counts above owned copies. The Big Book, Open Library and Recombee range cases were removed on this branch.
 10. **Duplicates across files.** Big Book HTTP error mapping (three files), list sorting (three files), the review flow (`test/reviews/review-flow` and `test/ui/ui-review-flow`), and several Libby list cases.
 
 ## Owner decisions
@@ -45,10 +45,7 @@ Settled on 2026-12-10:
 - **Local concurrent reads are allowed.** `mapLimit` with `LOOKUP_CONCURRENCY`, `TAG_CONCURRENCY` and the shelf enrichment batch stay, and so do tests of their caps and ordering, rewritten without real sleeps. The six concurrency deletes were re-rated to rewrite or keep.
 - **Race, stale and concurrency tests must match real device behavior.** User actions are separated by a realistic delay; no test starts two clicks at the same instant. The tab-switch stale-response shelf test stays, with a delay between the clicks.
 - **Progress never moves between formats.** `sync.test.ts` now sets formats explicitly: one test takes the furthest progress across two ebook editions, and one checks that audiobook progress never reaches the ebook of the same work.
-
-Still open:
-
-- **Range guards.** Deleting the impossible-input cases leaves the zod range and type guards in `src/books/big-book.ts`, `book-ratings.ts` and `recombee.ts` untested. Keep the guards and cover them with recorded responses, or drop them.
+- **Provider behavior is out of scope.** Changes in provider value ranges are covered by the providers' documentation. The range checks in `src/books/big-book.ts`, `book-ratings.ts` and `recombee.ts` and their impossible-value tests were removed on this branch; type parsing stays.
 
 ## Behavior that would lose its only test
 
