@@ -2,7 +2,7 @@
 // opens the app, and passes when the running extension build reports that it sent the Libby timeline.
 // Chrome is required: only a signed-in Chrome session reliably holds the Libby token.
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, openSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, fstatSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -31,7 +31,7 @@ function extensionProfile() {
   });
 }
 
-/** Use this function to replace any running server with this build, and return its log file. */
+/** Use this function to replace any running server with this build, and return a reader of its log. */
 async function restartServer() {
   const status = await fetch(`${APP_URL}api/status`)
     .then((response) => response.json())
@@ -42,7 +42,13 @@ async function restartServer() {
   }
   // A new private folder, so no other user can plant or swap the log file.
   const log = join(mkdtempSync(join(tmpdir(), "libby-shelf-live-check-")), "server.log");
-  const out = openSync(log, "w");
+  // One handle for the server's writes and this script's reads, so the path is never opened twice.
+  const out = openSync(log, "a+");
+  const readLog = () => {
+    const text = Buffer.alloc(fstatSync(out).size);
+    readSync(out, text, 0, text.length, 0);
+    return text.toString("utf8");
+  };
   const server = spawn(process.execPath, [join(root, "dist/sync-server.js")], {
     cwd: root,
     detached: true,
@@ -55,10 +61,10 @@ async function restartServer() {
     const running = await fetch(`${APP_URL}api/status`)
       .then((response) => response.json())
       .catch(() => undefined);
-    if (running?.pid === server.pid) return log;
+    if (running?.pid === server.pid) return readLog;
   }
   server.kill();
-  throw new Error(`The new server did not take port 8787:\n${readFileSync(log, "utf8")}`);
+  throw new Error(`The new server did not take port 8787:\n${readLog()}`);
 }
 
 const profile = process.env.CHROME_PROFILE ?? extensionProfile();
@@ -68,7 +74,7 @@ const bundle = readFileSync(join(root, "extension/dist/service-worker-loader.js"
 )?.[0];
 if (!bundle) throw new Error("Build the extension first.");
 
-const log = await restartServer();
+const readLog = await restartServer();
 const open = (url) =>
   spawn(chrome, [`--profile-directory=${profile}`, url], { detached: true, stdio: "ignore" }).unref();
 
@@ -76,7 +82,7 @@ const open = (url) =>
 async function outcome(ms) {
   let failure;
   for (const deadline = Date.now() + ms; Date.now() < deadline; await sleep(2_000)) {
-    const lines = readFileSync(log, "utf8")
+    const lines = readLog()
       .split("\n")
       .filter((text) => text.includes(`[${bundle}]`));
     const sent = lines.find((text) => /sent \d+ timeline entries/.test(text));
@@ -95,7 +101,7 @@ if (!result?.includes(" sent ")) {
   open(APP_URL);
   result = await outcome(90_000);
 }
-console.log(readFileSync(log, "utf8"));
+console.log(readLog());
 const passed = /sent \d+ timeline entries\s*$/.test(result ?? "");
 console.log(
   passed ? "PASS: the extension sent the Libby timeline." : `FAIL: ${result ?? "no report. Sign in to Libby."}`,
