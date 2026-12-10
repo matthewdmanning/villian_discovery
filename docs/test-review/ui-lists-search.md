@@ -76,7 +76,6 @@ Common slice issue: UI tests locate elements with CSS/DOM selectors (`summary > 
 | a flag turns its behavior on without any visible control                                 | keep    | —                                        | Find "Add query" by role/name.                                                                                                                                   |
 | behavior stays off when its flag is not set                                              | keep    | —                                        | Same positive-anchor note.                                                                                                                                       |
 
-
 ## test/ui/ui-use-lists.test.mjs — file verdict: keep (13 tests)
 
 | Test                                                                         | Verdict | Smell                    | Reason / fix                                                                                                                    |

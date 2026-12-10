@@ -87,6 +87,7 @@ Note: the parsing tests import `review-io.js` dynamically inside each test for n
 ## test/reviews/review-flow.test.mjs — file verdict: keep, rewrite the wait helper (12 tests)
 
 File-level smell: `tick()` waits a real 50 ms and `until()` polls 40 times then silently gives up, so a timeout surfaces as an unrelated assertion failure. Make `until()` throw when its condition never holds. Several inputs are found by `name`/`value` attributes (`input[name="rating"]`, `input[value="Writing"]`) rather than role and label.
+
 | Test                                                                        | Verdict | Smell                                | Reason / fix                                         |
 | --------------------------------------------------------------------------- | ------- | ------------------------------------ | ---------------------------------------------------- |
 | lists a saved draft by its stored title and opens it                        | keep    | —                                    | —                                                    |
@@ -102,7 +103,6 @@ File-level smell: `tick()` waits a real 50 ms and `until()` polls 40 times then 
 | shows why saved reviews could not be loaded and still lets the reader start | keep    | —                                    | —                                                    |
 | jumps to a chosen step once a rating exists                                 | keep    | —                                    | —                                                    |
 
-
 ## test/reviews/review-routes.test.ts — file verdict: rewrite (3 tests)
 
 | Test                                           | Verdict | Smell            | Reason / fix                                                                          |
@@ -114,6 +114,7 @@ File-level smell: `tick()` waits a real 50 ms and `until()` polls 40 times then 
 ## test/extension/background-bridge.test.mjs — file verdict: rewrite (6 tests)
 
 File-level smells: `vi.mock` replaces the extension's own `server-bridge.ts` and `fable-review.ts` (mocking collaborators inside the same feature); listener and tab state carry across tests, so tests depend on file order; `settle()` spins 30 microtasks instead of awaiting the work. Fake only the documented Chrome APIs and `fetch` to our local server (as `server-bridge.test.mjs` does), and reset state per test.
+
 | Test                                                                                  | Verdict | Smell                      | Reason / fix                                                                                                                |
 | ------------------------------------------------------------------------------------- | ------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | still uploads the timeline when the legacy migration fails, and says so on the action | rewrite | Mocked own collaborator    | Drive migration failure through a failing local-server `fetch` instead of a mocked `migrateLegacyData`.                     |
@@ -126,6 +127,7 @@ File-level smells: `vi.mock` replaces the extension's own `server-bridge.ts` and
 ## test/extension/extension-fable-review.test.mjs — file verdict: rewrite (15 tests)
 
 Fable's pages are undocumented (AGENTS.md, issue #78). The `fillReview` tests hand-write guessed Fable markup ("Write your review" placeholder, "Rate & review" button that opens a dialog), which mirrors the selectors in the code. `navigator.clipboard` is set with `Object.defineProperty` and never restored (`vi.unstubAllGlobals` does not undo it).
+
 | Test                                                                                      | Verdict | Smell                                     | Reason / fix                                                                                                                                                                                   |
 | ----------------------------------------------------------------------------------------- | ------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | fillReview: types into a visible review box the way a paste would                         | rewrite | Invented contract / copied implementation | Markup is a guess at Fable's page. Use markup recorded from a real Fable page (personal data removed) or cover with an opt-in live check.                                                      |
@@ -147,6 +149,7 @@ Fable's pages are undocumented (AGENTS.md, issue #78). The `fillReview` tests ha
 ## test/extension/extension-tags.test.ts — file verdict: rewrite (3 tests)
 
 Tests `src/libby/libby-tags-cache.ts`, so it belongs in `test/libby/`.
+
 | Test                                                 | Verdict | Smell      | Reason / fix                                                                                             |
 | ---------------------------------------------------- | ------- | ---------- | -------------------------------------------------------------------------------------------------------- |
 | keeps known and unknown tag fields                   | keep    | —          | Our parser, our types.                                                                                   |
@@ -156,6 +159,7 @@ Tests `src/libby/libby-tags-cache.ts`, so it belongs in `test/libby/`.
 ## test/extension/extension-timeline.test.mjs — file verdict: keep (12 tests)
 
 Fakes only Chrome APIs; Libby page behavior is left to the live test, as the header says.
+
 | Test                                                                                 | Verdict | Smell | Reason / fix |
 | ------------------------------------------------------------------------------------ | ------- | ----- | ------------ |
 | uses a fresh saved timeline without opening Libby                                    | keep    | —     | —            |
@@ -207,6 +211,7 @@ Fakes only Chrome APIs; Libby page behavior is left to the live test, as the hea
 ## scripts/libby-smoke.mjs — file verdict: rewrite (5 checks, runs in `npm run ci`)
 
 The local server simulates Libby's Sentry (`/chip`, `/chip/clone/code`, `/chip/clone`, `/chip/sync`) and Thunder hold endpoints. They are undocumented, so this is an invented contract that #78 does not list yet.
+
 | Check                                                       | Verdict | Smell                                       | Reason / fix                                                                                                                                                     |
 | ----------------------------------------------------------- | ------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | login pairs with a setup code and saves the linked token    | rewrite | Invented contract                           | Sentry pairing responses are guesses. Keep the CLI build smoke, but drive it through a fake of our own client seam, and cover pairing with an opt-in live check. |
@@ -218,6 +223,7 @@ The local server simulates Libby's Sentry (`/chip`, `/chip/clone/code`, `/chip/c
 ## scripts/ui-smoke.mjs — file verdict: rewrite (18 checks, run by `npm run test:ui`)
 
 File-level smells: one 270-line script (eager test; first failure hides the rest); many assertions read `textContent()`/`count()`/`isDisabled()` once right after a click instead of waiting (Playwright web-first waits are not used, so checks can race); several locators use CSS classes and structure (`span.font-display`, `svg.lucide-triangle-alert`, `table tbody tr`, `text-status-progress` class). Split into named journeys, wait on the expected state (`locator.waitFor`, or `@playwright/test` `expect` if adopted), and locate by role/label.
+
 | Check                                                            | Verdict | Smell                                 | Reason / fix                                                                                                     |
 | ---------------------------------------------------------------- | ------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | demo badge shown; retired screens absent from navigation         | keep    | —                                     | —                                                                                                                |
