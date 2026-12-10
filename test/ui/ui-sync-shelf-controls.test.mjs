@@ -253,6 +253,88 @@ describe("Fable review", () => {
     expect(open).toHaveBeenCalledOnce();
     open.mockRestore();
   });
+
+  it("uses the local extension bridge without opening a duplicate Fable tab", async () => {
+    vi.stubGlobal("location", { origin: "http://127.0.0.1:8787" });
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const postMessage = vi.spyOn(window, "postMessage").mockImplementation((message) => {
+      queueMicrotask(() =>
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            source: window,
+            origin: "http://127.0.0.1:8787",
+            data: {
+              source: "libby-shelf-extension",
+              type: "fable-review-result",
+              requestId: message.requestId,
+              ok: true,
+              result: "pasted",
+            },
+          }),
+        ),
+      );
+    });
+
+    await expect(copyAndOpen(DUNE_PAGE, "Good")).resolves.toBe("pasted");
+    expect(postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ source: "libby-shelf-ui", type: "fable-review", pageUrl: DUNE_PAGE, text: "Good" }),
+      "http://127.0.0.1:8787",
+    );
+    expect(open).not.toHaveBeenCalled();
+    postMessage.mockRestore();
+    open.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
+  it("falls back to opening Fable when the extension reports an error", async () => {
+    vi.stubGlobal("location", { origin: "http://127.0.0.1:8787" });
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const postMessage = vi.spyOn(window, "postMessage").mockImplementation((message) => {
+      queueMicrotask(() =>
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            source: window,
+            origin: "http://127.0.0.1:8787",
+            data: {
+              source: "libby-shelf-extension",
+              type: "fable-review-result",
+              requestId: message.requestId,
+              ok: false,
+              error: "Bridge unavailable",
+            },
+          }),
+        ),
+      );
+    });
+
+    await expect(copyAndOpen(DUNE_PAGE, "Good")).resolves.toBe("copied");
+    expect(open).toHaveBeenCalledWith(DUNE_PAGE, "_blank", "noopener,noreferrer");
+    postMessage.mockRestore();
+    open.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
+  it("falls back when the local extension does not answer", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("location", { origin: "http://127.0.0.1:8787" });
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const postMessage = vi.spyOn(window, "postMessage").mockImplementation(() => {});
+
+    const pending = copyAndOpen(DUNE_PAGE, "Good");
+    await vi.advanceTimersByTimeAsync(500);
+    await expect(pending).resolves.toBe("copied");
+    expect(open).toHaveBeenCalledWith(DUNE_PAGE, "_blank", "noopener,noreferrer");
+    postMessage.mockRestore();
+    open.mockRestore();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
 });
 
 describe("Past checkouts", () => {

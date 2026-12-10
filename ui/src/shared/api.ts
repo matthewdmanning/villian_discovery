@@ -1,5 +1,7 @@
 import type { AwardQuery, AwardSocketResult } from "../../../src/awards/award-source.js";
 import type { IsbnLookup, IsbnResolution } from "../../../src/books/book-metadata.js";
+import type { BookRatingResult } from "../../../src/books/book-ratings.js";
+import type { BookRecommendationInput, BookRecommendationResult } from "../../../src/books/book-recommendations.js";
 import type { BookRequest } from "../../../src/borrow/input.js";
 import type { BookResult, ResultStatus } from "../../../src/borrow/runner.js";
 import type { ListLibraryAvailability } from "../../../src/libby/libby-list-availability.ts";
@@ -25,6 +27,9 @@ export interface Match {
  */
 export interface LibraryApi {
   readonly demo: boolean;
+  status(): Promise<LibraryStatus>;
+  ratings(isbn: string): Promise<BookRatingResult[]>;
+  recommendations(isbn: string, input?: BookRecommendationInput): Promise<BookRecommendationResult[]>;
   reviews: ReviewIO;
   cards(tokenFile: string): Promise<LibbyCard[]>;
   shelf(): Promise<ShelfData>;
@@ -43,6 +48,12 @@ export interface LibraryApi {
   applySync(planId: string, approvals: SyncApprovals): Promise<SyncApplyReport>;
   getSyncSettings(): Promise<SyncSettings>;
   saveSyncSettings(input: unknown): Promise<SyncSettings>;
+}
+
+export interface LibraryStatus {
+  connected: boolean;
+  build: string;
+  pid: number;
 }
 
 export type { PastCheckouts } from "../../../src/libby/libby-lists.ts";

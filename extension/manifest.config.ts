@@ -5,21 +5,23 @@ export default defineManifest({
   manifest_version: 3,
   name: "Libby Shelf",
   version: pkg.version,
-  action: { default_title: "Sync Libby and Fable" },
-  side_panel: { default_path: "src/panel.html" },
+  action: { default_title: "Send Libby timeline to local server" },
   background: { service_worker: "src/background.ts", type: "module" },
-  permissions: ["sidePanel", "scripting", "storage", "tabs", "declarativeNetRequest"],
+  content_scripts: [
+    {
+      matches: ["http://127.0.0.1:8787/*"],
+      js: ["src/local-ui-bridge.iife.ts"],
+      run_at: "document_start",
+    },
+  ],
+  permissions: ["scripting", "storage", "tabs", "declarativeNetRequest", "webRequest"],
   declarative_net_request: { rule_resources: [{ id: "libby-origin", enabled: true, path: "libby-origin-rules.json" }] },
   host_permissions: [
     "https://libbyapp.com/*",
     "https://share.libbyapp.com/*",
+    "http://127.0.0.1:8787/*",
     "https://sentry.libbyapp.com/*",
     "https://vandal.libbyapp.com/*",
-    "https://thunder.api.overdrive.com/*",
-    "https://openlibrary.org/*",
-    "https://books.googleapis.com/*",
-    "https://query.wikidata.org/*",
-
     "https://fable.co/*",
   ],
 });

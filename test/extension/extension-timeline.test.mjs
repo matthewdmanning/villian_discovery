@@ -11,6 +11,8 @@ const listenerSet = (set) => ({ addListener: (fn) => set.add(fn), removeListener
 const tabs = {
   create: vi.fn(),
   remove: vi.fn(async () => undefined),
+  // Each opened Libby tab reads as loaded, so the export script runs at once.
+  get: vi.fn(async (id) => ({ id, status: "complete", url: "https://libbyapp.com/shelf/timeline" })),
   onCreated: listenerSet(listeners.created),
   onUpdated: listenerSet(listeners.updated),
 };
@@ -31,6 +33,7 @@ vi.stubGlobal("chrome", {
   },
   tabs,
   scripting,
+  webRequest: { onBeforeRequest: { addListener: () => undefined, removeListener: () => undefined } },
 });
 vi.stubGlobal("fetch", fetchMock);
 

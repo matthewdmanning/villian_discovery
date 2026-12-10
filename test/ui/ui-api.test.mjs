@@ -130,6 +130,23 @@ describe("liveApi lists", () => {
   });
 });
 
+describe("liveApi server-owned data", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("uses the shared status, ratings, and recommendations routes", async () => {
+    const fetch = vi.fn().mockImplementation(async () => new Response("[]"));
+    vi.stubGlobal("fetch", fetch);
+    const { liveApi } = await import("../../ui/src/app/live-api.ts");
+    await liveApi.status();
+    await liveApi.ratings("9780593135204");
+    await liveApi.recommendations("9780593135204", { count: 3, userId: "reader" });
+    expect(fetch.mock.calls.map(([url, init]) => [url, init.method, init.body])).toEqual([
+      ["/api/status", "GET", undefined],
+      ["/api/ratings", "POST", JSON.stringify({ isbn: "9780593135204" })],
+      ["/api/recommendations", "POST", JSON.stringify({ isbn: "9780593135204", count: 3, userId: "reader" })],
+    ]);
+  });
+});
+
 describe("liveApi reviews", () => {
   afterEach(() => vi.unstubAllGlobals());
   it("reads the local collection and writes one book through the review endpoint", async () => {

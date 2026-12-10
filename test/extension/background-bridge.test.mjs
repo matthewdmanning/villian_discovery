@@ -1,0 +1,121 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { migrateLegacyData, syncTimeline, isLocalUiUrl, postToFable } = vi.hoisted(() => ({
+  migrateLegacyData: vi.fn(async () => ({
+    importedReviews: 0,
+    skippedReviews: 1,
+    migratedSettings: false,
+    settingsSkipped: true,
+    migratedHistory: false,
+    historySkipped: false,
+  })),
+  syncTimeline: vi.fn(async () => ({ count: 1, updatedAt: 42 })),
+  isLocalUiUrl: vi.fn((url) => url === "http://127.0.0.1:8787/"),
+  postToFable: vi.fn(async () => "pasted"),
+}));
+
+vi.mock("../../extension/src/server-bridge.ts", () => ({
+  migrateLegacyData,
+  syncTimeline,
+  isLocalUiUrl,
+  sendLibbySession: async () => undefined,
+  reportToLocalServer: async () => undefined,
+}));
+vi.mock("../../extension/src/fable-review.ts", () => ({ postToFable }));
+
+const listeners = {};
+// The loader names the running bundle, so the extension sees no rebuild and never reloads in these tests.
+vi.stubGlobal("fetch", async () => ({ text: async () => "import './assets/background.ts';" }));
+vi.stubGlobal("chrome", {
+  action: {
+    onClicked: { addListener: vi.fn() },
+    setBadgeText: vi.fn(async () => {}),
+    setTitle: vi.fn(async () => {}),
+  },
+  runtime: {
+    id: "extension-id",
+    getURL: (path) => `chrome-extension://extension-id/${path}`,
+    onMessage: { addListener: vi.fn((listener) => (listeners.message = listener)) },
+    onInstalled: { addListener: vi.fn() },
+  },
+  tabs: {
+    onUpdated: { addListener: vi.fn((listener) => (listeners.updated = listener)) },
+    onRemoved: { addListener: vi.fn((listener) => (listeners.removed = listener)) },
+  },
+  scripting: { unregisterContentScripts: vi.fn(async () => {}) },
+});
+
+await import("../../extension/src/background.ts");
+
+const settle = async () => {
+  for (let index = 0; index < 30; index += 1) await Promise.resolve();
+};
+
+describe("extension automatic bridge", () => {
+  beforeEach(() => {
+    migrateLegacyData.mockClear();
+    syncTimeline.mockClear();
+    postToFable.mockClear();
+  });
+
+  it("attempts one timeline transfer per local UI load and retries after navigation", async () => {
+    listeners.updated(7, { status: "complete" }, { url: "http://127.0.0.1:8787/" });
+    await settle();
+    expect(migrateLegacyData).toHaveBeenCalledOnce();
+    expect(syncTimeline).toHaveBeenCalledOnce();
+    expect(chrome.action.setTitle).toHaveBeenLastCalledWith({
+      title: "Libby Shelf: 1 legacy review drafts kept on server; existing server sync settings kept",
+    });
+
+    listeners.updated(7, { status: "complete" }, { url: "http://127.0.0.1:8787/" });
+    await settle();
+    expect(migrateLegacyData).toHaveBeenCalledOnce();
+    expect(syncTimeline).toHaveBeenCalledOnce();
+
+    listeners.updated(7, { status: "loading" }, { url: "http://127.0.0.1:8787/" });
+    listeners.updated(7, { status: "complete" }, { url: "http://127.0.0.1:8787/" });
+    await settle();
+    expect(migrateLegacyData).toHaveBeenCalledTimes(2);
+    expect(syncTimeline).toHaveBeenCalledTimes(2);
+  });
+
+  it("forwards an authorized local UI Fable review request", async () => {
+    const sendResponse = vi.fn();
+    const keepPort = listeners.message(
+      { type: "fable-review", requestId: "request-1", pageUrl: "https://fable.co/book/dune", text: "Good" },
+      { id: "extension-id", tab: { url: "http://127.0.0.1:8787/" } },
+      sendResponse,
+    );
+    await settle();
+
+    expect(keepPort).toBe(true);
+    expect(postToFable).toHaveBeenCalledWith("https://fable.co/book/dune", "Good");
+    expect(sendResponse).toHaveBeenCalledWith({ ok: true, result: "pasted", requestId: "request-1" });
+  });
+
+  it("rejects non-book Fable URLs and unauthorized page senders", async () => {
+    const sendResponse = vi.fn();
+    listeners.message(
+      { type: "fable-review", requestId: "request-2", pageUrl: "https://fable.co/settings", text: "Good" },
+      { id: "extension-id", tab: { url: "http://127.0.0.1:8787/" } },
+      sendResponse,
+    );
+    await settle();
+    expect(sendResponse).toHaveBeenCalledWith({ ok: false, error: "Not a Fable book page", requestId: "request-2" });
+    expect(postToFable).not.toHaveBeenCalled();
+
+    const unauthorizedResponse = vi.fn();
+    listeners.message(
+      { type: "fable-review", requestId: "request-3", pageUrl: "https://fable.co/book/dune", text: "Good" },
+      { id: "extension-id", tab: { url: "https://evil.example/" } },
+      unauthorizedResponse,
+    );
+    await settle();
+    expect(unauthorizedResponse).toHaveBeenCalledWith({
+      ok: false,
+      error: "The local UI page is not authorized.",
+      requestId: "request-3",
+    });
+    expect(postToFable).not.toHaveBeenCalled();
+  });
+});

@@ -1,27 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { extensionApi, forgetCachedReads } from "../../extension/src/extension-api.ts";
 import { parseBookLine } from "../../src/borrow/input.ts";
 import { parseConfig } from "../../src/libby/config.ts";
-import { LibbyClient } from "../../src/libby/libby-client.ts";
-import { ThunderClient } from "../../src/libby/thunder-client.ts";
 import { EMPTY_REVIEW_DRAFT } from "../../src/reviews/review-io.ts";
 import { resolveSyncSettings, SYNC_FALLBACKS } from "../../src/sync/sync-config.ts";
 import { liveApi } from "../../ui/src/app/live-api.ts";
 import { demoApi } from "../../ui/src/demo/demo-api.ts";
 
-// Libby, Thunder and Fable have no authoritative documentation, so no test fakes their endpoints. The extension
-// case replaces this project's own clients and modules instead.
-vi.mock("../../extension/src/fable-get.ts", () => ({
-  isFableSignedIn: async () => false,
-  createFableGet: () => undefined,
-  createFablePost: () => undefined,
-}));
-vi.mock("../../extension/src/timeline-store.ts", () => ({
-  timelineAccount: async () => "account",
-  timelineForShelf: async () => undefined,
-}));
-
-// Catalog and metadata clients keep the `fetch` they see at import, so the fake must exist before the imports.
+// Install the fake before the live API calls so every contract request stays local.
 const network = vi.hoisted(() => {
   const fake = { handle: undefined, fetch: async (input, init) => fake.handle(input, init) };
   vi.stubGlobal("fetch", fake.fetch);
@@ -57,6 +42,7 @@ function liveServer() {
   const plan = { id: "plan", rows: [], operations: [], snapshots: { libby: [], fable: [] } };
   return (route, body) => {
     const routes = {
+      "GET status": () => ({ connected: true, build: "test", pid: 1 }),
       "GET reviews": () => drafts,
       "PUT reviews": () => {
         drafts[body.draft.libbyId] = body.draft;
@@ -72,6 +58,10 @@ function liveServer() {
       "GET past-checkouts": () => ({ status: "available", source: "borrowed-tag", items: [listItem] }),
       "POST lists/availability": () => [{ card, status: "ok", media }],
       "POST isbn": () => ({ title: "Piranesi", authors: ["Susanna Clarke"], isbns: [ISBN], source: "open-library" }),
+      "POST isbn/resolve": () => ({ exact: null, work: null, suggestions: [] }),
+      "POST ratings": () => [],
+      "POST recommendations": () => [],
+      "POST awards/search": () => ({ entries: [], failures: [] }),
       "POST search": () => [{ card, media, titleScore: 1 }],
       "POST run": () => body.books.map((book) => ({ input: book.raw, title: book.title, status: "would-borrow" })),
       "POST sync/preview": () => plan,
@@ -90,35 +80,14 @@ function liveServer() {
   };
 }
 
-/** Use this function to give a test one in-memory key-value area with the `chrome.storage` shape. */
-function storageArea(initial = {}) {
-  const data = { ...initial };
-  return { get: async (key) => ({ [key]: data[key] }), set: async (values) => void Object.assign(data, values) };
-}
-
 beforeEach(() => {
-  forgetCachedReads();
   const saved = new Map();
   const local = liveServer();
   vi.stubGlobal("localStorage", {
     getItem: (key) => saved.get(key) ?? null,
     setItem: (key, value) => saved.set(key, value),
   });
-  vi.stubGlobal("navigator", { locks: { request: async (_name, action) => action() } });
-  vi.stubGlobal("chrome", {
-    storage: { session: storageArea({ libbyIdentity: "test-token" }), local: storageArea() },
-    tabs: { query: async () => [] },
-  });
   vi.stubGlobal("fetch", network.fetch);
-  vi.spyOn(LibbyClient.prototype, "sync").mockResolvedValue({ cards: [card], loans: [loan], holds: [hold] });
-  vi.spyOn(LibbyClient.prototype, "tags").mockResolvedValue({ tags: [tag] });
-  vi.spyOn(LibbyClient.prototype, "taggings").mockResolvedValue({
-    tag: { taggings: [{ titleId: "100", sortTitle: "Piranesi" }] },
-  });
-  vi.spyOn(LibbyClient.prototype, "loanProgress").mockResolvedValue(undefined);
-  vi.spyOn(ThunderClient.prototype, "searchLibrary").mockResolvedValue([media]);
-  vi.spyOn(ThunderClient.prototype, "getLibraryMedia").mockResolvedValue(media);
-  vi.spyOn(ThunderClient.prototype, "getMedia").mockResolvedValue(media);
   network.handle = (input, init = {}) => {
     const text = String(input instanceof Request ? input.url : input);
     if (text.startsWith("/api/"))
@@ -143,7 +112,6 @@ describe.each([
   ["demo", demoApi, demoShelf],
   ["live server", liveApi, realShelf],
   ["live server without shelfSection", liveWithoutSections, realShelf],
-  ["extension", extensionApi, realShelf],
 ])("LibraryApi contract: %s", (_name, api, expected) => {
   const config = parseConfig({ dryRun: true });
   const book = parseBookLine("Piranesi by Susanna Clarke");
@@ -156,6 +124,13 @@ describe.each([
 
   it("declares whether its data is demo data", () => {
     expect(api.demo).toBe(api === demoApi);
+  });
+
+  it("exposes server-owned status and provider lookups through the contract", async () => {
+    expect(await api.status()).toMatchObject({ connected: expect.any(Boolean), build: expect.any(String) });
+    expect(await api.ratings(ISBN)).toEqual([]);
+    expect(await api.recommendations(ISBN, { count: 3, userId: "reader" })).toEqual([]);
+    expect(await api.searchAwards({ award: "Booker" })).toEqual({ entries: [], failures: [] });
   });
 
   it("saves and reads one review draft", async () => {
@@ -205,6 +180,7 @@ describe.each([
       expect(row).toMatchObject({ card: { cardId: expect.any(String) }, status: "ok", media: { id: "100" } });
 
     expect(await api.lookupIsbn(ISBN)).toMatchObject({ title: "Piranesi", authors: ["Susanna Clarke"] });
+    expect(await api.resolveIsbn(ISBN)).toEqual(expect.objectContaining({ suggestions: expect.any(Array) }));
 
     const matches = await api.search(book, config);
     expect(matches.length).toBeGreaterThan(0);

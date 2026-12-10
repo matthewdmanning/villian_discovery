@@ -20,6 +20,24 @@ export const libbyClientFor = (identityToken: string) => new LibbyClient({ ...ht
 /** Use this function to read why the last `libbyClient` call found no signed-in identity. */
 export const libbyProblem = () => problem;
 
+/** Use this function to read the identity token that the libbyapp.com page in tab `tabId` keeps in its own `localStorage`. */
+export async function readTabIdentity(tabId: number): Promise<string | undefined> {
+  const [frame] = await chrome.scripting.executeScript({
+    target: { tabId },
+    // The page's own world always has its storage; a missing store reads as signed out instead of throwing.
+    world: "MAIN",
+    func: (key: string) => {
+      try {
+        return globalThis.localStorage?.getItem(key) ?? null;
+      } catch {
+        return null;
+      }
+    },
+    args: [LIBBY_IDENTITY_KEY],
+  });
+  return identityFromLibbyStorage(frame?.result as string | null | undefined);
+}
+
 /** Use this function to read the identity tokens that open libbyapp.com tabs hold in `localStorage`. */
 async function tabTokens(): Promise<string[]> {
   const tabs = await chrome.tabs.query({ url: `${LIBBY_URL}*` });
@@ -28,17 +46,10 @@ async function tabTokens(): Promise<string[]> {
     tab.id === undefined
       ? []
       : [
-          chrome.scripting
-            .executeScript({
-              target: { tabId: tab.id },
-              func: (key) => localStorage.getItem(key),
-              args: [LIBBY_IDENTITY_KEY],
-            })
-            .then(([frame]) => identityFromLibbyStorage(frame?.result as string | null | undefined))
-            .catch((error: unknown) => {
-              problem = `Could not read the Libby tab: ${String(error)}`;
-              return undefined;
-            }),
+          readTabIdentity(tab.id).catch((error: unknown) => {
+            problem = `Could not read the Libby tab: ${String(error)}`;
+            return undefined;
+          }),
         ],
   );
   const tokens = (await Promise.all(reads)).filter((token): token is string => !!token);

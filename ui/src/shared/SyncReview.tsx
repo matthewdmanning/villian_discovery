@@ -3,14 +3,70 @@ export type ReviewDelivery = "pasted" | "copied" | "manual";
 /** Open a Fable book page and hand it the review text. */
 export type PostReview = (pageUrl: string, text: string) => Promise<ReviewDelivery>;
 
-/** Use this function outside the extension: copy the review and open the book's Fable page in a new tab. */
+const LOCAL_UI_ORIGIN = "http://127.0.0.1:8787";
+const FABLE_BRIDGE_TIMEOUT_MS = 500;
+
+/** Use this function outside the extension: copy the review and ask the local extension bridge to open Fable. */
 export async function copyAndOpen(pageUrl: string, text: string): Promise<ReviewDelivery> {
-  const copied = navigator.clipboard
-    ? await navigator.clipboard.writeText(text).then(
-        () => true,
-        () => false,
-      )
-    : false;
+  const copied =
+    typeof navigator !== "undefined" && navigator.clipboard
+      ? await navigator.clipboard.writeText(text).then(
+          () => true,
+          () => false,
+        )
+      : false;
+
+  const currentOrigin = typeof location === "undefined" ? "" : location.origin;
+  let localUi = false;
+  try {
+    const parsedOrigin = new URL(currentOrigin);
+    localUi = parsedOrigin.origin === LOCAL_UI_ORIGIN;
+  } catch {
+    localUi = false;
+  }
+
+  if (localUi) {
+    const requestId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+    const delivery = await new Promise<ReviewDelivery | undefined>((resolve) => {
+      let settled = false;
+      let timeoutId: number | undefined;
+      const finish = (value: ReviewDelivery | undefined) => {
+        if (settled) return;
+        settled = true;
+        if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+        window.removeEventListener("message", onMessage);
+        resolve(value);
+      };
+      const onMessage = (event: MessageEvent) => {
+        if (event.source !== window || event.origin !== LOCAL_UI_ORIGIN) return;
+        const data = event.data as Record<string, unknown> | null;
+        if (
+          data?.source !== "libby-shelf-extension" ||
+          data?.type !== "fable-review-result" ||
+          data?.requestId !== requestId
+        )
+          return;
+        if (data.ok !== true) {
+          finish(undefined);
+          return;
+        }
+        const result = data.result;
+        finish(result === "pasted" || result === "copied" || result === "manual" ? result : undefined);
+      };
+      window.addEventListener("message", onMessage);
+      timeoutId = window.setTimeout(() => finish(undefined), FABLE_BRIDGE_TIMEOUT_MS);
+      try {
+        window.postMessage(
+          { source: "libby-shelf-ui", type: "fable-review", requestId, pageUrl, text },
+          LOCAL_UI_ORIGIN,
+        );
+      } catch {
+        finish(undefined);
+      }
+    });
+    if (delivery) return delivery;
+  }
+
   window.open(pageUrl, "_blank", "noopener,noreferrer");
   return copied ? "copied" : "manual";
 }

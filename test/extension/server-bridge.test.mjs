@@ -1,0 +1,221 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { libbyClient, timelineAccount, timelineForShelf } = vi.hoisted(() => ({
+  libbyClient: vi.fn(),
+  timelineAccount: vi.fn(),
+  timelineForShelf: vi.fn(),
+}));
+
+vi.mock("../../extension/src/libby-session.ts", () => ({ libbyClient }));
+vi.mock("../../extension/src/timeline-store.ts", () => ({ timelineAccount, timelineForShelf }));
+
+const { LOCAL_SERVER_URL, migrateLegacyData, syncTimeline, uploadTimeline } = await import(
+  "../../extension/src/server-bridge.ts"
+);
+const entries = [{ title: { text: "Dune", titleId: "1" }, timestamp: 7, activity: "Returned" }];
+
+beforeEach(() => vi.resetAllMocks());
+afterEach(() => vi.unstubAllGlobals());
+
+function stubPage({
+  executeScript,
+  tabs = [{ id: 7, status: "complete", url: `${LOCAL_SERVER_URL}/` }],
+  storage = {},
+} = {}) {
+  const runScript = executeScript ?? vi.fn(async ({ func, args }) => [{ result: await func(...args) }]);
+  const stored = structuredClone(storage);
+  vi.stubGlobal("chrome", {
+    tabs: {
+      query: vi.fn(async () => tabs),
+      create: vi.fn(async () => ({})),
+      onUpdated: { addListener: vi.fn(), removeListener: vi.fn() },
+    },
+    scripting: { executeScript: runScript },
+    storage: {
+      local: {
+        get: vi.fn(async () => structuredClone(stored)),
+        set: vi.fn(async (values) => Object.assign(stored, structuredClone(values))),
+      },
+    },
+  });
+  return runScript;
+}
+
+describe("extension server bridge", () => {
+  it("uploads through the exact local UI tab and its same-origin endpoint", async () => {
+    const request = vi.fn(async () => new Response(JSON.stringify({ count: 1, updatedAt: 42 })));
+    vi.stubGlobal("fetch", request);
+    vi.stubGlobal("location", { origin: LOCAL_SERVER_URL });
+    const executeScript = stubPage();
+
+    await expect(uploadTimeline(entries)).resolves.toEqual({ count: 1, updatedAt: 42 });
+    expect(executeScript).toHaveBeenCalledWith(
+      expect.objectContaining({
+        target: { tabId: 7 },
+        world: "MAIN",
+        args: [entries],
+      }),
+    );
+    expect(request).toHaveBeenCalledWith(
+      "/api/timeline/import",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ timeline: entries }),
+      }),
+    );
+    expect(JSON.stringify(request.mock.calls[0])).not.toContain("identity");
+  });
+
+  it("rejects a navigation away from the loopback origin before sending timeline data", async () => {
+    const request = vi.fn();
+    vi.stubGlobal("fetch", request);
+    const executeScript = vi.fn(async ({ func, args }) => {
+      vi.stubGlobal("location", { origin: "https://evil.example" });
+      return [{ result: await func(...args) }];
+    });
+    stubPage({ executeScript });
+
+    await expect(uploadTimeline(entries)).rejects.toThrow("changed before upload");
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("shows a clear failure when no local UI tab can be opened", async () => {
+    stubPage({ tabs: [] });
+
+    await expect(uploadTimeline(entries)).rejects.toThrow("Open the local libby-shelf tab");
+  });
+
+  it("merges valid legacy drafts and settings without requiring Libby sign-in", async () => {
+    const request = vi.fn(async (path, init) => {
+      if (path === "/api/timeline/import") return new Response(JSON.stringify({ count: 1, updatedAt: 42 }));
+      if (path === "/api/reviews/import") return new Response(JSON.stringify({ imported: ["1"], skipped: ["2"] }));
+      if (path === "/api/sync/settings/import") return new Response(JSON.stringify({ imported: true }));
+      throw new Error(`Unexpected request: ${path} ${init?.method ?? "GET"}`);
+    });
+    vi.stubGlobal("fetch", request);
+    vi.stubGlobal("location", { origin: LOCAL_SERVER_URL });
+    const legacy = {
+      reviewDrafts: {
+        1: { libbyId: "1", didNotFinish: false, highlights: [], audience: [], text: "one" },
+        2: { libbyId: "2", didNotFinish: false, highlights: [], audience: [], text: "two" },
+      },
+      syncSettings: { progress: "latest" },
+    };
+    const executeScript = stubPage({ storage: legacy });
+
+    await expect(migrateLegacyData()).resolves.toEqual({
+      importedReviews: 1,
+      skippedReviews: 1,
+      migratedSettings: true,
+      settingsSkipped: false,
+      migratedHistory: false,
+      historySkipped: false,
+    });
+    await expect(migrateLegacyData()).resolves.toEqual({
+      importedReviews: 0,
+      skippedReviews: 0,
+      migratedSettings: false,
+      settingsSkipped: false,
+      migratedHistory: false,
+      historySkipped: false,
+    });
+    expect(request).toHaveBeenCalledWith(
+      "/api/reviews/import",
+      expect.objectContaining({ method: "POST", body: expect.stringContaining('"drafts"') }),
+    );
+    expect(request).toHaveBeenCalledWith(
+      "/api/sync/settings/import",
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ progress: "latest" }) }),
+    );
+    expect(executeScript).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves existing server settings when the import route declines them", async () => {
+    const request = vi.fn(async (path) => {
+      if (path === "/api/sync/settings/import") return new Response(JSON.stringify({ imported: false }));
+      throw new Error(`Unexpected request: ${path}`);
+    });
+    vi.stubGlobal("fetch", request);
+    vi.stubGlobal("location", { origin: LOCAL_SERVER_URL });
+    stubPage({ storage: { syncSettings: { progress: "furthest" } } });
+
+    await expect(migrateLegacyData()).resolves.toEqual({
+      importedReviews: 0,
+      skippedReviews: 0,
+      migratedSettings: false,
+      settingsSkipped: true,
+      migratedHistory: false,
+      historySkipped: false,
+    });
+    expect(request).toHaveBeenCalledWith(
+      "/api/sync/settings/import",
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ progress: "furthest" }) }),
+    );
+  });
+
+  it("migrates pending shelf history without deleting the browser copy", async () => {
+    const request = vi.fn(async (path) => {
+      if (path === "/api/sync/history/import") return new Response(JSON.stringify({ imported: true }));
+      throw new Error(`Unexpected request: ${path}`);
+    });
+    vi.stubGlobal("fetch", request);
+    vi.stubGlobal("location", { origin: LOCAL_SERVER_URL });
+    const executeScript = stubPage({ storage: { "pendingShelf:account": [{ bookId: "libby:1" }] } });
+
+    await expect(migrateLegacyData()).resolves.toEqual({
+      importedReviews: 0,
+      skippedReviews: 0,
+      migratedSettings: false,
+      settingsSkipped: false,
+      migratedHistory: true,
+      historySkipped: false,
+    });
+    expect(request).toHaveBeenCalledWith(
+      "/api/sync/history/import",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ histories: { "pendingShelf:account": [{ bookId: "libby:1" }] } }),
+      }),
+    );
+    expect(executeScript).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a sync-history migration failure without marking it complete", async () => {
+    const request = vi.fn(
+      async () => new Response(JSON.stringify({ error: "History service is offline" }), { status: 503 }),
+    );
+    vi.stubGlobal("fetch", request);
+    vi.stubGlobal("location", { origin: LOCAL_SERVER_URL });
+    stubPage({ storage: { "pendingShelf:account": [{ bookId: "libby:1" }] } });
+
+    await expect(migrateLegacyData()).rejects.toThrow("History service is offline");
+  });
+
+  it("captures the signed-in browser timeline without uploading the identity token", async () => {
+    const sync = vi.fn(async () => ({ cards: [{ cardId: "card-1" }] }));
+    libbyClient.mockResolvedValue({ identityToken: "secret-token", sync });
+    timelineAccount.mockResolvedValue({ scope: "account-scope", cards: [] });
+    timelineForShelf.mockResolvedValue({ entries });
+    const uploader = vi.fn(async () => ({ count: 1, updatedAt: 42 }));
+
+    await expect(syncTimeline(uploader)).resolves.toEqual({ count: 1, updatedAt: 42 });
+    expect(timelineAccount).toHaveBeenCalledWith("secret-token", { cards: [{ cardId: "card-1" }] });
+    expect(uploader).toHaveBeenCalledWith(entries);
+    expect(JSON.stringify(uploader.mock.calls[0])).not.toContain("secret-token");
+  });
+
+  it("reports a server error without hiding it", async () => {
+    const uploader = vi.fn(async () => {
+      throw new Error("Server is offline");
+    });
+
+    await expect(uploadTimeline([], uploader)).rejects.toThrow("Server is offline");
+  });
+
+  it("does not send the identity token in a timeline upload", async () => {
+    const uploader = vi.fn(async () => ({ count: 0, updatedAt: 0 }));
+
+    await uploadTimeline([], uploader);
+    expect(JSON.stringify(uploader.mock.calls[0])).not.toContain("identity");
+  });
+});

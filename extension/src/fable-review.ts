@@ -17,7 +17,7 @@ let queue: Promise<unknown> = Promise.resolve();
  */
 export function postToFable(pageUrl: string, text: string): Promise<ReviewDelivery> {
   const url = new URL(pageUrl);
-  if (url.protocol !== "https:" || url.hostname !== "fable.co")
+  if (url.origin !== "https://fable.co" || !url.pathname.startsWith("/book/") || url.pathname.length <= 6)
     return Promise.reject(new Error("Not a Fable book page"));
   const run = queue.then(() => handOff(url, text));
   queue = run.catch(() => undefined);
@@ -25,10 +25,13 @@ export function postToFable(pageUrl: string, text: string): Promise<ReviewDelive
 }
 
 async function handOff(url: URL, text: string): Promise<ReviewDelivery> {
-  const copied = await navigator.clipboard.writeText(text).then(
-    () => true,
-    () => false,
-  );
+  const copied =
+    typeof navigator !== "undefined" && navigator.clipboard
+      ? await navigator.clipboard.writeText(text).then(
+          () => true,
+          () => false,
+        )
+      : false;
   const fallback = copied ? "copied" : "manual";
   const [existing] = await chrome.tabs.query({ url: "https://fable.co/*" });
   const tab = existing?.id

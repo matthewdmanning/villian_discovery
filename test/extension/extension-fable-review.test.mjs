@@ -159,9 +159,22 @@ describe("postToFable", () => {
     expect(chrome.tabs.create).toHaveBeenCalledWith({ url: PAGE });
   });
 
+  it("still hands off through the tab when the service worker has no clipboard API", async () => {
+    const chrome = stubChrome({ tabs: [{ id: 5, windowId: 2 }] });
+    vi.stubGlobal("navigator", {});
+    await expect(postToFable(PAGE, "Good")).resolves.toBe("pasted");
+    expect(chrome.scripting.executeScript).toHaveBeenCalled();
+  });
+
   it("refuses any page outside fable.co", async () => {
     const chrome = stubChrome();
     await expect(postToFable("https://evil.example/book", "Good")).rejects.toThrow("Not a Fable book page");
+    expect(chrome.tabs.query).not.toHaveBeenCalled();
+  });
+
+  it("refuses a non-book path on the Fable origin", async () => {
+    const chrome = stubChrome();
+    await expect(postToFable("https://fable.co/settings", "Good")).rejects.toThrow("Not a Fable book page");
     expect(chrome.tabs.query).not.toHaveBeenCalled();
   });
 });

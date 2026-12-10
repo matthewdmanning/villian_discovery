@@ -202,3 +202,171 @@ Dependencies: `timelineFromResponse`.
 Use this function to parse a timeline import request.
 Inputs: `input` - request body; `fetchImpl` - HTTP fetcher.
 Dependencies: `isRecord`, `readTimelineFromShareUrl`, `timelineFromResponse`.
+
+## `uploadTimeline` — extension/src/server-bridge.ts
+
+Use this function when the extension has browser-only timeline data to upload to the local server.
+Inputs: `entries` — validated Libby timeline entries; `upload` — optional constrained page uploader, used by focused tests.
+Dependencies: `uploadTimelineOnLocalPage`.
+
+## `migrateLegacyData` — extension/src/server-bridge.ts
+
+Use this function to preserve valid extension review drafts, settings, and pending shelf history by sending them through the local UI tab; the source storage is never deleted, and server-skipped conflicts are returned for user notification.
+Inputs: None.
+Dependencies: `chrome.storage.local`, `chrome.scripting.executeScript`, `migrateLegacyOnLocalPage`, and the local server import routes.
+
+## `postTimelineOnLocalPage` — extension/src/server-bridge.ts
+
+Use this function in the local UI tab to post validated timeline data through its same-origin server connection after rechecking the page origin.
+Inputs: `entries` — validated Libby timeline entries.
+Dependencies: page `fetch`.
+
+## `migrateLegacyOnLocalPage` — extension/src/server-bridge.ts
+
+Use this function in the local UI tab to merge valid legacy drafts and import settings only through the server's guarded migration routes.
+Inputs: `legacy` — validated review drafts and sync settings from extension storage.
+Dependencies: page `fetch`, `/api/reviews/import`, `/api/sync/settings/import`.
+
+## `waitForLocalPage` — extension/src/server-bridge.ts
+
+Use this function to wait until the selected local UI tab is ready to execute a same-origin upload.
+Inputs: `tabId` — the local UI tab to observe.
+Dependencies: `chrome.tabs.onUpdated`, `isLocalUiUrl`.
+
+## `isLocalUiUrl` — extension/src/server-bridge.ts
+
+Use this function to recognize only the local server's UI page, never an API path or another loopback service.
+Inputs: `raw` — the candidate tab URL.
+Dependencies: `URL`, `LOCAL_SERVER_URL`.
+
+## `legacyBridgeData` — extension/src/server-bridge.ts
+
+Use this function to validate legacy extension storage for migration without deleting malformed or conflicting local records; a successful migration marker prevents repeat uploads.
+Inputs: None.
+Dependencies: `chrome.storage.local`, `parseReviewDrafts`, `SyncSettingsSchema`.
+
+## `uploadTimelineOnLocalPage` — extension/src/server-bridge.ts
+
+Use this function to upload through the exact local UI tab, preserving the server's same-origin origin guard.
+Inputs: `entries` — validated Libby timeline entries.
+Dependencies: `chrome.tabs`, `chrome.scripting.executeScript`, `postTimelineOnLocalPage`, `waitForLocalPage`.
+
+## `syncTimeline` — extension/src/server-bridge.ts
+
+Use this function when the extension action should capture the signed-in browser timeline and share it with the server.
+Inputs: `upload` — optional constrained page uploader, used by focused tests.
+Dependencies: `libbyClient`, `timelineAccount`, `timelineForShelf`, `uploadTimeline`.
+
+## `reportBridgeFailure` — extension/src/background.ts
+
+Use this function when a browser-only timeline upload fails so the extension action shows a failure badge and actionable title without exposing account data.
+Inputs: `error` — the failure to summarize in the service worker log.
+Dependencies: `chrome.action.setBadgeText`, `chrome.action.setTitle`, `console.warn`.
+
+## `clearBridgeBadge` — extension/src/background.ts
+
+Use this function after a successful upload to clear the extension action’s failure badge and show any preserved migration conflicts in its title.
+Inputs: `migration` — optional migration counts used to report server-skipped records.
+Dependencies: `chrome.action.setBadgeText`, `chrome.action.setTitle`.
+
+## `transferTimeline` — extension/src/background.ts
+
+Use this function to run the retained-data migration before sending the current browser timeline through the server bridge.
+Inputs: None.
+Dependencies: `migrateLegacyData`, `syncTimeline`.
+
+## `isFableReviewMessage` — extension/src/background.ts
+
+Use this function to validate a bounded review handoff envelope before any browser tab is opened or changed.
+Inputs: `value` — untrusted runtime message data.
+Dependencies: request field and length checks.
+
+## `isFableBookPage` — extension/src/background.ts
+
+Use this function to restrict review handoff navigation to the exact secure Fable book origin and path.
+Inputs: `raw` — untrusted page URL.
+Dependencies: `URL`.
+
+## `handleFableReview` — extension/src/background.ts
+
+Use this function to run a validated Fable review handoff only for a message originating in the exact local UI tab.
+Inputs: `message` — validated review request; `sender` — Chrome message sender.
+Dependencies: `isLocalUiUrl`, `isFableBookPage`, `postToFable`.
+
+## `isLocalUiPage` — extension/src/local-ui-bridge.ts
+
+Use this function to restrict the page-world message bridge to the exact local UI origin and exclude API paths.
+Inputs: None.
+Dependencies: page `location`.
+
+## `isFableReviewRequest` — extension/src/local-ui-bridge.ts
+
+Use this function to validate the bounded review handoff envelope before forwarding it to the extension service worker.
+Inputs: `value` — untrusted page message data.
+Dependencies: message field and length checks.
+
+## `postResult` — extension/src/local-ui-bridge.ts
+
+Use this function to return one Fable handoff result to the matching local UI request.
+Inputs: `response` — validated bridge result with request ID.
+Dependencies: page `window.postMessage`.
+
+## `forwardFableReview` — extension/src/local-ui-bridge.ts
+
+Use this function to forward one validated review request to the service worker while preserving the UI fallback on failure.
+Inputs: `request` — validated local UI review request.
+Dependencies: `chrome.runtime.sendMessage`, `postResult`.
+
+## `importSyncSettings` — src/sync/sync-settings-import.ts
+
+Use this function to import legacy sync settings only when the server has no settings file yet.
+Inputs: `path` — the server settings file; `input` — an untrusted partial settings object.
+Dependencies: `resolveSyncSettings`, `mkdir`, and exclusive `writeFile`.
+
+## `shelfHistory` — src/sync/sync-shelf-history.ts
+
+Use this function to update account-scoped pending and returned loan history after a complete sync preview or apply.
+Inputs: `stored` — untrusted saved history; `plan` — the complete sync plan; `report` — optional verified apply outcomes; `now` — current epoch time.
+Dependencies: `ShelfHistorySchema`, `SyncPlan`, `SyncApplyReport`.
+
+## `pendingReturned` — src/sync/sync-shelf-history.ts
+
+Use this function to expose only returned reminders in a sync plan's Shelf response.
+Inputs: `entries` — validated account history; `plan` — the current Libby snapshot.
+Dependencies: `SyncPlan`.
+
+## `shelfHistoryAccountKey` — src/sync/sync-shelf-history.ts
+
+Use this function to derive a stable account key from the server's trusted Libby card identities.
+Inputs: `cards` — a non-empty complete card list read from Libby.
+Dependencies: `libbyAccountKey`.
+
+## `validAccountKey` — src/sync/sync-shelf-history.ts
+
+Use this function internally to reject account keys that were not canonically derived from a non-empty Libby card list.
+Inputs: `accountKey` — an untrusted account-key string.
+Dependencies: `JSON.parse`, `libbyAccountKey`.
+
+## `legacyShelfHistoryKey` — src/sync/sync-shelf-history.ts
+
+Use this function to address a legacy extension pending-Shelf record without accepting an arbitrary account key.
+Inputs: `accountKey` — a canonical key derived from Libby cards.
+Dependencies: `validAccountKey`, `LEGACY_SHELF_HISTORY_PREFIX`.
+
+## `createShelfHistoryFileStore` — src/sync/sync-shelf-history.ts
+
+Use this function to create an atomic account-isolated store for pending and returned Shelf history.
+Inputs: `path` — the private JSON file.
+Dependencies: filesystem promises, `ShelfHistorySchema`, `validAccountKey`, and `legacyShelfHistoryKey`.
+
+## `readDisk` — src/sync/sync-shelf-history.ts
+
+Use this function internally when loading the raw history map so unknown account records remain intact.
+Inputs: None.
+Dependencies: `readFile`, `path`.
+
+## `persist` — src/sync/sync-shelf-history.ts
+
+Use this function internally to atomically replace the complete history map after validation.
+Inputs: `next` — the raw map with the requested account update.
+Dependencies: `mkdir`, `writeFile`, `chmod`, `rename`, and `unlink`.

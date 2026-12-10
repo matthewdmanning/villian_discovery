@@ -17,5 +17,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "*.ts"]
+  "include": ["src/background.ts", "src/local-ui-bridge.iife.ts", "src/server-bridge.ts"]
 }
