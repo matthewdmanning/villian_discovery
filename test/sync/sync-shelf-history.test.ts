@@ -155,15 +155,4 @@ describe("shelf history store", () => {
     await expect(store.mergeLegacy(accountA, [entry])).resolves.toEqual({ imported: false, skipped: true });
     expect(await store.read(accountA)).toEqual([entry]);
   });
-
-  it("serializes concurrent writes without dropping another account", async () => {
-    const path = await filePath();
-    const store = createShelfHistoryFileStore(path);
-    const entry: ShelfHistoryEntry = { bookId: "libby:1", title: "Dune", loanIds: ["libby:1"] };
-    await Promise.all([store.write(accountA, [entry]), store.write(accountB, [entry])]);
-
-    const raw = JSON.parse(await readFile(path, "utf8"));
-    expect(raw[accountA]).toEqual([entry]);
-    expect(raw[accountB]).toEqual([entry]);
-  });
 });

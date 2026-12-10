@@ -141,45 +141,29 @@ export interface ShelfHistoryStore {
 
 /** Use this function to create an account-isolated file store for pending and returned Shelf history. Inputs: `path` is the private JSON file; dependencies: filesystem promises, `ShelfHistorySchema`, and `validAccountKey`. */
 export function createShelfHistoryFileStore(path: string): ShelfHistoryStore {
-  let writes: Promise<void> = Promise.resolve();
   const file = createJsonObjectFile(path, "Invalid Shelf history");
-  const readDisk = file.read;
-  const persist = file.write;
 
   return {
     async read(accountKey) {
       const key = validAccountKey(accountKey);
-      await writes.catch(() => undefined);
-      const current = await readDisk();
+      const current = await file.read();
       if (!Object.hasOwn(current, key)) return [];
       return ShelfHistorySchema.parse(current[key]);
     },
     async write(accountKey, entries) {
       const key = validAccountKey(accountKey);
       const nextEntries = ShelfHistorySchema.parse([...entries]);
-      const save = writes
-        .catch(() => undefined)
-        .then(async () => {
-          const current = await readDisk();
-          if (Object.hasOwn(current, key)) ShelfHistorySchema.parse(current[key]);
-          await persist({ ...current, [key]: nextEntries });
-        });
-      writes = save;
-      return save;
+      const current = await file.read();
+      if (Object.hasOwn(current, key)) ShelfHistorySchema.parse(current[key]);
+      await file.write({ ...current, [key]: nextEntries });
     },
     async mergeLegacy(accountKey, value) {
       const key = validAccountKey(accountKey);
       const nextEntries = ShelfHistorySchema.parse(value);
-      const save = writes
-        .catch(() => undefined)
-        .then(async () => {
-          const current = await readDisk();
-          if (Object.hasOwn(current, key)) return { imported: false, skipped: true } satisfies ShelfHistoryMergeResult;
-          await persist({ ...current, [key]: nextEntries });
-          return { imported: true, skipped: false } satisfies ShelfHistoryMergeResult;
-        });
-      writes = save.then(() => undefined);
-      return save;
+      const current = await file.read();
+      if (Object.hasOwn(current, key)) return { imported: false, skipped: true };
+      await file.write({ ...current, [key]: nextEntries });
+      return { imported: true, skipped: false };
     },
   };
 }

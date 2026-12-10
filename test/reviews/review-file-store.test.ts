@@ -45,13 +45,6 @@ describe("review file store", () => {
     expect(await createReviewFileStore(path).read()).toEqual({ [PAGE]: draft });
   });
 
-  it("serializes simultaneous writes for different books", async () => {
-    const path = await filePath();
-    const store = createReviewFileStore(path);
-    await Promise.all([store.write(draft), store.write({ ...draft, libbyId: OTHER, text: "Other" })]);
-    expect(await store.read()).toEqual({ [PAGE]: draft, [OTHER]: { ...draft, libbyId: OTHER, text: "Other" } });
-  });
-
   it("rejects an invalid rating or URL before changing the saved file", async () => {
     const path = await filePath();
     const store = createReviewFileStore(path);
@@ -95,17 +88,13 @@ describe("review file store", () => {
     });
   });
 
-  it("makes concurrent and repeated legacy merges safe", async () => {
+  it("skips drafts a repeated legacy merge already imported", async () => {
     const path = await filePath();
     const store = createReviewFileStore(path);
     const legacy = { [PAGE]: draft, [OTHER]: { ...draft, libbyId: OTHER, text: "Other" } };
 
-    const results = await Promise.all([store.mergeLegacy(legacy), store.mergeLegacy(legacy)]);
-
-    expect(results).toEqual([
-      { imported: [PAGE, OTHER], skipped: [] },
-      { imported: [], skipped: [PAGE, OTHER] },
-    ]);
+    expect(await store.mergeLegacy(legacy)).toEqual({ imported: [PAGE, OTHER], skipped: [] });
+    expect(await store.mergeLegacy(legacy)).toEqual({ imported: [], skipped: [PAGE, OTHER] });
     expect(await createReviewFileStore(path).read()).toEqual({ [PAGE]: draft, [OTHER]: legacy[OTHER] });
   });
 

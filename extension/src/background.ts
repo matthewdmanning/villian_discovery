@@ -92,16 +92,6 @@ async function transferTimeline() {
   return { migration, migrationError, result };
 }
 
-let activeTransfer: ReturnType<typeof transferTimeline> | undefined;
-
-/** Use this function to share one running transfer between triggers, so a tab load and a click never send twice. */
-function transferTimelineOnce() {
-  activeTransfer ??= transferTimeline().finally(() => {
-    activeTransfer = undefined;
-  });
-  return activeTransfer;
-}
-
 /** Use this function to validate the bounded review message before it reaches a Fable tab. */
 function isFableReviewMessage(value: unknown): value is FableReviewMessage {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -126,7 +116,7 @@ async function handleFableReview(
 /** Use this function for every trigger: run one transfer, then show and log its outcome. An automatic trigger stays quiet when no Libby tab is signed in. Returns the upload result, or undefined on failure. */
 async function runTransfer(options: { automatic?: boolean } = {}) {
   try {
-    const { migration, migrationError, result } = await transferTimelineOnce();
+    const { migration, migrationError, result } = await transferTimeline();
     await clearBridgeBadge(migration, migrationError);
     await reportToLocalServer(`[${RUNNING_BUNDLE}] sent ${result.count} timeline entries`);
     return result;
