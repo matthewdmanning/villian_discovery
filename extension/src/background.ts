@@ -1,15 +1,16 @@
 import { postToFable, type ReviewDelivery } from "./fable-review.ts";
+import { hasFableReviewFields, isFableBookPage } from "./local-protocol.ts";
 import {
   isLocalUiUrl,
   type LegacyMigrationResult,
   migrateLegacyData,
+  NoLibbySessionError,
   reportToLocalServer,
   sendLibbySession,
   syncTimeline,
 } from "./server-bridge.ts";
 
 const ACTION_TITLE = "Send Libby timeline to local server";
-const FABLE_REVIEW_MAX_TEXT = 20_000;
 
 interface FableReviewMessage {
   type: "fable-review";
@@ -56,7 +57,7 @@ async function reloadIfRebuilt(): Promise<boolean> {
 }
 
 /** Use this function after a successful upload to clear the action's failure badge. */
-async function clearBridgeBadge(migration?: LegacyMigrationResult) {
+async function clearBridgeBadge(migration?: LegacyMigrationResult, migrationError?: string) {
   try {
     await chrome.action.setBadgeText({ text: "" });
   } catch {
@@ -67,6 +68,8 @@ async function clearBridgeBadge(migration?: LegacyMigrationResult) {
       migration?.skippedReviews ? `${migration.skippedReviews} legacy review drafts kept on server` : "",
       migration?.settingsSkipped ? "existing server sync settings kept" : "",
       migration?.historySkipped ? "existing server shelf history kept" : "",
+      migration?.historyPending ? "shelf history waits for a matching server Libby account" : "",
+      migrationError ? `extension data not migrated: ${migrationError}` : "",
     ].filter(Boolean);
     await chrome.action.setTitle({ title: notices.length ? `Libby Shelf: ${notices.join("; ")}` : ACTION_TITLE });
   } catch {
@@ -77,9 +80,16 @@ async function clearBridgeBadge(migration?: LegacyMigrationResult) {
 /** Use this function to give the local server the browser's Libby session, migrate retained extension data, and send the current browser timeline. */
 async function transferTimeline() {
   await sendLibbySession();
-  const migration = await migrateLegacyData();
+  // A failed migration must not hold back the timeline; its data stays in the browser and the next transfer retries it.
+  let migration: LegacyMigrationResult | undefined;
+  let migrationError: string | undefined;
+  try {
+    migration = await migrateLegacyData();
+  } catch (error) {
+    migrationError = error instanceof Error ? error.message : "Could not migrate extension data.";
+  }
   const result = await syncTimeline();
-  return { migration, result };
+  return { migration, migrationError, result };
 }
 
 let activeTransfer: ReturnType<typeof transferTimeline> | undefined;
@@ -96,28 +106,7 @@ function transferTimelineOnce() {
 function isFableReviewMessage(value: unknown): value is FableReviewMessage {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const message = value as Partial<FableReviewMessage>;
-  return (
-    message.type === "fable-review" &&
-    typeof message.requestId === "string" &&
-    message.requestId.length > 0 &&
-    message.requestId.length <= 128 &&
-    typeof message.pageUrl === "string" &&
-    message.pageUrl.length > 0 &&
-    message.pageUrl.length <= 2_048 &&
-    typeof message.text === "string" &&
-    message.text.trim().length > 0 &&
-    message.text.length <= FABLE_REVIEW_MAX_TEXT
-  );
-}
-
-/** Use this function to recognize only an exact Fable book URL for the browser handoff. */
-function isFableBookPage(raw: string): boolean {
-  try {
-    const url = new URL(raw);
-    return url.origin === "https://fable.co" && url.pathname.startsWith("/book/") && url.pathname.length > 6;
-  } catch {
-    return false;
-  }
+  return message.type === "fable-review" && hasFableReviewFields(message);
 }
 
 /** Use this function to handle one review request from the authorized localhost content script. */
@@ -134,14 +123,16 @@ async function handleFableReview(
   }
 }
 
-/** Use this function for every trigger: run one transfer, then show and log its outcome. Returns the upload result, or undefined on failure. */
-async function runTransfer() {
+/** Use this function for every trigger: run one transfer, then show and log its outcome. An automatic trigger stays quiet when no Libby tab is signed in. Returns the upload result, or undefined on failure. */
+async function runTransfer(options: { automatic?: boolean } = {}) {
   try {
-    const { migration, result } = await transferTimelineOnce();
-    await clearBridgeBadge(migration);
+    const { migration, migrationError, result } = await transferTimelineOnce();
+    await clearBridgeBadge(migration, migrationError);
     await reportToLocalServer(`[${RUNNING_BUNDLE}] sent ${result.count} timeline entries`);
     return result;
   } catch (error) {
+    // Opening the local app without a Libby tab is normal; only an explicit request needs the warning.
+    if (options.automatic && error instanceof NoLibbySessionError) return undefined;
     await reportBridgeFailure(error);
     return undefined;
   }
@@ -175,7 +166,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (changeInfo.status !== "complete" || !isLocalUiUrl(tab.url) || autoSyncedTabs.has(tabId)) return;
   autoSyncedTabs.add(tabId);
   // A rebuilt extension reloads first; the reload then runs the transfer from `onInstalled`.
-  void reloadIfRebuilt().then((reloaded) => (reloaded ? undefined : runTransfer()));
+  void reloadIfRebuilt().then((reloaded) => (reloaded ? undefined : runTransfer({ automatic: true })));
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => autoSyncedTabs.delete(tabId));
@@ -187,5 +178,5 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   } catch {
     // Older installations may not have registered this script.
   }
-  if (reason === "update") await runTransfer();
+  if (reason === "update") await runTransfer({ automatic: true });
 });

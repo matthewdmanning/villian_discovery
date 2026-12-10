@@ -4,10 +4,11 @@
   "description": "Configurable CLI and library to borrow or place holds on Libby titles from a book list.",
   "main": "./dist/index.js",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && npm run build --prefix ui -- --mode live && npm run build --prefix extension",
+    "build:app": "tsc -p tsconfig.build.json && npm run build --prefix ui -- --mode live",
+    "build": "npm run build:app && npm run build --prefix extension",
     "test": "vitest run",
     "test:ui": "node scripts/ui-smoke.mjs",
-    "live": "npm run build && node dist/sync-server.js",
+    "live": "npm run build:app && node dist/sync-server.js",
     "prepare": "husky && tsc -p tsconfig.build.json",
     "check": "biome check --write .",
     "ci": "biome ci . && tsc --noEmit && npm test && npm run build && node scripts/libby-smoke.mjs"

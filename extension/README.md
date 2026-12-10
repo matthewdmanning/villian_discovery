@@ -6,7 +6,10 @@ The extension has no user interface. The local server and its web UI are the onl
 
 The extension reads the Libby session from the open Libby tab and uses Libby’s own timeline export. Its local timeline cache remains scoped to that signed-in account; only timeline entries cross the loopback bridge. The identity token and share URL never leave the extension. The server owns provider credentials, data routes, and the request gateway.
 
-When the local UI tab loads, the bridge makes one guarded attempt to merge valid legacy review drafts and sync settings into the server. Existing server records win, the original Chrome storage is retained, and a migration failure is shown on the extension action.
+Before it sends anything private, the extension asks the process on port 8787 for `/api/status` and proceeds only when it answers `app: "libby-shelf"`. A page load without a signed-in Libby tab does nothing; only the action click reports that a Libby tab is missing.
 
-The timeline export automation is unverified against a live Libby session. Browser-only session and timeline modules remain in `src/` for the service-worker bridge; they are not bundled as a screen.
-Fable session and review handoff helpers remain source-only until the local UI has a safe, exact-origin message boundary for invoking them.
+On each transfer the bridge also merges retained legacy data into the server: review drafts, sync settings, and pending shelf history. Existing server records win, the original Chrome storage is retained, and notices appear on the extension action. A migration failure never holds back the timeline upload; the next transfer retries. Shelf history is matched to the server's own Libby account, so history from a different account stays in the browser until a matching server account exists.
+
+The local UI can hand a review to the extension to paste into a Fable book page. The content script accepts only exact-origin messages from the local UI page, acknowledges them at once, and answers with the delivery result once Fable has loaded (up to about 30 seconds). Nothing is submitted on Fable.
+
+The timeline export automation is unverified against a live Libby session.

@@ -273,6 +273,8 @@ const sync: SyncOrchestrator = createSyncOrchestrator({
 type Handler = (input: unknown) => Promise<unknown>;
 export const apiRoutes: Record<string, Handler> = {
   "GET /api/status": async () => ({
+    // The browser extension checks `app` before sending private data to whatever answers on this port.
+    app: "libby-shelf",
     connected: !!(config.auth.identityToken ?? (await readTokenFile(config.auth.tokenFile))),
     build: BUILD,
     pid: process.pid,
@@ -377,6 +379,8 @@ const routes = withCooldown(
       "POST /api/run",
       "PUT /api/sync/settings",
       "POST /api/sync/settings/import",
+      "POST /api/sync/history/import",
+      "POST /api/reviews/import",
       "POST /api/sync/apply",
       "POST /api/timeline/import",
     ],

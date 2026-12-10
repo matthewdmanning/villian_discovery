@@ -2,11 +2,27 @@ import type { TimelineEntry } from "../../src/libby/libby-timeline.ts";
 import { parseReviewDrafts, type ReviewDrafts } from "../../src/reviews/review-io.ts";
 import { SyncSettingsSchema } from "../../src/sync/sync-config.ts";
 import { libbyClient } from "./libby-session.ts";
+import { LOCAL_SERVER_APP, LOCAL_SERVER_URL } from "./local-protocol.ts";
 import { timelineAccount, timelineForShelf, timelineProblem } from "./timeline-store.ts";
 
-/** The local server that owns provider credentials, routes, and the request gateway. */
-export const LOCAL_SERVER_URL = "http://127.0.0.1:8787";
+export { LOCAL_SERVER_URL };
+
+/** Set once every legacy part has been settled; installations that finished migrating before parts were tracked have it. */
 const LEGACY_MIGRATION_KEY = "serverBridgeMigrationV1";
+/** One marker per legacy part, so a part the server could not take yet is retried without repeating the others. */
+const LEGACY_PART_KEYS = {
+  reviews: "serverBridgeMigrationV1:reviews",
+  settings: "serverBridgeMigrationV1:settings",
+  history: "serverBridgeMigrationV1:history",
+} as const;
+
+/** Thrown when the browser has no signed-in Libby session to hand over, which a page-load trigger treats as nothing to do. */
+export class NoLibbySessionError extends Error {
+  constructor() {
+    super("Open a signed-in Libby tab first.");
+    this.name = "NoLibbySessionError";
+  }
+}
 
 interface TimelineImportResult {
   count: number;
@@ -34,6 +50,8 @@ export interface LegacyMigrationResult {
   settingsSkipped: boolean;
   migratedHistory: boolean;
   historySkipped: boolean;
+  /** The server holds no Libby account that matches the retained history, so it stays in the browser for a later try. */
+  historyPending: boolean;
 }
 
 interface PageMigrationResult {
@@ -43,8 +61,8 @@ interface PageMigrationResult {
 }
 
 /** Use this function in the local UI tab to post validated timeline data through its same-origin server connection. */
-async function postTimelineOnLocalPage(entries: readonly TimelineEntry[]): Promise<PageUploadResult> {
-  if (location.origin !== "http://127.0.0.1:8787") {
+async function postTimelineOnLocalPage(origin: string, entries: readonly TimelineEntry[]): Promise<PageUploadResult> {
+  if (location.origin !== origin) {
     return { ok: false, error: "The local server tab changed before upload." };
   }
   const response = await fetch("/api/timeline/import", {
@@ -59,8 +77,8 @@ async function postTimelineOnLocalPage(entries: readonly TimelineEntry[]): Promi
 }
 
 /** Use this function in the local UI tab to write one extension message to the local backend's log. */
-async function postReportOnLocalPage(message: string): Promise<{ ok: boolean }> {
-  if (location.origin !== "http://127.0.0.1:8787") return { ok: false };
+async function postReportOnLocalPage(origin: string, message: string): Promise<{ ok: boolean }> {
+  if (location.origin !== origin) return { ok: false };
   const response = await fetch("/api/extension/report", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -77,8 +95,8 @@ export async function reportToLocalServer(message: string): Promise<void> {
 }
 
 /** Use this function in the local UI tab to give the local backend the browser's Libby session through its same-origin connection. */
-async function postSessionOnLocalPage(identityToken: string): Promise<{ ok: boolean; error?: string }> {
-  if (location.origin !== "http://127.0.0.1:8787") {
+async function postSessionOnLocalPage(origin: string, identityToken: string): Promise<{ ok: boolean; error?: string }> {
+  if (location.origin !== origin) {
     return { ok: false, error: "The local server tab changed before the Libby session was sent." };
   }
   const response = await fetch("/api/libby/session", {
@@ -92,8 +110,8 @@ async function postSessionOnLocalPage(identityToken: string): Promise<{ ok: bool
 }
 
 /** Use this function in the local UI tab to merge legacy extension data without replacing server-owned records. */
-async function migrateLegacyOnLocalPage(legacy: LegacyBridgeData): Promise<PageMigrationResult> {
-  if (location.origin !== "http://127.0.0.1:8787") {
+async function migrateLegacyOnLocalPage(origin: string, legacy: LegacyBridgeData): Promise<PageMigrationResult> {
+  if (location.origin !== origin) {
     return { ok: false, error: "The local server tab changed before migration." };
   }
   let importedReviews = 0;
@@ -128,22 +146,33 @@ async function migrateLegacyOnLocalPage(legacy: LegacyBridgeData): Promise<PageM
   }
   let migratedHistory = false;
   let historySkipped = false;
+  let historyPending = false;
   if (Object.keys(legacy.histories).length) {
     const response = await fetch("/api/sync/history/import", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ histories: legacy.histories }),
     });
-    const result = (await response.json()) as { imported?: unknown; error?: string };
+    const result = (await response.json()) as { imported?: unknown; skipped?: unknown; error?: string };
     if (!response.ok) return { ok: false, error: result.error ?? "Could not migrate sync history." };
-    if (typeof result.imported !== "boolean")
+    if (typeof result.imported !== "boolean" || typeof result.skipped !== "boolean")
       return { ok: false, error: "The local server returned an invalid history result." };
     migratedHistory = result.imported;
-    historySkipped = !result.imported;
+    historySkipped = result.skipped;
+    // Neither imported nor skipped: no retained history belongs to the server's Libby account, so keep it for later.
+    historyPending = !result.imported && !result.skipped;
   }
   return {
     ok: true,
-    result: { importedReviews, skippedReviews, migratedSettings, settingsSkipped, migratedHistory, historySkipped },
+    result: {
+      importedReviews,
+      skippedReviews,
+      migratedSettings,
+      settingsSkipped,
+      migratedHistory,
+      historySkipped,
+      historyPending,
+    },
   };
 }
 
@@ -169,9 +198,21 @@ async function waitForLocalPage(tabId: number): Promise<void> {
   });
 }
 
-/** Use this function to run one self-contained function in the local UI tab, so its requests carry that page's origin. */
+/** Use this function in the local UI tab to confirm the process on the port is libby-shelf before anything private is sent to it. */
+async function checkLocalServer(origin: string, app: string): Promise<{ ok: boolean }> {
+  if (location.origin !== origin) return { ok: false };
+  try {
+    const response = await fetch("/api/status", { cache: "no-store" });
+    const status = (await response.json()) as { app?: unknown };
+    return { ok: response.ok && status.app === app };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/** Use this function to run one self-contained function in the local UI tab, so its requests carry that page's origin. The tab must first prove it is libby-shelf; `func` receives the origin as its first argument. */
 async function runOnLocalPage<Args extends unknown[], Result>(
-  func: (...args: Args) => Promise<Result>,
+  func: (origin: string, ...args: Args) => Promise<Result>,
   args: Args,
   missingTabMessage: string,
 ): Promise<Result | undefined> {
@@ -182,14 +223,26 @@ async function runOnLocalPage<Args extends unknown[], Result>(
     (await chrome.tabs.create({ url: `${LOCAL_SERVER_URL}/`, active: false }));
   if (tab?.id === undefined) throw new Error(missingTabMessage);
   if (tab.status !== "complete") await waitForLocalPage(tab.id);
-  const [injection] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func, args });
+  const [check] = await chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    world: "MAIN",
+    func: checkLocalServer,
+    args: [LOCAL_SERVER_URL, LOCAL_SERVER_APP],
+  });
+  if (!check?.result?.ok) throw new Error("The process on port 8787 is not libby-shelf, so nothing was sent to it.");
+  const [injection] = await chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    world: "MAIN",
+    func,
+    args: [LOCAL_SERVER_URL, ...args] as [string, ...Args],
+  });
   return injection?.result as Result | undefined;
 }
 
 /** Use this function to give the local backend the signed-in Libby session; Libby works only through this browser's session. */
 export async function sendLibbySession(): Promise<void> {
   const client = await libbyClient();
-  if (!client?.identityToken) throw new Error("Open a signed-in Libby tab first.");
+  if (!client?.identityToken) throw new NoLibbySessionError();
   const result = await runOnLocalPage(
     postSessionOnLocalPage,
     [client.identityToken],
@@ -208,46 +261,55 @@ export function isLocalUiUrl(raw: string | undefined): boolean {
   }
 }
 
-/** Use this function to read valid legacy drafts and settings without removing or rewriting the extension's storage. */
+/** Use this function to read the legacy drafts, settings and history not yet settled, without removing or rewriting the extension's storage. */
 async function legacyBridgeData(): Promise<LegacyBridgeData | undefined> {
   const stored = await chrome.storage.local.get(null);
   if (stored[LEGACY_MIGRATION_KEY] === true) return undefined;
   let reviews: ReviewDrafts = {};
-  try {
-    reviews = parseReviewDrafts(stored.reviewDrafts ?? {});
-  } catch {
-    // Keep malformed legacy storage untouched and migrate the entries that still validate.
+  if (stored[LEGACY_PART_KEYS.reviews] !== true) {
+    try {
+      reviews = parseReviewDrafts(stored.reviewDrafts ?? {});
+    } catch {
+      // Malformed legacy storage stays untouched; none of its drafts migrate.
+    }
   }
   let settings: Record<string, unknown> | undefined;
-  try {
-    if (
-      stored.syncSettings &&
-      typeof stored.syncSettings === "object" &&
-      !Array.isArray(stored.syncSettings) &&
-      Object.keys(stored.syncSettings).length
-    ) {
-      settings = SyncSettingsSchema.partial().strict().parse(stored.syncSettings);
+  if (stored[LEGACY_PART_KEYS.settings] !== true) {
+    try {
+      if (
+        stored.syncSettings &&
+        typeof stored.syncSettings === "object" &&
+        !Array.isArray(stored.syncSettings) &&
+        Object.keys(stored.syncSettings).length
+      ) {
+        settings = SyncSettingsSchema.partial().strict().parse(stored.syncSettings);
+      }
+    } catch {
+      // Keep malformed legacy storage untouched rather than replacing it with defaults.
     }
-  } catch {
-    // Keep malformed legacy storage untouched rather than replacing it with defaults.
   }
-  const histories = Object.fromEntries(Object.entries(stored).filter(([key]) => key.startsWith("pendingShelf:")));
+  const histories =
+    stored[LEGACY_PART_KEYS.history] === true
+      ? {}
+      : Object.fromEntries(Object.entries(stored).filter(([key]) => key.startsWith("pendingShelf:")));
   if (!Object.keys(reviews).length && !settings && !Object.keys(histories).length) return undefined;
   return { reviews, ...(settings ? { settings } : {}), histories };
 }
 
-/** Use this function to migrate valid extension drafts and settings through the local UI without requiring Libby sign-in. */
+const NO_MIGRATION: LegacyMigrationResult = {
+  importedReviews: 0,
+  skippedReviews: 0,
+  migratedSettings: false,
+  settingsSkipped: false,
+  migratedHistory: false,
+  historySkipped: false,
+  historyPending: false,
+};
+
+/** Use this function to migrate valid extension drafts, settings and history through the local UI without requiring Libby sign-in in the page. History that matches no server account is retried on a later transfer. */
 export async function migrateLegacyData(): Promise<LegacyMigrationResult> {
   const legacy = await legacyBridgeData();
-  if (!legacy)
-    return {
-      importedReviews: 0,
-      skippedReviews: 0,
-      migratedSettings: false,
-      settingsSkipped: false,
-      migratedHistory: false,
-      historySkipped: false,
-    };
+  if (!legacy) return NO_MIGRATION;
   const result = await runOnLocalPage(
     migrateLegacyOnLocalPage,
     [legacy],
@@ -255,7 +317,15 @@ export async function migrateLegacyData(): Promise<LegacyMigrationResult> {
   );
   if (!result?.ok) throw new Error(result?.error ?? "Could not migrate extension data.");
   if (!result.result) throw new Error("The local server returned no migration result.");
-  await chrome.storage.local.set({ [LEGACY_MIGRATION_KEY]: true });
+  const settled: Record<string, boolean> = {
+    [LEGACY_PART_KEYS.reviews]: true,
+    [LEGACY_PART_KEYS.settings]: true,
+  };
+  if (!result.result.historyPending) {
+    settled[LEGACY_PART_KEYS.history] = true;
+    settled[LEGACY_MIGRATION_KEY] = true;
+  }
+  await chrome.storage.local.set(settled);
   return result.result;
 }
 
@@ -285,7 +355,7 @@ async function uploadTimelineOnLocalPage(entries: readonly TimelineEntry[]): Pro
 /** Use this function when the extension action should capture the signed-in browser timeline and share it with the server. */
 export async function syncTimeline(upload: TimelineUploader = uploadTimeline): Promise<TimelineImportResult> {
   const client = await libbyClient();
-  if (!client?.identityToken) throw new Error("Open a signed-in Libby tab first.");
+  if (!client?.identityToken) throw new NoLibbySessionError();
   const state = await client.sync();
   const account = await timelineAccount(client.identityToken, state);
   const saved = await timelineForShelf(account);

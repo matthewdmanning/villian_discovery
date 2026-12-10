@@ -1,24 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { migrateLegacyData, syncTimeline, isLocalUiUrl, postToFable } = vi.hoisted(() => ({
-  migrateLegacyData: vi.fn(async () => ({
-    importedReviews: 0,
-    skippedReviews: 1,
-    migratedSettings: false,
-    settingsSkipped: true,
-    migratedHistory: false,
-    historySkipped: false,
-  })),
-  syncTimeline: vi.fn(async () => ({ count: 1, updatedAt: 42 })),
-  isLocalUiUrl: vi.fn((url) => url === "http://127.0.0.1:8787/"),
-  postToFable: vi.fn(async () => "pasted"),
-}));
+const { migrateLegacyData, syncTimeline, isLocalUiUrl, postToFable, sendLibbySession, NoLibbySessionError } =
+  vi.hoisted(() => ({
+    sendLibbySession: vi.fn(async () => undefined),
+    NoLibbySessionError: class NoLibbySessionError extends Error {},
+    migrateLegacyData: vi.fn(async () => ({
+      importedReviews: 0,
+      skippedReviews: 1,
+      migratedSettings: false,
+      settingsSkipped: true,
+      migratedHistory: false,
+      historySkipped: false,
+      historyPending: false,
+    })),
+    syncTimeline: vi.fn(async () => ({ count: 1, updatedAt: 42 })),
+    isLocalUiUrl: vi.fn((url) => url === "http://127.0.0.1:8787/"),
+    postToFable: vi.fn(async () => "pasted"),
+  }));
 
 vi.mock("../../extension/src/server-bridge.ts", () => ({
   migrateLegacyData,
   syncTimeline,
   isLocalUiUrl,
-  sendLibbySession: async () => undefined,
+  sendLibbySession,
+  NoLibbySessionError,
   reportToLocalServer: async () => undefined,
 }));
 vi.mock("../../extension/src/fable-review.ts", () => ({ postToFable }));
@@ -28,7 +33,7 @@ const listeners = {};
 vi.stubGlobal("fetch", async () => ({ text: async () => "import './assets/background.ts';" }));
 vi.stubGlobal("chrome", {
   action: {
-    onClicked: { addListener: vi.fn() },
+    onClicked: { addListener: vi.fn((listener) => (listeners.clicked = listener)) },
     setBadgeText: vi.fn(async () => {}),
     setTitle: vi.fn(async () => {}),
   },
@@ -56,6 +61,50 @@ describe("extension automatic bridge", () => {
     migrateLegacyData.mockClear();
     syncTimeline.mockClear();
     postToFable.mockClear();
+    sendLibbySession.mockClear();
+    chrome.action.setBadgeText.mockClear();
+    chrome.action.setTitle.mockClear();
+  });
+
+  it("still uploads the timeline when the legacy migration fails, and says so on the action", async () => {
+    migrateLegacyData.mockRejectedValueOnce(new Error("No Libby login on the server"));
+    listeners.clicked();
+    await settle();
+    expect(syncTimeline).toHaveBeenCalledOnce();
+    expect(chrome.action.setBadgeText).toHaveBeenLastCalledWith({ text: "" });
+    expect(chrome.action.setTitle).toHaveBeenLastCalledWith({
+      title: "Libby Shelf: extension data not migrated: No Libby login on the server",
+    });
+  });
+
+  it("notes shelf history that waits for a matching server account", async () => {
+    migrateLegacyData.mockResolvedValueOnce({
+      importedReviews: 0,
+      skippedReviews: 0,
+      migratedSettings: false,
+      settingsSkipped: false,
+      migratedHistory: false,
+      historySkipped: false,
+      historyPending: true,
+    });
+    listeners.clicked();
+    await settle();
+    expect(chrome.action.setTitle).toHaveBeenLastCalledWith({
+      title: "Libby Shelf: shelf history waits for a matching server Libby account",
+    });
+  });
+
+  it("stays quiet on a page load without a Libby tab, but reports it on a click", async () => {
+    sendLibbySession.mockRejectedValue(new NoLibbySessionError("Open a signed-in Libby tab first."));
+    listeners.updated(9, { status: "complete" }, { url: "http://127.0.0.1:8787/" });
+    await settle();
+    expect(chrome.action.setBadgeText).not.toHaveBeenCalled();
+    expect(syncTimeline).not.toHaveBeenCalled();
+
+    listeners.clicked();
+    await settle();
+    expect(chrome.action.setBadgeText).toHaveBeenCalledWith({ text: "!" });
+    sendLibbySession.mockResolvedValue(undefined);
   });
 
   it("attempts one timeline transfer per local UI load and retries after navigation", async () => {

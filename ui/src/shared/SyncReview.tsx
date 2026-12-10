@@ -4,7 +4,10 @@ export type ReviewDelivery = "pasted" | "copied" | "manual";
 export type PostReview = (pageUrl: string, text: string) => Promise<ReviewDelivery>;
 
 const LOCAL_UI_ORIGIN = "http://127.0.0.1:8787";
-const FABLE_BRIDGE_TIMEOUT_MS = 500;
+/** How long to wait for the extension to say it received the request; no answer means no extension. */
+const FABLE_BRIDGE_ACK_TIMEOUT_MS = 500;
+/** How long the extension may take to load Fable and fill its review box: its 20 s page load, its 8 s box search, and a margin. */
+const FABLE_BRIDGE_RESULT_TIMEOUT_MS = 35_000;
 
 /** Use this function outside the extension: copy the review and ask the local extension bridge to open Fable. */
 export async function copyAndOpen(pageUrl: string, text: string): Promise<ReviewDelivery> {
@@ -40,12 +43,14 @@ export async function copyAndOpen(pageUrl: string, text: string): Promise<Review
       const onMessage = (event: MessageEvent) => {
         if (event.source !== window || event.origin !== LOCAL_UI_ORIGIN) return;
         const data = event.data as Record<string, unknown> | null;
-        if (
-          data?.source !== "libby-shelf-extension" ||
-          data?.type !== "fable-review-result" ||
-          data?.requestId !== requestId
-        )
+        if (data?.source !== "libby-shelf-extension" || data?.requestId !== requestId) return;
+        if (data.type === "fable-review-received") {
+          // The extension is there and working, so wait for its result instead of opening a second tab.
+          if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+          timeoutId = window.setTimeout(() => finish(undefined), FABLE_BRIDGE_RESULT_TIMEOUT_MS);
           return;
+        }
+        if (data.type !== "fable-review-result") return;
         if (data.ok !== true) {
           finish(undefined);
           return;
@@ -54,7 +59,7 @@ export async function copyAndOpen(pageUrl: string, text: string): Promise<Review
         finish(result === "pasted" || result === "copied" || result === "manual" ? result : undefined);
       };
       window.addEventListener("message", onMessage);
-      timeoutId = window.setTimeout(() => finish(undefined), FABLE_BRIDGE_TIMEOUT_MS);
+      timeoutId = window.setTimeout(() => finish(undefined), FABLE_BRIDGE_ACK_TIMEOUT_MS);
       try {
         window.postMessage(
           { source: "libby-shelf-ui", type: "fable-review", requestId, pageUrl, text },

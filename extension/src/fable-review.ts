@@ -1,3 +1,5 @@
+import { isFableBookPage } from "./local-protocol.ts";
+
 /**
  * How a review reached Fable: typed into the page's review box, only copied for the user to paste,
  * or neither, so the user copies it by hand.
@@ -16,9 +18,8 @@ let queue: Promise<unknown> = Promise.resolve();
  * Nothing is submitted: the user reviews and posts on Fable.
  */
 export function postToFable(pageUrl: string, text: string): Promise<ReviewDelivery> {
+  if (!isFableBookPage(pageUrl)) return Promise.reject(new Error("Not a Fable book page"));
   const url = new URL(pageUrl);
-  if (url.origin !== "https://fable.co" || !url.pathname.startsWith("/book/") || url.pathname.length <= 6)
-    return Promise.reject(new Error("Not a Fable book page"));
   const run = queue.then(() => handOff(url, text));
   queue = run.catch(() => undefined);
   return run;

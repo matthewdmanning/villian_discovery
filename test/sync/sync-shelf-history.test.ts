@@ -6,7 +6,6 @@ import { libbyAccountKey } from "../../src/libby/libby-tags-cache.js";
 import type { SyncPlan } from "../../src/sync/sync-plan.js";
 import {
   createShelfHistoryFileStore,
-  legacyShelfHistoryKey,
   pendingReturned,
   type ShelfHistoryEntry,
   shelfHistory,
@@ -129,7 +128,7 @@ describe("shelf history store", () => {
     await expect(readFile(path, "utf8")).resolves.toContain("keep");
   });
 
-  it("imports legacy history once and preserves an existing legacy key", async () => {
+  it("imports legacy history once without replacing existing server history", async () => {
     const path = await filePath();
     const store = createShelfHistoryFileStore(path);
     const entry: ShelfHistoryEntry = { bookId: "libby:1", title: "Dune", loanIds: ["libby:1"] };
@@ -137,13 +136,6 @@ describe("shelf history store", () => {
     await expect(store.mergeLegacy(accountA, [entry])).resolves.toEqual({ imported: true, skipped: false });
     await expect(store.mergeLegacy(accountA, [entry])).resolves.toEqual({ imported: false, skipped: true });
     expect(await store.read(accountA)).toEqual([entry]);
-
-    const legacyPath = await filePath();
-    await mkdir(join(legacyPath, ".."), { recursive: true });
-    await writeFile(legacyPath, JSON.stringify({ [legacyShelfHistoryKey(accountA)]: [entry] }));
-    const legacyStore = createShelfHistoryFileStore(legacyPath);
-    await expect(legacyStore.read(accountA)).resolves.toEqual([entry]);
-    await expect(legacyStore.mergeLegacy(accountA, [entry])).resolves.toEqual({ imported: false, skipped: true });
   });
 
   it("rejects unknown account keys before reading or writing", async () => {

@@ -29,3 +29,19 @@ export async function writePrivateJsonFile(path: string, value: unknown): Promis
     throw error;
   }
 }
+
+/** The private JSON object file a store keeps its raw entries in. */
+export interface JsonObjectFile {
+  /** Load the entries as written, so a save keeps entries that no longer validate. */
+  read(): Promise<Record<string, unknown>>;
+  /** Atomically replace the complete collection. */
+  write(next: Record<string, unknown>): Promise<void>;
+}
+
+/** Use this function when a store keeps one raw object in a private file. Inputs: `path` is the file; `invalidMessage` is the error text for a file that holds no object. */
+export function createJsonObjectFile(path: string, invalidMessage: string): JsonObjectFile {
+  return {
+    read: () => readJsonObjectFile(path, invalidMessage),
+    write: (next) => writePrivateJsonFile(path, next),
+  };
+}

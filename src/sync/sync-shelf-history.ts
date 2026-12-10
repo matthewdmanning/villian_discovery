@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { libbyAccountKey } from "../libby/libby-tags-cache.js";
-import { readJsonObjectFile, writePrivateJsonFile } from "../shared/json-file.js";
+import { createJsonObjectFile } from "../shared/json-file.js";
 import type { SyncApplyReport, SyncPlan } from "./sync-plan.js";
 
 const ShelfHistoryEntrySchema = z
@@ -135,24 +135,24 @@ export interface ShelfHistoryMergeResult {
 export interface ShelfHistoryStore {
   read(accountKey: string): Promise<ShelfHistoryEntry[]>;
   write(accountKey: string, entries: readonly ShelfHistoryEntry[]): Promise<void>;
-  /** Import one legacy account's history only when neither canonical nor legacy server data exists. */
+  /** Import one legacy account's history only when the server holds none for that account. */
   mergeLegacy(accountKey: string, value: unknown): Promise<ShelfHistoryMergeResult>;
 }
 
 /** Use this function to create an account-isolated file store for pending and returned Shelf history. Inputs: `path` is the private JSON file; dependencies: filesystem promises, `ShelfHistorySchema`, and `validAccountKey`. */
 export function createShelfHistoryFileStore(path: string): ShelfHistoryStore {
   let writes: Promise<void> = Promise.resolve();
-  const readDisk = () => readJsonObjectFile(path, "Invalid Shelf history");
-  const persist = (next: Record<string, unknown>) => writePrivateJsonFile(path, next);
+  const file = createJsonObjectFile(path, "Invalid Shelf history");
+  const readDisk = file.read;
+  const persist = file.write;
 
   return {
     async read(accountKey) {
       const key = validAccountKey(accountKey);
       await writes.catch(() => undefined);
       const current = await readDisk();
-      const saved = Object.hasOwn(current, key) ? current[key] : current[legacyShelfHistoryKey(key)];
-      if (saved === undefined) return [];
-      return ShelfHistorySchema.parse(saved);
+      if (!Object.hasOwn(current, key)) return [];
+      return ShelfHistorySchema.parse(current[key]);
     },
     async write(accountKey, entries) {
       const key = validAccountKey(accountKey);
@@ -170,13 +170,11 @@ export function createShelfHistoryFileStore(path: string): ShelfHistoryStore {
     async mergeLegacy(accountKey, value) {
       const key = validAccountKey(accountKey);
       const nextEntries = ShelfHistorySchema.parse(value);
-      const legacyKey = legacyShelfHistoryKey(key);
       const save = writes
         .catch(() => undefined)
         .then(async () => {
           const current = await readDisk();
-          if (Object.hasOwn(current, key) || Object.hasOwn(current, legacyKey))
-            return { imported: false, skipped: true } satisfies ShelfHistoryMergeResult;
+          if (Object.hasOwn(current, key)) return { imported: false, skipped: true } satisfies ShelfHistoryMergeResult;
           await persist({ ...current, [key]: nextEntries });
           return { imported: true, skipped: false } satisfies ShelfHistoryMergeResult;
         });

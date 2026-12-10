@@ -318,6 +318,38 @@ describe("Fable review", () => {
     vi.unstubAllGlobals();
   });
 
+  it("waits for a slow extension handoff once the extension acknowledges the request", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("location", { origin: "http://127.0.0.1:8787" });
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const reply = (requestId, fields) =>
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          source: window,
+          origin: "http://127.0.0.1:8787",
+          data: { source: "libby-shelf-extension", requestId, ...fields },
+        }),
+      );
+    let requestId = "";
+    const postMessage = vi.spyOn(window, "postMessage").mockImplementation((message) => {
+      requestId = message.requestId;
+      queueMicrotask(() => reply(requestId, { type: "fable-review-received" }));
+    });
+
+    const pending = copyAndOpen(DUNE_PAGE, "Good");
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(open).not.toHaveBeenCalled();
+    reply(requestId, { type: "fable-review-result", ok: true, result: "pasted" });
+    await expect(pending).resolves.toBe("pasted");
+    expect(open).not.toHaveBeenCalled();
+    postMessage.mockRestore();
+    open.mockRestore();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
   it("falls back when the local extension does not answer", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("location", { origin: "http://127.0.0.1:8787" });

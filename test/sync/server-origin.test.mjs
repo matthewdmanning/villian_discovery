@@ -95,7 +95,12 @@ describe("sync server origin gate", () => {
 
     expect(output.result.status).toBe(200);
     expect(JSON.parse(output.result.body)).toEqual(
-      expect.objectContaining({ connected: expect.any(Boolean), build: expect.any(String), pid: expect.any(Number) }),
+      expect.objectContaining({
+        app: "libby-shelf",
+        connected: expect.any(Boolean),
+        build: expect.any(String),
+        pid: expect.any(Number),
+      }),
     );
   });
 });

@@ -1,4 +1,4 @@
-import { readJsonObjectFile, writePrivateJsonFile } from "../shared/json-file.js";
+import { createJsonObjectFile } from "../shared/json-file.js";
 import { parseReviewDraft, parseReviewDrafts, type ReviewDraft, type ReviewIO } from "./review-io.js";
 
 export interface ReviewMergeResult {
@@ -14,10 +14,9 @@ export interface ReviewFileStore extends ReviewIO {
 /** Use this function when the local Node host needs durable review drafts. Inputs: `path` is the private JSON file; dependencies: `ReviewIO`, filesystem promises, and review validators. */
 export function createReviewFileStore(path: string): ReviewFileStore {
   let writes: Promise<void> = Promise.resolve();
-  /** Use this function to load the stored entries as written, so a save keeps entries that no longer validate. */
-  const readDisk = () => readJsonObjectFile(path, "Invalid review collection");
-  /** Use this function to atomically persist the complete raw collection while retaining entries that do not validate. */
-  const persist = (next: Record<string, unknown>) => writePrivateJsonFile(path, next);
+  const file = createJsonObjectFile(path, "Invalid review collection");
+  const readDisk = file.read;
+  const persist = file.write;
 
   return {
     /** Use this method when restoring drafts from the private file. Inputs: none; dependencies: `writes`, `readDisk`, `parseReviewDrafts`. */

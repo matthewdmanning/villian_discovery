@@ -218,14 +218,14 @@ Dependencies: `chrome.storage.local`, `chrome.scripting.executeScript`, `migrate
 ## `postTimelineOnLocalPage` — extension/src/server-bridge.ts
 
 Use this function in the local UI tab to post validated timeline data through its same-origin server connection after rechecking the page origin.
-Inputs: `entries` — validated Libby timeline entries.
+Inputs: `origin` — the local server origin to recheck; `entries` — validated Libby timeline entries.
 Dependencies: page `fetch`.
 
 ## `migrateLegacyOnLocalPage` — extension/src/server-bridge.ts
 
 Use this function in the local UI tab to merge valid legacy drafts and import settings only through the server's guarded migration routes.
-Inputs: `legacy` — validated review drafts and sync settings from extension storage.
-Dependencies: page `fetch`, `/api/reviews/import`, `/api/sync/settings/import`.
+Inputs: `origin` — the local server origin to recheck; `legacy` — validated review drafts, sync settings and pending shelf history from extension storage.
+Dependencies: page `fetch`, `/api/reviews/import`, `/api/sync/settings/import`, `/api/sync/history/import`.
 
 ## `waitForLocalPage` — extension/src/server-bridge.ts
 
@@ -248,7 +248,7 @@ Dependencies: `chrome.storage.local`, `parseReviewDrafts`, `SyncSettingsSchema`.
 ## `uploadTimelineOnLocalPage` — extension/src/server-bridge.ts
 
 Use this function to upload through the exact local UI tab, preserving the server's same-origin origin guard.
-Inputs: `entries` — validated Libby timeline entries.
+Inputs: `origin` — the local server origin to recheck; `entries` — validated Libby timeline entries.
 Dependencies: `chrome.tabs`, `chrome.scripting.executeScript`, `postTimelineOnLocalPage`, `waitForLocalPage`.
 
 ## `syncTimeline` — extension/src/server-bridge.ts
