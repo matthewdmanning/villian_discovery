@@ -26,7 +26,7 @@ Breaking the code on purpose and watching a test fail (a mutation check) is a sa
 
 ### Test behavior through the public surface
 
-- Call the module's exported functions or render the screen; do not reach into internal state, private helpers, hook internals, or component instance fields. Tests tied to internals break on safe refactors and pass when behavior is wrong ([Testing Library guiding principles](https://testing-library.com/docs/guiding-principles/); *Software Engineering at Google*, ch. 12).
+- Call the module's exported functions or render the screen; do not reach into internal state, private helpers, hook internals, or component instance fields. Tests tied to internals break on safe refactors and pass when behavior is wrong ([Testing Library guiding principles](https://testing-library.com/docs/guiding-principles/); _Software Engineering at Google_, ch. 12).
 - For UI tests, find elements the way a user does. Prefer, in order: role with accessible name, label text, placeholder, visible text, then `data-testid` as a last resort ([query priority](https://testing-library.com/docs/queries/about/#priority)). Querying by role also checks the accessible names that [AGENTS.md](../AGENTS.md#ui-presentation) requires for format icons.
 - Do not assert on CSS class names, DOM structure depth, or source text, unless that is the contract (for example `test/ui/ui-tokens.test.ts` enforces the theme token rule).
 - Drive interactions through events a user causes (click, type, submit), then assert on what the user sees.
@@ -50,7 +50,7 @@ Breaking the code on purpose and watching a test fail (a mutation check) is a sa
 
 - Fake only what the code under test does not own: the network (`fakeFetch` in `test/fixtures.ts`), the clock, the file system, browser APIs. Never mock the module under test or its own collaborators inside the same feature.
 - A fake must follow the real contract, taken from documentation or a recorded real response. If the contract is undocumented, do not fake it (see the project rules).
-- Prefer real objects when they are fast and deterministic, then a small working fake (an in-memory store), then a mock with scripted return values. Test state, not interactions: check the result, not the sequence of calls (*Software Engineering at Google*, ch. 12).
+- Prefer real objects when they are fast and deterministic, then a small working fake (an in-memory store), then a mock with scripted return values. Test state, not interactions: check the result, not the sequence of calls (_Software Engineering at Google_, ch. 12).
 - Restore everything a test replaces: `vi.restoreAllMocks()`, `vi.unstubAllGlobals()`, `vi.useRealTimers()` in `afterEach`, and unmount rendered roots.
 
 ### Make tests deterministic and independent
@@ -77,27 +77,29 @@ Studies of agent-authored tests find the same problems again and again. In 86,15
 
 Reviewers reject tests that show these smells. Agents must check their own tests against this list before handing work over.
 
-| Smell | How to spot it | Fix |
-| --- | --- | --- |
-| No oracle | The test runs code but asserts nothing, or only that nothing threw. | Assert the outcome, or delete the test. |
-| Existence-only check | `toBeDefined`, `toBeTruthy`, `not.toBeNull`, `length > 0` as the only check. | Compare the exact expected value. |
-| Mock-only verification | The only assertion is `toHaveBeenCalled` on a mock the test set up. | Assert on the call's arguments and the resulting behavior. |
-| Testing the fake | The assertion checks a value that came straight from the fake's scripted reply, with no logic of ours in between. | Delete it, or test the logic that transforms the reply. |
-| Mocking the unit under test | `vi.mock` of the module being tested, or of its own feature's helpers. | Test the real module; fake only external boundaries. |
-| Invented contract | A fake of an undocumented service, or a response shape no provider sends. | Remove it; test our own logic with our types; add an opt-in live test. |
-| Copied implementation | The expected value is computed by the same algorithm as the code, or copied from today's output without checking. | Write the expected value by hand from the requirement. |
-| Over-specified internals | Asserts on internal state, private helpers, call order, CSS classes, or DOM shape. | Assert on public output or what the user sees. |
-| Assertion roulette / eager test | Many unrelated assertions or several actions in one test. | Split by behavior and name each test. |
-| Duplicate test | Same behavior and equivalent input as another test, often in another file. | Keep the clearest one; merge inputs into an `it.each` table. |
-| Conditional or looping assertions | `if`, `for`, or `try/catch` decide whether `expect` runs. | Make the path explicit; use `rejects`, `it.each`, or `expect.assertions(n)`. |
-| Sleep and hope | Fixed `setTimeout` waits or retries until green. | Await the work, or use fake timers or a waited-for condition. |
-| Weakened to pass | An assertion loosened, a case deleted, or a test skipped to make a change pass. | Fix the code, or state the behavior change and update the test to the new requirement. |
-| Name doesn't match the test | Title promises a behavior the body never checks. | Rename, or add the missing assertion. |
-| Mystery guest / general fixture | The data that drives the result is hidden in a large shared fixture. | Override the relevant fields in the test body. |
-| Leaky state | Globals, timers, mocks, or rendered roots not restored; tests pass only in file order. | Restore in `afterEach`; set up per test. |
-| Concurrency tests | Tests for parallel accounts or simultaneous provider messages. | Delete; the project has no concurrency. |
+| Smell                             | How to spot it                                                                                                    | Fix                                                                                    |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| No oracle                         | The test runs code but asserts nothing, or only that nothing threw.                                               | Assert the outcome, or delete the test.                                                |
+| Existence-only check              | `toBeDefined`, `toBeTruthy`, `not.toBeNull`, `length > 0` as the only check.                                      | Compare the exact expected value.                                                      |
+| Mock-only verification            | The only assertion is `toHaveBeenCalled` on a mock the test set up.                                               | Assert on the call's arguments and the resulting behavior.                             |
+| Testing the fake                  | The assertion checks a value that came straight from the fake's scripted reply, with no logic of ours in between. | Delete it, or test the logic that transforms the reply.                                |
+| Mocking the unit under test       | `vi.mock` of the module being tested, or of its own feature's helpers.                                            | Test the real module; fake only external boundaries.                                   |
+| Invented contract                 | A fake of an undocumented service, or a response shape no provider sends.                                         | Remove it; test our own logic with our types; add an opt-in live test.                 |
+| Copied implementation             | The expected value is computed by the same algorithm as the code, or copied from today's output without checking. | Write the expected value by hand from the requirement.                                 |
+| Over-specified internals          | Asserts on internal state, private helpers, call order, CSS classes, or DOM shape.                                | Assert on public output or what the user sees.                                         |
+| Assertion roulette / eager test   | Many unrelated assertions or several actions in one test.                                                         | Split by behavior and name each test.                                                  |
+| Duplicate test                    | Same behavior and equivalent input as another test, often in another file.                                        | Keep the clearest one; merge inputs into an `it.each` table.                           |
+| Conditional or looping assertions | `if`, `for`, or `try/catch` decide whether `expect` runs.                                                         | Make the path explicit; use `rejects`, `it.each`, or `expect.assertions(n)`.           |
+| Sleep and hope                    | Fixed `setTimeout` waits or retries until green.                                                                  | Await the work, or use fake timers or a waited-for condition.                          |
+| Weakened to pass                  | An assertion loosened, a case deleted, or a test skipped to make a change pass.                                   | Fix the code, or state the behavior change and update the test to the new requirement. |
+| Name doesn't match the test       | Title promises a behavior the body never checks.                                                                  | Rename, or add the missing assertion.                                                  |
+| Mystery guest / general fixture   | The data that drives the result is hidden in a large shared fixture.                                              | Override the relevant fields in the test body.                                         |
+| Leaky state                       | Globals, timers, mocks, or rendered roots not restored; tests pass only in file order.                            | Restore in `afterEach`; set up per test.                                               |
+| Concurrency tests                 | Tests for parallel accounts or simultaneous provider messages.                                                    | Delete; the project has no concurrency.                                                |
 
 ## Reviewing tests
+
+The latest full review of the suite is in [docs/test-review/](test-review/README.md).
 
 Rate each test **keep**, **rewrite**, or **delete**, as issue #48 defines:
 
