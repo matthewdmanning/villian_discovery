@@ -39,6 +39,7 @@ export const liveApi: LibraryApi = {
   cards: () => call("GET", "cards"),
   shelf: () => call("GET", "shelf"),
   shelfSection: (section) => call("GET", `shelf/${section}`),
+  shelfTitles: (ids) => call("POST", "shelf/titles", { ids }),
   tags: () => call("GET", "tags"),
   lists: () => call("GET", "lists"),
   pastCheckouts: () => call("GET", "past-checkouts"),

@@ -29,6 +29,8 @@ export interface LibraryApi {
   cards(tokenFile: string): Promise<LibbyCard[]>;
   shelf(): Promise<ShelfData>;
   shelfSection?(section: keyof ShelfData): Promise<ShelfData[keyof ShelfData]>;
+  /** Format and narrators of titles by ID, for rows a section returned without them. */
+  shelfTitles?(ids: string[]): Promise<Record<string, { mediaType?: string; narrators: string[] }>>;
   tags(): Promise<unknown>;
   lists(): Promise<ListsData>;
   /** Past Libby loans, from Libby's Borrowed tag. */

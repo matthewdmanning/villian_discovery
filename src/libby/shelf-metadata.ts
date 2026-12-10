@@ -1,3 +1,5 @@
+import type { JsonObjectFile } from "../shared/json-file.js";
+import type { Logger } from "../shared/logger.js";
 import type { ThunderMedia } from "../shared/types.js";
 import { type CatalogReader, verifiedNarrators } from "./libby-audiobooks.js";
 import type { ShelfEntry } from "./libby-shelf.js";
@@ -64,3 +66,54 @@ export const withMetadata = (row: ShelfEntry, { mediaType, narrators }: Metadata
   ...(mediaType ? { mediaType } : {}),
   ...(narrators.length ? { narrators } : {}),
 });
+
+/**
+ * Use this function to ask the catalog about each title only once. It keeps the format and credits of every
+ * matching record in `file`; failed lookups are not kept, so they are tried again.
+ */
+export function createTitleCache(
+  catalog: ShelfCatalog,
+  file: JsonObjectFile,
+  logger: Pick<Logger, "warn">,
+): ShelfCatalog {
+  let loaded: Promise<Record<string, unknown>> | undefined;
+  let changed = false;
+  let saving = false;
+
+  const save = (records: Record<string, unknown>) => {
+    changed = true;
+    // Lookups that finish during a write share the next one.
+    if (saving) return;
+    saving = true;
+    void (async () => {
+      while (changed) {
+        changed = false;
+        await file.write(records).catch((error) => logger.warn(`Could not save Shelf titles: ${String(error)}`));
+      }
+      saving = false;
+    })();
+  };
+
+  const cached = async (key: string, titleId: string, read: () => Promise<ThunderMedia>): Promise<ThunderMedia> => {
+    loaded ??= file.read().catch((error) => {
+      logger.warn(`Could not read saved Shelf titles: ${String(error)}`);
+      return {};
+    });
+    const records = await loaded;
+    const known = records[key] as ThunderMedia | undefined;
+    if (known) return known;
+    const media = await read();
+    if (String(media.id) === titleId) {
+      const { id, title, type, creators } = media;
+      records[key] = { id, title, type, creators };
+      save(records);
+    }
+    return media;
+  };
+
+  return {
+    getMedia: (titleId, signal) => cached(titleId, titleId, () => catalog.getMedia(titleId, signal)),
+    getLibraryMedia: (libraryKey, titleId, signal) =>
+      cached(`${libraryKey}/${titleId}`, titleId, () => catalog.getLibraryMedia(libraryKey, titleId, signal)),
+  };
+}
