@@ -29,7 +29,7 @@ import { type ConfigInput, configFromEnv, mergeConfig, parseConfig } from "./lib
 import { LibbyClient } from "./libby/libby-client.js";
 import { createCardCache, listLibraryAvailability } from "./libby/libby-list-availability.js";
 import { readLists, readPastCheckouts } from "./libby/libby-lists.js";
-import { listShelf, listShelfSection, lookUpTitles } from "./libby/libby-shelf.js";
+import { listShelfSection, lookUpTitles } from "./libby/libby-shelf.js";
 import { createQueryCooldown, withCooldown } from "./libby/query-cooldown.js";
 import { createTitleCache } from "./libby/shelf-metadata.js";
 import { ThunderClient } from "./libby/thunder-client.js";
@@ -290,7 +290,6 @@ export const apiRoutes: Record<string, Handler> = {
     return { ok: true };
   },
   "GET /api/cards": async () => (await (await libby()).sync()).cards ?? [],
-  "GET /api/shelf": async () => listShelf(await shelfClient(), shelfCatalog, logger),
   "GET /api/shelf/checkedOut": async () => listShelfSection(await shelfClient(), "checkedOut", shelfCatalog, logger),
   "GET /api/shelf/holds": async () => listShelfSection(await shelfClient(), "holds", shelfCatalog, logger),
   "GET /api/shelf/returned": async () => listShelfSection(await shelfClient(), "returned", shelfCatalog, logger),
@@ -366,7 +365,6 @@ const routes = withCooldown(
   {
     reads: [
       "GET /api/cards",
-      "GET /api/shelf",
       "GET /api/shelf/checkedOut",
       "GET /api/shelf/holds",
       "GET /api/shelf/returned",

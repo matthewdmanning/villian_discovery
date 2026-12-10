@@ -36,25 +36,13 @@ export interface ShelfData {
 const returnedUnavailable = "Returned history is not connected yet.";
 
 /** Returned titles from their source, leaving out titles checked out now. */
-async function returnedTab(
-  client: ReturnedClient,
-  loans: ShelfItem[] | undefined,
-  catalog?: ShelfCatalog,
-): Promise<ShelfTab> {
+async function returnedTab(client: ReturnedClient, loans: ShelfItem[] | undefined): Promise<ShelfTab> {
   if (!Array.isArray(loans))
     return { status: "unavailable", reason: "Libby did not provide checked-out data to identify returned titles." };
   const read = await readReturnedRows(client);
   if (read.status === "unavailable") return read;
   const onLoan = new Set(loans.map((item) => item.id));
-  const rows = read.rows.filter((row) => !onLoan.has(row.id));
-  // Start the 8s metadata deadline AFTER timeline capture finishes so a cold browser export
-  // (which can take up to 30s) does not expire the catalog lookup budget before it begins.
-  const deadline = AbortSignal.timeout(METADATA_DEADLINE_MS);
-  // Returned rows carry no format or card, so both come from the public title lookup.
-  const items = await mapLimit(rows, LOOKUP_CONCURRENCY, async (row) =>
-    withMetadata(row, await resolveMetadata(row.id, { narrators: [] }, undefined, catalog, deadline)),
-  );
-  return { status: "available", items };
+  return { status: "available", items: read.rows.filter((row) => !onLoan.has(row.id)) };
 }
 
 async function entries(
@@ -160,28 +148,6 @@ export async function lookUpTitles(
     return [id, await resolveMetadata(id, { narrators: [] }, undefined, catalog, deadline)] as const;
   });
   return Object.fromEntries(found);
-}
-
-/** Read Libby's current loans and holds, and returned titles (see `readReturnedRows`). */
-export async function listShelf(
-  client: Pick<LibbyClient, "sync"> & ReturnedClient,
-  catalog?: ShelfCatalog,
-  logger: Pick<Logger, "warn"> = silentLogger,
-): Promise<ShelfData> {
-  const state = await client.sync();
-  const cards = new Map(
-    (state.cards ?? []).map((card) => [
-      card.cardId,
-      { name: card.cardName ?? card.cardId, advantageKey: card.advantageKey },
-    ]),
-  );
-  const deadline = AbortSignal.timeout(METADATA_DEADLINE_MS);
-  const [checkedOut, holds, returned] = await Promise.all([
-    shelfTab(state.loans, "checked-out", cards, deadline, catalog, logger),
-    shelfTab(state.holds, "holds", cards, deadline, catalog, logger),
-    returnedTab(client, state.loans, catalog),
-  ]);
-  return { checkedOut, holds, returned };
 }
 
 /** Use this response for demo mode; it intentionally contains no fabricated shelf rows. */

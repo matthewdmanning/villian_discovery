@@ -156,14 +156,17 @@ try {
   await go("Shelf");
   await page.getByText("Shelf data is unavailable", { exact: false }).first().waitFor();
   await shot("shelf-demo", "Shelf: demo mode has no Libby shelf");
-  await demoApi("originals.shelf = api.shelf; api.shelf = async () => value;", SAMPLE_SHELF);
+  await demoApi(
+    "originals.shelfSection = api.shelfSection; api.shelfSection = async (section) => value[section];",
+    SAMPLE_SHELF,
+  );
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await page.getByText("Piranesi", { exact: true }).waitFor();
   await shot("shelf-checked-out", "Shelf › Checked out (sample data)");
   await page.getByRole("tab", { name: "Holds", exact: true }).click();
   await page.getByText("Kindred", { exact: true }).waitFor();
   await shot("shelf-holds", "Shelf › Holds (sample data)");
-  await demoApi("api.shelf = originals.shelf;");
+  await demoApi("api.shelfSection = originals.shelfSection;");
 
   // Search
   await go("Search");

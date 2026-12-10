@@ -48,7 +48,6 @@ function liveServer() {
         return { saved: true };
       },
       "GET cards": () => [card],
-      "GET shelf": () => shelf,
       "GET shelf/checkedOut": () => shelf.checkedOut,
       "GET shelf/holds": () => shelf.holds,
       "GET shelf/returned": () => shelf.returned,
@@ -99,14 +98,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const { shelfSection: _unused, ...liveWithoutSections } = liveApi;
-const realShelf = { checkedOut: ["loan"], holds: ["hold"] };
-const demoShelf = { checkedOut: undefined, holds: undefined };
+// Demo mode has no shelf; no implementation here has returned history.
+const unavailable = { status: "unavailable", reason: expect.any(String) };
+const available = (id) => ({
+  status: "available",
+  items: [expect.objectContaining({ id, title: expect.any(String) })],
+});
+const realShelf = { checkedOut: available("loan"), holds: available("hold"), returned: unavailable };
+const demoShelf = { checkedOut: unavailable, holds: unavailable, returned: unavailable };
 
 describe.each([
   ["demo", demoApi, demoShelf],
   ["live server", liveApi, realShelf],
-  ["live server without shelfSection", liveWithoutSections, realShelf],
 ])("LibraryApi contract: %s", (_name, api, expected) => {
   const config = parseConfig({ dryRun: true });
   const book = parseBookLine("Piranesi by Susanna Clarke");
@@ -144,21 +147,8 @@ describe.each([
     for (const item of past.items) expect(item).toEqual(taggedItem);
   });
 
-  it("reads the whole shelf, and each section when it can", async () => {
-    const whole = await api.shelf();
-    for (const section of ["checkedOut", "holds", "returned"]) {
-      const tabs = [whole[section], ...(api.shelfSection ? [await api.shelfSection(section)] : [])];
-      for (const tab of tabs) {
-        // Demo mode has no shelf; no implementation here has returned history.
-        const ids = expected[section];
-        if (!ids) expect(tab).toEqual({ status: "unavailable", reason: expect.any(String) });
-        else {
-          expect(tab.status).toBe("available");
-          expect(tab.items.map((item) => item.id)).toEqual(ids);
-          for (const item of tab.items) expect(item).toEqual(named);
-        }
-      }
-    }
+  it.each(["checkedOut", "holds", "returned"])("reads the %s shelf section", async (section) => {
+    expect(await api.shelfSection(section)).toEqual(expected[section]);
   });
 
   it("looks up availability, ISBNs, search matches and a dry run", async () => {

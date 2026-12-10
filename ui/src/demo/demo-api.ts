@@ -110,9 +110,12 @@ export const demoApi: LibraryApi = {
     await wait(250);
     return CARDS;
   },
-  async shelf() {
+  async shelfSection(section) {
     await wait(250);
-    return unavailableShelf("Shelf data is unavailable in demo mode; connect a real Libby account.");
+    return unavailableShelf("Shelf data is unavailable in demo mode; connect a real Libby account.")[section];
+  },
+  async shelfTitles() {
+    return {};
   },
   async lists() {
     await wait(250);
