@@ -39,7 +39,7 @@ async function mount(screen, api = {}) {
   const fake = {
     ...demoApi,
     cards: vi.fn(async () => [card]),
-    shelf: vi.fn(async () => shelf),
+    shelfSection: vi.fn(async (section) => shelf[section]),
     getSyncSettings: vi.fn(async () => ({ ...SYNC_FALLBACKS })),
     // The demo plan has every field the Sync screen renders.
     previewSync: vi.fn((options) => demoApi.previewSync(options)),
@@ -104,26 +104,24 @@ describe("shelf loading", () => {
 
 describe("refresh buttons", () => {
   it("shows verified format and narrator on every shelf tab while keeping rows without metadata", async () => {
-    await mount(Shelf, {
-      shelf: async () => ({
-        ...shelf,
-        checkedOut: {
-          status: "available",
-          items: [{ id: "loan", title: "Loan", mediaType: "audiobook", narrators: ["Loan Voice"] }],
-        },
-        holds: {
-          status: "available",
-          items: [{ id: "hold", title: "Hold", mediaType: "audiobook", narrators: ["Hold Voice"] }],
-        },
-        returned: {
-          status: "available",
-          items: [
-            { id: "audio", title: "Audio", mediaType: "audiobook", narrators: ["Actual Voice"] },
-            { id: "unknown", title: "Unknown" },
-          ],
-        },
-      }),
-    });
+    const rows = {
+      checkedOut: {
+        status: "available",
+        items: [{ id: "loan", title: "Loan", mediaType: "audiobook", narrators: ["Loan Voice"] }],
+      },
+      holds: {
+        status: "available",
+        items: [{ id: "hold", title: "Hold", mediaType: "audiobook", narrators: ["Hold Voice"] }],
+      },
+      returned: {
+        status: "available",
+        items: [
+          { id: "audio", title: "Audio", mediaType: "audiobook", narrators: ["Actual Voice"] },
+          { id: "unknown", title: "Unknown" },
+        ],
+      },
+    };
+    await mount(Shelf, { shelfSection: async (section) => rows[section] });
     expect(container.textContent).toContain("LoanNarrated by Loan VoiceAudiobook");
     await click(button("Holds"));
     expect(container.textContent).toContain("HoldNarrated by Hold VoiceAudiobook");
@@ -134,13 +132,11 @@ describe("refresh buttons", () => {
 
   it("pages shelf rows without losing order and resets on tab or refresh", async () => {
     const items = Array.from({ length: 21 }, (_, index) => ({ id: `book-${index + 1}`, title: `Book ${index + 1}` }));
-    const api = await mount(Shelf, {
-      shelf: vi.fn().mockResolvedValue({
-        checkedOut: { status: "available", items },
-        holds: { status: "available", items: [{ id: "hold", title: "Hold" }] },
-        returned: { status: "unavailable", reason: "Not connected" },
-      }),
-    });
+    const rows = {
+      checkedOut: { status: "available", items },
+      holds: { status: "available", items: [{ id: "hold", title: "Hold" }] },
+    };
+    const api = await mount(Shelf, { shelfSection: vi.fn(async (section) => rows[section]) });
     expect(container.textContent).toContain("Page 1 of 2");
     expect(container.textContent).toContain("Book 1");
     expect(container.textContent).not.toContain("Book 21");
@@ -160,12 +156,12 @@ describe("refresh buttons", () => {
     await click(button("Next"));
     await click(button("Refresh"));
     await flush();
-    expect(api.shelf).toHaveBeenCalledTimes(2);
+    expect(api.shelfSection.mock.calls).toEqual([["checkedOut"], ["holds"], ["checkedOut"], ["checkedOut"]]);
     expect(container.textContent).toContain("Page 1 of 2");
     expect(container.textContent).toContain("Book 1");
   });
 
-  it("loads optional shelf sections on demand and ignores stale responses", async () => {
+  it("loads shelf sections on demand and ignores stale responses", async () => {
     const checkedOut = deferred();
     const holds = deferred();
     const returnedRetry = deferred();
@@ -178,7 +174,6 @@ describe("refresh buttons", () => {
         return returnedCalls === 1 ? Promise.reject(new Error("timeline down")) : returnedRetry.promise;
       }),
     });
-    expect(api.shelf).not.toHaveBeenCalled();
     expect(api.shelfSection).toHaveBeenCalledWith("checkedOut");
     expect(container.querySelector('[role="status"]').textContent).toBe("Loading shelf…");
 
@@ -231,12 +226,13 @@ describe("refresh buttons", () => {
 
   it("disables the shelf's Refresh only while the shelf loads", async () => {
     const next = deferred();
-    const api = await mount(Shelf, { shelf: vi.fn().mockResolvedValueOnce(shelf).mockReturnValueOnce(next.promise) });
+    const shelfSection = vi.fn().mockResolvedValueOnce(shelf.checkedOut).mockReturnValueOnce(next.promise);
+    await mount(Shelf, { shelfSection });
     expect(plain(button("Refresh"))).toEqual({ disabled: false, title: null, describedBy: null });
     await click(button("Refresh"));
-    expect(api.shelf).toHaveBeenCalledTimes(2);
-    expect(container.querySelector('[role="status"]').textContent).toBe("Loading shelf…");
-    await act(async () => next.resolve(shelf));
+    expect(shelfSection.mock.calls).toEqual([["checkedOut"], ["checkedOut"]]);
+    expect(container.querySelector('[role="status"]').textContent).toBe("Refreshing shelf…");
+    await act(async () => next.resolve(shelf.checkedOut));
     expect(button("Refresh").disabled).toBe(false);
   });
 

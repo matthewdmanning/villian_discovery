@@ -13,8 +13,7 @@ const TABS = [
 ] as const satisfies ReadonlyArray<[keyof ShelfData, string]>;
 const PAGE_SIZE = 20;
 type ShelfKey = (typeof TABS)[number][0];
-type Titles = Awaited<ReturnType<NonNullable<LibraryApi["shelfTitles"]>>>;
-type ShelfResult = { section: ShelfKey; tab: ShelfTab } | { section: null; data: ShelfData };
+type Titles = Awaited<ReturnType<LibraryApi["shelfTitles"]>>;
 
 function ShelfRows({ items, kind }: { items: ShelfEntry[]; kind: "checkedOut" | "holds" | "returned" }) {
   if (!items.length)
@@ -117,24 +116,18 @@ function TabContent({
 export function Shelf() {
   const { api } = useStore();
   const [active, setActive] = useState<ShelfKey>("checkedOut");
-  const shelfSection = api.shelfSection;
-  const sectionKey = shelfSection ? active : null;
-  const load = useCallback(async (): Promise<ShelfResult> => {
-    return shelfSection && sectionKey
-      ? { section: sectionKey, tab: await shelfSection.call(api, sectionKey) }
-      : { section: null, data: await api.shelf() };
-  }, [api, sectionKey, shelfSection]);
+  const load = useCallback(async () => ({ section: active, tab: await api.shelfSection(active) }), [api, active]);
   const { data, error, loading, reload } = useResource(load);
   const [page, setPage] = useState(0);
   const refresh = () => {
     setPage(0);
     reload();
   };
-  const loaded = data?.section === null ? data.data[active] : data?.section === active ? data.tab : undefined;
+  const loaded = data?.section === active ? data.tab : undefined;
   // Each tab keeps its last rows, so going back to it shows them while they load again.
   const [kept, setKept] = useState<Partial<Record<ShelfKey, ShelfTab>>>({});
   useEffect(() => {
-    if (data && data.section !== null) setKept((tabs) => ({ ...tabs, [data.section]: data.tab }));
+    if (data) setKept((tabs) => ({ ...tabs, [data.section]: data.tab }));
   }, [data]);
   const tab = loaded ?? kept[active];
 
@@ -147,16 +140,15 @@ export function Shelf() {
           .map((item) => item.id)
       : [];
   const wantedKey = JSON.stringify(wanted);
-  const shelfTitles = api.shelfTitles;
   useEffect(() => {
     const ids: string[] = JSON.parse(wantedKey);
-    if (!ids.length || !shelfTitles) return;
+    if (!ids.length) return;
     // A failure leaves the rows without these details; they are asked for again on the next visit.
-    shelfTitles.call(api, ids).then(
+    api.shelfTitles(ids).then(
       (found) => setTitles((known) => ({ ...known, ...found })),
       () => {},
     );
-  }, [api, shelfTitles, wantedKey]);
+  }, [api, wantedKey]);
   const shown: ShelfTab | undefined =
     tab?.status === "available" ? { ...tab, items: tab.items.map((item) => ({ ...item, ...titles[item.id] })) } : tab;
 

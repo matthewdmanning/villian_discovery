@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { listShelf, listShelfSection, lookUpTitles, type ShelfTab } from "../../src/libby/libby-shelf.js";
+import { listShelfSection, lookUpTitles, type ShelfData, type ShelfTab } from "../../src/libby/libby-shelf.js";
 import { createTitleCache, type ShelfCatalog } from "../../src/libby/shelf-metadata.js";
 import type { JsonObjectFile } from "../../src/shared/json-file.js";
 import { returnedClient } from "../fixtures.js";
@@ -7,9 +7,21 @@ import { returnedClient } from "../fixtures.js";
 /** Use this function to read available shelf rows in assertions without weakening the unavailable-state contract. */
 const itemsOf = (tab: ShelfTab) => (tab.status === "available" ? tab.items : []);
 
-describe("listShelf", () => {
+/** Use this function to open the three Shelf tabs one after another, loading each section as the screen does. */
+async function openEveryTab(
+  client: Parameters<typeof listShelfSection>[0],
+  catalog?: Parameters<typeof listShelfSection>[2],
+  logger?: Parameters<typeof listShelfSection>[3],
+): Promise<ShelfData> {
+  const checkedOut = await listShelfSection(client, "checkedOut", catalog, logger);
+  const holds = await listShelfSection(client, "holds", catalog, logger);
+  const returned = await listShelfSection(client, "returned", catalog, logger);
+  return { checkedOut, holds, returned };
+}
+
+describe("listShelfSection", () => {
   it("exposes current loans and holds and does not invent returned titles", async () => {
-    const shelf = await listShelf({
+    const shelf = await openEveryTab({
       sync: async () => ({
         cards: [{ cardId: "card-1", cardName: "Main", advantageKey: "library" }],
         loans: [{ id: "loan-1", cardId: "card-1", title: "Loan", type: { id: "audiobook" } }],
@@ -30,7 +42,7 @@ describe("listShelf", () => {
   });
 
   it("lists returned titles, leaving out current loans", async () => {
-    const shelf = await listShelf({
+    const shelf = await openEveryTab({
       sync: async () => ({
         cards: [{ cardId: "card-1", advantageKey: "library" }],
         loans: [
@@ -53,7 +65,7 @@ describe("listShelf", () => {
   });
 
   it("keeps loans and holds when returned titles cannot be read", async () => {
-    const shelf = await listShelf({
+    const shelf = await openEveryTab({
       sync: async () => ({ loans: [{ id: "a", cardId: "c", title: "A" }], holds: [] }),
       ...returnedClient(new Error("HTTP 503")),
     } as never);
@@ -66,7 +78,7 @@ describe("listShelf", () => {
   it("keeps one row per card and title, and warns about Libby's repeats", async () => {
     const warnings: string[] = [];
     const loan = { id: "loan-1", cardId: "card-1", title: "Loan" };
-    const shelf = await listShelf(
+    const shelf = await openEveryTab(
       {
         sync: async () => ({
           cards: [
@@ -90,7 +102,7 @@ describe("listShelf", () => {
 
   it("stays quiet when Libby sends no repeats", async () => {
     const warnings: string[] = [];
-    await listShelf(
+    await openEveryTab(
       { sync: async () => ({ loans: [{ id: "a", cardId: "c", title: "A" }], holds: [] }) } as never,
       undefined,
       { warn: (message: string) => warnings.push(message) },
@@ -99,8 +111,8 @@ describe("listShelf", () => {
   });
 
   it("does not treat missing loan or hold arrays as empty shelves", async () => {
-    const shelf = await listShelf({ sync: async () => ({}) } as never);
-    const malformed = await listShelf({ sync: async () => ({ loans: {}, holds: "not-a-list" }) } as never);
+    const shelf = await openEveryTab({ sync: async () => ({}) } as never);
+    const malformed = await openEveryTab({ sync: async () => ({ loans: {}, holds: "not-a-list" }) } as never);
 
     expect(shelf.checkedOut).toEqual({ status: "unavailable", reason: "Libby did not provide checked-out data." });
     expect(shelf.returned).toEqual({
@@ -114,7 +126,7 @@ describe("listShelf", () => {
 
   it("uses explicit narrator credits and public catalog fallback only for audiobook rows", async () => {
     const calls: string[] = [];
-    const shelf = await listShelf(
+    const shelf = await openEveryTab(
       {
         sync: async () => ({
           cards: [{ cardId: "card-2", cardName: "Main", advantageKey: "library-2" }],
@@ -173,7 +185,7 @@ describe("listShelf", () => {
   });
 
   it("keeps shelf data when public narrator metadata fails", async () => {
-    const shelf = await listShelf(
+    const shelf = await openEveryTab(
       {
         sync: async () => ({
           cards: [{ cardId: "card-3", advantageKey: "library-3" }],
@@ -191,7 +203,7 @@ describe("listShelf", () => {
 
   it("resolves missing loan and hold formats and audiobook credits by verified title ID", async () => {
     const lookedUp: string[] = [];
-    const shelf = await listShelf(
+    const shelf = await openEveryTab(
       {
         sync: async () => ({
           cards: [{ cardId: "card", cardName: "Main", advantageKey: "library" }],
@@ -246,7 +258,7 @@ describe("listShelf", () => {
 
   it("keeps the card catalog narrator fallback when global metadata fails", async () => {
     const calls: string[] = [];
-    const shelf = await listShelf(
+    const shelf = await openEveryTab(
       {
         sync: async () => ({
           cards: [{ cardId: "card", advantageKey: "library" }],
@@ -271,7 +283,7 @@ describe("listShelf", () => {
 
   it("does not attach a narrator from conflicting ebook metadata", async () => {
     const libraryCalls: string[] = [];
-    const shelf = await listShelf(
+    const shelf = await openEveryTab(
       {
         sync: async () => ({
           cards: [{ cardId: "card", advantageKey: "library" }],
@@ -295,71 +307,6 @@ describe("listShelf", () => {
     );
     expect(libraryCalls).toEqual(["library-conflict"]);
     expect(itemsOf(shelf.checkedOut).every((item) => !item.narrators)).toBe(true);
-  });
-
-  it("resolves returned metadata by title ID and keeps tagged rows when metadata is absent or fails", async () => {
-    const lookedUp: string[] = [];
-    const shelf = await listShelf(
-      {
-        sync: async () => ({ loans: [], holds: [] }),
-        ...returnedClient(
-          ["audio", "ebook", "missing", "failed", "mismatch"].map((titleId) => ({
-            titleId,
-            title: `Tagged ${titleId}`,
-          })),
-        ),
-      } as never,
-      {
-        getMedia: async (id: string) => {
-          lookedUp.push(id);
-          if (id === "failed") throw new Error("catalog down");
-          if (id === "mismatch") return { id: "different", type: { id: "audiobook" } };
-          if (id === "missing") return { id };
-          return {
-            id,
-            type: { id: id === "audio" ? "audiobook" : "ebook" },
-            creators: [{ name: "Actual Voice", role: "Narrator" }],
-          };
-        },
-      } as never,
-    );
-
-    expect(lookedUp).toEqual(["audio", "ebook", "missing", "failed", "mismatch"]);
-    expect(itemsOf(shelf.returned)).toEqual([
-      { id: "audio", title: "Tagged audio", mediaType: "audiobook", narrators: ["Actual Voice"] },
-      { id: "ebook", title: "Tagged ebook", mediaType: "ebook" },
-      { id: "missing", title: "Tagged missing" },
-      { id: "failed", title: "Tagged failed" },
-      { id: "mismatch", title: "Tagged mismatch" },
-    ]);
-  });
-
-  it("stops slow metadata enrichment and still returns every returned title", async () => {
-    const controller = new AbortController();
-    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
-    const calls: string[] = [];
-    try {
-      const pending = listShelf(
-        {
-          sync: async () => ({ loans: [], holds: [] }),
-          ...returnedClient(["1", "2", "3", "4", "5"].map((titleId) => ({ titleId, title: titleId }))),
-        } as never,
-        {
-          getMedia: (id: string, signal: AbortSignal) => {
-            calls.push(id);
-            return new Promise((_resolve, reject) => {
-              signal.addEventListener("abort", () => reject(new Error("timed out")), { once: true });
-            });
-          },
-        } as never,
-      );
-      await vi.waitFor(() => expect(calls).toHaveLength(4));
-      controller.abort();
-      expect(itemsOf((await pending).returned).map((item) => item.id)).toEqual(["1", "2", "3", "4", "5"]);
-      expect(calls).toHaveLength(4);
-    } finally {
-      timeout.mockRestore();
-    }
   });
 });
 
@@ -423,5 +370,63 @@ describe("title cache", () => {
     await lookUpTitles(["7"], createTitleCache(ebookCatalog(asked), file, quiet));
 
     expect(asked).toEqual(["7"]);
+  });
+});
+
+describe("lookUpTitles", () => {
+  it("resolves format and narrators by title ID, and neither without a matching record", async () => {
+    const lookedUp: string[] = [];
+
+    const found = await lookUpTitles(["audio", "ebook", "missing", "failed", "mismatch"], {
+      getMedia: async (id: string) => {
+        lookedUp.push(id);
+        if (id === "failed") throw new Error("catalog down");
+        if (id === "mismatch") return { id: "different", type: { id: "audiobook" } };
+        if (id === "missing") return { id };
+        return {
+          id,
+          type: { id: id === "audio" ? "audiobook" : "ebook" },
+          creators: [{ name: "Actual Voice", role: "Narrator" }],
+        };
+      },
+    } as never);
+
+    expect(lookedUp).toEqual(["audio", "ebook", "missing", "failed", "mismatch"]);
+    expect(found).toEqual({
+      audio: { mediaType: "audiobook", narrators: ["Actual Voice"] },
+      ebook: { mediaType: "ebook", narrators: [] },
+      missing: { narrators: [] },
+      failed: { narrators: [] },
+      mismatch: { narrators: [] },
+    });
+  });
+
+  it("stops slow lookups at the deadline and still answers for every title", async () => {
+    const controller = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
+    const calls: string[] = [];
+    try {
+      const pending = lookUpTitles(["1", "2", "3", "4", "5"], {
+        getMedia: (id: string, signal: AbortSignal) => {
+          calls.push(id);
+          return new Promise((_resolve, reject) => {
+            signal.addEventListener("abort", () => reject(new Error("timed out")), { once: true });
+          });
+        },
+      } as never);
+      await vi.waitFor(() => expect(calls).toHaveLength(4));
+      controller.abort();
+
+      expect(await pending).toEqual({
+        "1": { narrators: [] },
+        "2": { narrators: [] },
+        "3": { narrators: [] },
+        "4": { narrators: [] },
+        "5": { narrators: [] },
+      });
+      expect(calls).toHaveLength(4);
+    } finally {
+      timeout.mockRestore();
+    }
   });
 });
