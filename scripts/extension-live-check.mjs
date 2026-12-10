@@ -2,7 +2,7 @@
 // opens the app, and passes when the running extension build reports that it sent the Libby timeline.
 // Chrome is required: only a signed-in Chrome session reliably holds the Libby token.
 import { spawn } from "node:child_process";
-import { existsSync, openSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, openSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -40,7 +40,8 @@ async function restartServer() {
     process.kill(status.pid);
     await sleep(1_000);
   }
-  const log = join(tmpdir(), "libby-shelf-live-check.log");
+  // A new private folder, so no other user can plant or swap the log file.
+  const log = join(mkdtempSync(join(tmpdir(), "libby-shelf-live-check-")), "server.log");
   const out = openSync(log, "w");
   const server = spawn(process.execPath, [join(root, "dist/sync-server.js")], {
     cwd: root,
