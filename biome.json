@@ -13,6 +13,7 @@
       }
     }
   },
+  "markdown": { "formatter": { "enabled": false }, "linter": { "enabled": false } },
   "css": { "parser": { "tailwindDirectives": true } },
   "assist": { "enabled": true, "actions": { "source": { "organizeImports": "on" } } }
 }

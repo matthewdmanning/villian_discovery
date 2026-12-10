@@ -23,22 +23,22 @@
   },
   "homepage": "https://github.com/matthewdmanning/villian_discovery#readme",
   "dependencies": {
-    "commander": "^15.0.0",
+    "commander": "^15.1.0",
     "csv-parse": "^7.0.3",
-    "playwright-core": "1.64.1",
+    "playwright-core": "1.65.2",
     "recombee-api-client": "6.3.0",
     "saxes": "^6.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.4",
-    "@commitlint/cli": "21.2.4",
-    "@commitlint/config-conventional": "21.2.4",
-    "@types/node": "^26.6.0",
+    "@biomejs/biome": "2.6.10",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@types/node": "^26.6.12",
     "husky": "9.1.7",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.1.0",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   },
   "type": "module",
   "bin": {
