@@ -21,6 +21,7 @@ function stubPage({
   executeScript,
   tabs = [{ id: 7, status: "complete", url: `${LOCAL_SERVER_URL}/` }],
   storage = {},
+  loadingTabs = [],
   libbyShelf = true,
 } = {}) {
   const inner = executeScript ?? vi.fn(async ({ func, args }) => [{ result: await func(...args) }]);
@@ -33,7 +34,7 @@ function stubPage({
   const stored = structuredClone(storage);
   vi.stubGlobal("chrome", {
     tabs: {
-      query: vi.fn(async () => tabs),
+      query: vi.fn(async (filter) => (filter?.status === "loading" ? loadingTabs : tabs)),
       create: vi.fn(async () => ({})),
       onUpdated: { addListener: vi.fn(), removeListener: vi.fn() },
     },
@@ -217,6 +218,19 @@ describe("extension server bridge", () => {
     expect(settingsCalls).toHaveLength(1);
     expect(historyCalls).toHaveLength(2);
     expect(executeScript).toHaveBeenCalled();
+  });
+
+  it("reuses a local UI tab that is still loading instead of opening another", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ count: 1, updatedAt: 42 }))),
+    );
+    vi.stubGlobal("location", { origin: LOCAL_SERVER_URL });
+    stubPage({ tabs: [], loadingTabs: [{ id: 9, status: "complete", pendingUrl: `${LOCAL_SERVER_URL}/` }] });
+
+    await uploadTimeline(entries);
+    expect(chrome.tabs.create).not.toHaveBeenCalled();
+    expect(chrome.scripting.executeScript).toHaveBeenCalledWith(expect.objectContaining({ target: { tabId: 9 } }));
   });
 
   it("sends nothing to a process on the port that is not libby-shelf", async () => {

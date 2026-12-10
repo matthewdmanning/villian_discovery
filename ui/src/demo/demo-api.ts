@@ -93,15 +93,6 @@ const demoReviews: ReviewDrafts = {};
 
 export const demoApi: LibraryApi = {
   demo: true,
-  async status() {
-    return { connected: false, build: "demo", pid: 0 };
-  },
-  async ratings() {
-    return [];
-  },
-  async recommendations() {
-    return [];
-  },
   async searchAwards() {
     return { entries: [], failures: [] };
   },

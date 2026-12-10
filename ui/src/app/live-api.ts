@@ -31,9 +31,6 @@ export async function call<T>(method: string, path: string, body?: unknown, repe
 /** The UI's API over the local live server (`npm run live`); sync reads both apps and never writes. */
 export const liveApi: LibraryApi = {
   demo: false,
-  status: () => call("GET", "status"),
-  ratings: (isbn) => call("POST", "ratings", { isbn }),
-  recommendations: (isbn, input) => call("POST", "recommendations", { isbn, ...input }),
   reviews: {
     read: () => call("GET", "reviews"),
     // Saving one book's whole draft is safe to repeat after a server restart.

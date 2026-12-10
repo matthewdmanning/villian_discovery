@@ -9,6 +9,7 @@
 - Made Sync the first screen and reworked its Shelf: author, narrators and days left under each title, Open in Fable, a review box with Post to Fable, past checkouts from Libby's Borrowed tag, yellow only for unsynced books, and a **Sync** button in place of Preview changes. Phones wrap a book's fields under its title instead of scrolling sideways.
 - Simplified navigation (#33): removed the Connect Libby screen and its `/api/login` routes (use `libby-shelf login`), hid Book list, deprecated Rules, and moved Library cards into Sync's Settings tab. Audiobook player tags accept emoji.
 - Shared sync preview and apply behavior between the web app and extension. Sync can add missing Libby loans to Fable's Currently Reading list and shows which changes succeeded or failed.
+- Hardened the extension's local bridge: the UI waits for a slow Fable handoff instead of opening a second tab, a failed legacy migration no longer blocks the timeline upload, unmatched shelf history is retried, and the extension checks that port 8787 is libby-shelf before sending private data. `npm run live` no longer builds the extension.
 
 ### Commits
 

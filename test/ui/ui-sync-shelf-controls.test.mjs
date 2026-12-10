@@ -288,6 +288,36 @@ describe("Fable review", () => {
     vi.unstubAllGlobals();
   });
 
+  it("reports a copied review when the extension can only paste by hand", async () => {
+    vi.stubGlobal("location", { origin: "http://127.0.0.1:8787" });
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const postMessage = vi.spyOn(window, "postMessage").mockImplementation((message) => {
+      queueMicrotask(() =>
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            source: window,
+            origin: "http://127.0.0.1:8787",
+            data: {
+              source: "libby-shelf-extension",
+              type: "fable-review-result",
+              requestId: message.requestId,
+              ok: true,
+              result: "manual",
+            },
+          }),
+        ),
+      );
+    });
+
+    await expect(copyAndOpen(DUNE_PAGE, "Good")).resolves.toBe("copied");
+    expect(open).not.toHaveBeenCalled();
+    postMessage.mockRestore();
+    open.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
   it("falls back to opening Fable when the extension reports an error", async () => {
     vi.stubGlobal("location", { origin: "http://127.0.0.1:8787" });
     const writeText = vi.fn(async () => {});

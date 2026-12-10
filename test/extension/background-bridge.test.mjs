@@ -128,6 +128,17 @@ describe("extension automatic bridge", () => {
     expect(syncTimeline).toHaveBeenCalledTimes(2);
   });
 
+  it("does not start a transfer for a route change inside the loaded UI", async () => {
+    listeners.updated(11, { status: "complete" }, { url: "http://127.0.0.1:8787/" });
+    await settle();
+    syncTimeline.mockClear();
+    // pushState navigation reports a new URL without a load status.
+    listeners.updated(11, { url: "http://127.0.0.1:8787/sync" }, { url: "http://127.0.0.1:8787/sync" });
+    listeners.updated(11, { url: "http://127.0.0.1:8787/shelf" }, { url: "http://127.0.0.1:8787/shelf" });
+    await settle();
+    expect(syncTimeline).not.toHaveBeenCalled();
+  });
+
   it("forwards an authorized local UI Fable review request", async () => {
     const sendResponse = vi.fn();
     const keepPort = listeners.message(

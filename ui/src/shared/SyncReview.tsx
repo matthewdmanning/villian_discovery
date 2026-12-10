@@ -69,7 +69,8 @@ export async function copyAndOpen(pageUrl: string, text: string): Promise<Review
         finish(undefined);
       }
     });
-    if (delivery) return delivery;
+    // The extension cannot reach the clipboard from its service worker, so it reports "manual" for a review this page already copied.
+    if (delivery) return delivery === "manual" && copied ? "copied" : delivery;
   }
 
   window.open(pageUrl, "_blank", "noopener,noreferrer");

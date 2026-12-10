@@ -217,9 +217,14 @@ async function runOnLocalPage<Args extends unknown[], Result>(
   missingTabMessage: string,
 ): Promise<Result | undefined> {
   const tabs = await chrome.tabs.query({ url: `${LOCAL_SERVER_URL}/*` });
+  // A tab opened a moment ago has no committed URL yet; reuse it instead of opening another.
+  const loading = (await chrome.tabs.query({ status: "loading" })).find(
+    (candidate) => candidate.id !== undefined && isLocalUiUrl(candidate.pendingUrl),
+  );
   // Open the app in the background when no tab shows it, so the user never has to.
   const tab =
     tabs.find((candidate) => candidate.id !== undefined && isLocalUiUrl(candidate.url)) ??
+    loading ??
     (await chrome.tabs.create({ url: `${LOCAL_SERVER_URL}/`, active: false }));
   if (tab?.id === undefined) throw new Error(missingTabMessage);
   if (tab.status !== "complete") await waitForLocalPage(tab.id);

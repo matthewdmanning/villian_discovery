@@ -126,10 +126,7 @@ describe.each([
     expect(api.demo).toBe(api === demoApi);
   });
 
-  it("exposes server-owned status and provider lookups through the contract", async () => {
-    expect(await api.status()).toMatchObject({ connected: expect.any(Boolean), build: expect.any(String) });
-    expect(await api.ratings(ISBN)).toEqual([]);
-    expect(await api.recommendations(ISBN, { count: 3, userId: "reader" })).toEqual([]);
+  it("exposes award search through the contract", async () => {
     expect(await api.searchAwards({ award: "Booker" })).toEqual({ entries: [], failures: [] });
   });
 
