@@ -39,7 +39,7 @@ The only verified write is adding a Libby loan that Fable lacks to Currently Rea
 2. Record browser Network traffic while you personally make one reversible change. Cover list/tag membership, ordinary notes, progress/status, privacy, and clearing separately. Passage annotations need their edition and location anchors checked separately.
 3. Establish the exact method, path, request/response shapes, required headers, before/after values, edit timestamps or versions, and a confirming read. Do not infer a write endpoint from a readable URL.
 4. Check whether the operation implicitly removes memberships, changes visibility, duplicates on retry, or affects circulation. Sync must not call borrow/return/renew/hold operations.
-5. Keep raw HAR captures outside version control. The existing `site-check discover` command produces value-free schemas, but account-specific path segments still need review before any evidence is committed.
+5. Keep raw HAR captures outside version control. `site-check record` captures the requests of a change you make by hand, and `site-check discover` produces value-free schemas, but account-specific path segments still need review before any evidence is committed.
 6. Enable only the verified field-level operation in the trusted provider adapter and add an HTTP-faked regression check. A missing field, unknown timestamp, expired login, or incomplete read cannot be treated as a deletion or a default value.
 
 The authenticated runtime, credential/session storage, and deployment model remain separate decisions. Production must scope connections, user settings, plans, and durable operation outcomes to the authenticated user. The browser demo's storage and in-memory providers are not production implementations.

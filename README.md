@@ -196,7 +196,7 @@ How each source works, what it covers, and how to add another: [award-sources sk
 cd ui && npm install && npm run dev -- --mode demo
 ```
 
-Runs on built-in demo data (`demo` badge): nothing reaches Libby. Screenshots of every screen and key state: [docs/screenshots](docs/screenshots/README.md).
+Runs on built-in demo data (`demo` badge): nothing reaches Libby. Screenshots of the main screens and key states: [docs/screenshots](docs/screenshots/README.md).
 
 Visible screens: **Sync**, **Shelf**, **Search**, **Awards**, **Audiobook player**. **Library cards** sit in Sync's **Settings** tab. The Connect Libby screen is gone; sign in with `libby-shelf login`. The Book list screen is hidden and the Rules screen is deprecated; set run rules in `libby.config.json`. Audiobook player bookmark tags accept emoji.
 

@@ -5,7 +5,7 @@
 - fable.co API calls require login.
 - Run `npm ci` in the repository to build `site-check`. From a checkout, invoke it with `node dist/discovery/site-check-cli.js`, or use `site-check` after `npm link`.
 - Install Google Chrome or Microsoft Edge for `export-lists`, `capture` and `record`.
-- The tool keeps your login in `~/.config/libby-shelf/browser-profile`. The folder holds session cookies. Never copy it into the repo or share it.
+- The tool keeps your login in `libby-shelf/browser-profile` under `$XDG_CONFIG_HOME`, or `~/.config` when it is unset. The folder holds session cookies. Never copy it into the repo or share it.
 - Close other tool browser windows before a new run. An open window locks the profile.
 
 ## Export your book lists

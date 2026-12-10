@@ -1,7 +1,7 @@
 import { mkdir, readdir, rm } from "node:fs/promises";
 import { chromium } from "playwright-core";
 
-// Captures every visible screen and its key states from demo data into docs/screenshots.
+// Captures the visible screens, except Awards and Reviews, and their key states from demo data into docs/screenshots.
 // Run against `npm run dev --prefix ui -- --mode demo`; same browser settings as `npm run test:ui`.
 const OUT = new URL("../docs/screenshots/", import.meta.url);
 const DESKTOP = { width: 1280, height: 900 };
@@ -66,7 +66,7 @@ try {
   const go = (name) => nav().getByRole("button", { name, exact: true }).click();
   const tab = (name) => page.getByRole("tab", { name, exact: true }).click();
   const compared = () => page.getByRole("status").filter({ hasText: "Last compared" }).waitFor();
-  const syncButton = () => page.locator("main").getByRole("button", { name: "Sync", exact: true });
+  const syncButton = () => page.locator("main").getByRole("button", { name: "Gather data", exact: true });
   const shot = async (name, caption, { fullPage = true } = {}) => {
     await page.evaluate(() => document.fonts.ready);
     await page.mouse.move(0, 0);

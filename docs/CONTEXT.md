@@ -1,7 +1,5 @@
 # Project context
 
-Agent context: specs, configs, preferences and rules for this repo.
-
 ## Where context lives
 
 - Store project specs, configs, preferences and rules in `docs/`. Do not store them in a tool-specific folder (for example, a Claude memory folder).
@@ -23,6 +21,7 @@ Agent context: specs, configs, preferences and rules for this repo.
 - `src/discovery/browser.ts` owns the saved profile, browser launch and window-close tracking. `capture`, `record`, `export-lists`, `libby-shelf login` and the local server's Fable sign-in use it.
 - Do not build crawlers or probes that run without login. Do not look for login workarounds.
 - Usage and output format: [fable-discovery.md](fable-discovery.md).
+- Each external endpoint the code calls is described in [source-endpoints/](source-endpoints/README.md).
 
 ## Literary awards (`src/awards/`)
 
