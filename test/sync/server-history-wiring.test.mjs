@@ -77,3 +77,18 @@ describe("integrated server Shelf history wiring", () => {
     expect(saved[accountKey]).not.toEqual([historyEntry("libby:replacement")]);
   });
 });
+
+describe("browser Libby session", () => {
+  it("leaves the saved login alone when every page load sends the same token", async () => {
+    const saveRoute = apiRoutes["POST /api/libby/session"];
+    const sync = vi.mocked(LibbyClient.prototype.sync);
+
+    await expect(saveRoute({ identityToken: "browser-token" })).resolves.toEqual({ saved: true });
+    const saved = await readFile(tokenFile, "utf8");
+    sync.mockClear();
+
+    await expect(saveRoute({ identityToken: "browser-token" })).resolves.toEqual({ saved: false });
+    expect(sync).not.toHaveBeenCalled();
+    expect(await readFile(tokenFile, "utf8")).toBe(saved);
+  });
+});

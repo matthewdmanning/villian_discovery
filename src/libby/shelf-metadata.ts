@@ -3,14 +3,8 @@ import { type CatalogReader, verifiedNarrators } from "./libby-audiobooks.js";
 import type { ShelfEntry } from "./libby-shelf.js";
 import type { ThunderClient } from "./thunder-client.js";
 
-/** Kept catalog results per title; a title's format and narrators do not change, so they need no expiry. */
-export interface MetadataCache {
-  read(titleId: string): Promise<Metadata | undefined>;
-  write(titleId: string, metadata: Metadata): Promise<void>;
-}
-
-/** Catalog reads the Shelf uses: the public title lookup and the card library's record, with an optional `metadata` cache. */
-export type ShelfCatalog = CatalogReader & Pick<ThunderClient, "getMedia"> & { metadata?: MetadataCache };
+/** Catalog reads the Shelf uses: the public title lookup and the card library's record. */
+export type ShelfCatalog = CatalogReader & Pick<ThunderClient, "getMedia">;
 
 export type CardInfo = { name: string; advantageKey: string };
 
@@ -48,10 +42,6 @@ export async function resolveMetadata(
   deadline: AbortSignal,
 ): Promise<Metadata> {
   if (!catalog || !needsLookup(own)) return own;
-  const cached = await catalog.metadata?.read(titleId);
-  // Libby's own data wins: a kept result of another format is ignored.
-  if (cached && !needsLookup(cached) && (!own.mediaType || own.mediaType === cached.mediaType))
-    return { mediaType: cached.mediaType, narrators: own.narrators.length ? own.narrators : cached.narrators };
   const reads = [
     () => catalog.getMedia(titleId, deadline),
     ...(card ? [() => catalog.getLibraryMedia(card.advantageKey, titleId, deadline)] : []),
@@ -66,8 +56,6 @@ export async function resolveMetadata(
     mediaType ??= catalogType;
     if (mediaType === "audiobook") narrators = verifiedNarrators(media, titleId);
   }
-  // Keep only complete results, so a title cut off by the deadline is looked up again next time.
-  if (!needsLookup({ mediaType, narrators })) await catalog.metadata?.write(titleId, { mediaType, narrators });
   return { mediaType, narrators };
 }
 

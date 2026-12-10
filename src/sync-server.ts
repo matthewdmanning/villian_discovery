@@ -102,6 +102,7 @@ const SETTINGS_FILE = join(dirname(config.auth.tokenFile), "sync-settings.json")
 const reviews = createReviewFileStore(join(dirname(config.auth.tokenFile), "reviews.json"));
 const history = createShelfHistoryFileStore(join(dirname(config.auth.tokenFile), "pending-shelf-history.json"));
 const historyAccounts = new WeakMap<object, string>();
+const cooldown = createQueryCooldown();
 const context = { userId: "local", connectionId: "libby-and-fable" };
 let fable: Promise<FableGet> | undefined;
 let browser: Promise<BrowserSession> | undefined;
@@ -117,14 +118,19 @@ async function libby(): Promise<LibbyClient> {
   return new LibbyClient({ ...http, identityToken: await savedToken() });
 }
 
-/** Use this function to save the identity token from the extension's signed-in Libby tab, the only Libby session that works; it keeps a token only when its account has cards. */
-async function saveBrowserSession(input: unknown): Promise<{ saved: true }> {
+/** Use this function to save the identity token from the extension's signed-in Libby tab, the only Libby session that works; it keeps a token only when its account has cards, and rewrites nothing when the token is already saved. */
+async function saveBrowserSession(input: unknown): Promise<{ saved: boolean }> {
   const identityToken = (input as { identityToken?: unknown } | null)?.identityToken;
   if (typeof identityToken !== "string" || !identityToken.trim() || identityToken.length > 4_096)
     throw new Error("Invalid Libby session");
+  const current = await readTokenFile(config.auth.tokenFile).catch(() => undefined);
+  if (current === identityToken) return { saved: false };
   const state = await new LibbyClient({ ...http, identityToken }).sync();
   if (!state.cards?.length) throw new Error("The Libby session has no library cards");
   await writeTokenFile(config.auth.tokenFile, identityToken);
+  if (current) logger.warn("The saved Libby login was replaced by the browser extension's Libby session.");
+  // A new account makes every kept read stale.
+  cooldown.clear();
   return { saved: true };
 }
 
@@ -375,7 +381,6 @@ const routes = withCooldown(
     ],
     // Anything that changes an account or settings makes kept reads stale.
     writes: [
-      "POST /api/libby/session",
       "POST /api/run",
       "PUT /api/sync/settings",
       "POST /api/sync/settings/import",
@@ -385,7 +390,7 @@ const routes = withCooldown(
       "POST /api/timeline/import",
     ],
   },
-  createQueryCooldown(),
+  cooldown,
 );
 
 /** Use this function to serve one built UI file; unknown paths get the app page. */
@@ -397,6 +402,17 @@ async function serveUi(pathname: string, response: ServerResponse) {
   response.writeHead(200, { "content-type": TYPES[extname(path)] ?? "application/octet-stream" }).end(content);
 }
 
+/** Use this function to accept only a loopback Host header, such as `127.0.0.1:8787` or `localhost:5173`. */
+function isLoopbackHost(host: string | undefined): boolean {
+  if (!host) return false;
+  try {
+    const { hostname } = new URL(`http://${host}`);
+    return hostname === "127.0.0.1" || hostname === "localhost";
+  } catch {
+    return false;
+  }
+}
+
 /** Use this function to answer one API request as JSON, or serve the UI; errors carry only their message. */
 async function handle(request: IncomingMessage, response: ServerResponse) {
   const { pathname } = new URL(request.url ?? "/", "http://localhost");
@@ -405,6 +421,8 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   const send = (status: number, value: unknown) =>
     response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value));
   if (!route) return send(404, { error: "Not found" });
+  // A DNS-rebinding page sends its own name as Host and Origin alike; only loopback names reach the API.
+  if (!isLoopbackHost(request.headers.host)) return send(403, { error: "Forbidden" });
   // Another website can post to 127.0.0.1 too; only the app's own page may borrow books or change settings.
   const origin = request.headers.origin;
   if (origin && origin !== `http://${request.headers.host}`) return send(403, { error: "Forbidden" });

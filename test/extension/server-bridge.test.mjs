@@ -9,7 +9,7 @@ const { libbyClient, timelineAccount, timelineForShelf } = vi.hoisted(() => ({
 vi.mock("../../extension/src/libby-session.ts", () => ({ libbyClient }));
 vi.mock("../../extension/src/timeline-store.ts", () => ({ timelineAccount, timelineForShelf }));
 
-const { LOCAL_SERVER_URL, migrateLegacyData, syncTimeline, uploadTimeline } = await import(
+const { LOCAL_SERVER_URL, migrateLegacyData, reportToLocalServer, syncTimeline, uploadTimeline } = await import(
   "../../extension/src/server-bridge.ts"
 );
 const entries = [{ title: { text: "Dune", titleId: "1" }, timestamp: 7, activity: "Returned" }];
@@ -60,12 +60,11 @@ describe("extension server bridge", () => {
     expect(executeScript).toHaveBeenCalledWith(
       expect.objectContaining({
         target: { tabId: 7 },
-        world: "MAIN",
         args: [LOCAL_SERVER_URL, entries],
       }),
     );
     expect(request).toHaveBeenCalledWith(
-      "/api/timeline/import",
+      `${LOCAL_SERVER_URL}/api/timeline/import`,
       expect.objectContaining({
         method: "POST",
         body: JSON.stringify({ timeline: entries }),
@@ -75,9 +74,12 @@ describe("extension server bridge", () => {
 
   it("merges valid legacy drafts and settings without requiring Libby sign-in", async () => {
     const request = vi.fn(async (path, init) => {
-      if (path === "/api/timeline/import") return new Response(JSON.stringify({ count: 1, updatedAt: 42 }));
-      if (path === "/api/reviews/import") return new Response(JSON.stringify({ imported: ["1"], skipped: ["2"] }));
-      if (path === "/api/sync/settings/import") return new Response(JSON.stringify({ imported: true }));
+      if (path === `${LOCAL_SERVER_URL}/api/timeline/import`)
+        return new Response(JSON.stringify({ count: 1, updatedAt: 42 }));
+      if (path === `${LOCAL_SERVER_URL}/api/reviews/import`)
+        return new Response(JSON.stringify({ imported: ["1"], skipped: ["2"] }));
+      if (path === `${LOCAL_SERVER_URL}/api/sync/settings/import`)
+        return new Response(JSON.stringify({ imported: true }));
       throw new Error(`Unexpected request: ${path} ${init?.method ?? "GET"}`);
     });
     vi.stubGlobal("fetch", request);
@@ -110,11 +112,11 @@ describe("extension server bridge", () => {
       historyPending: false,
     });
     expect(request).toHaveBeenCalledWith(
-      "/api/reviews/import",
+      `${LOCAL_SERVER_URL}/api/reviews/import`,
       expect.objectContaining({ method: "POST", body: expect.stringContaining('"drafts"') }),
     );
     expect(request).toHaveBeenCalledWith(
-      "/api/sync/settings/import",
+      `${LOCAL_SERVER_URL}/api/sync/settings/import`,
       expect.objectContaining({ method: "POST", body: JSON.stringify({ progress: "latest" }) }),
     );
     // One identity check, then one migration; the second call finds nothing left to send.
@@ -123,7 +125,8 @@ describe("extension server bridge", () => {
 
   it("preserves existing server settings when the import route declines them", async () => {
     const request = vi.fn(async (path) => {
-      if (path === "/api/sync/settings/import") return new Response(JSON.stringify({ imported: false }));
+      if (path === `${LOCAL_SERVER_URL}/api/sync/settings/import`)
+        return new Response(JSON.stringify({ imported: false }));
       throw new Error(`Unexpected request: ${path}`);
     });
     vi.stubGlobal("fetch", request);
@@ -140,14 +143,15 @@ describe("extension server bridge", () => {
       historyPending: false,
     });
     expect(request).toHaveBeenCalledWith(
-      "/api/sync/settings/import",
+      `${LOCAL_SERVER_URL}/api/sync/settings/import`,
       expect.objectContaining({ method: "POST", body: JSON.stringify({ progress: "furthest" }) }),
     );
   });
 
   it("migrates pending shelf history without deleting the browser copy", async () => {
     const request = vi.fn(async (path) => {
-      if (path === "/api/sync/history/import") return new Response(JSON.stringify({ imported: true, skipped: false }));
+      if (path === `${LOCAL_SERVER_URL}/api/sync/history/import`)
+        return new Response(JSON.stringify({ imported: true, skipped: false }));
       throw new Error(`Unexpected request: ${path}`);
     });
     vi.stubGlobal("fetch", request);
@@ -164,7 +168,7 @@ describe("extension server bridge", () => {
       historyPending: false,
     });
     expect(request).toHaveBeenCalledWith(
-      "/api/sync/history/import",
+      `${LOCAL_SERVER_URL}/api/sync/history/import`,
       expect.objectContaining({
         method: "POST",
         body: JSON.stringify({ histories: { "pendingShelf:account": [{ bookId: "libby:1" }] } }),
@@ -177,8 +181,10 @@ describe("extension server bridge", () => {
 
   it("keeps history for a later try when no server Libby account matches it", async () => {
     const request = vi.fn(async (path) => {
-      if (path === "/api/sync/history/import") return new Response(JSON.stringify({ imported: false, skipped: false }));
-      if (path === "/api/sync/settings/import") return new Response(JSON.stringify({ imported: true }));
+      if (path === `${LOCAL_SERVER_URL}/api/sync/history/import`)
+        return new Response(JSON.stringify({ imported: false, skipped: false }));
+      if (path === `${LOCAL_SERVER_URL}/api/sync/settings/import`)
+        return new Response(JSON.stringify({ imported: true }));
       throw new Error(`Unexpected request: ${path}`);
     });
     vi.stubGlobal("fetch", request);
@@ -194,8 +200,10 @@ describe("extension server bridge", () => {
     });
     // Settings are settled and not sent again; the unmatched history is retried alone.
     await migrateLegacyData();
-    const settingsCalls = request.mock.calls.filter(([path]) => path === "/api/sync/settings/import");
-    const historyCalls = request.mock.calls.filter(([path]) => path === "/api/sync/history/import");
+    const settingsCalls = request.mock.calls.filter(
+      ([path]) => path === `${LOCAL_SERVER_URL}/api/sync/settings/import`,
+    );
+    const historyCalls = request.mock.calls.filter(([path]) => path === `${LOCAL_SERVER_URL}/api/sync/history/import`);
     expect(settingsCalls).toHaveLength(1);
     expect(historyCalls).toHaveLength(2);
   });
@@ -216,7 +224,7 @@ describe("extension server bridge", () => {
 
   it("sends nothing to a process on the port that is not libby-shelf", async () => {
     const request = vi.fn(async (path) => {
-      if (path === "/api/status") return new Response(JSON.stringify({ app: "something-else" }));
+      if (path === `${LOCAL_SERVER_URL}/api/status`) return new Response(JSON.stringify({ app: "something-else" }));
       throw new Error(`Unexpected request: ${path}`);
     });
     vi.stubGlobal("fetch", request);
@@ -226,12 +234,12 @@ describe("extension server bridge", () => {
     await expect(uploadTimeline(entries)).rejects.toThrow("is not libby-shelf");
     await expect(migrateLegacyData()).rejects.toThrow("is not libby-shelf");
     expect(request).toHaveBeenCalledTimes(2);
-    expect(request.mock.calls.every(([path]) => path === "/api/status")).toBe(true);
+    expect(request.mock.calls.every(([path]) => path === `${LOCAL_SERVER_URL}/api/status`)).toBe(true);
   });
 
   it("sends private data once the server identifies as libby-shelf", async () => {
     const request = vi.fn(async (path) =>
-      path === "/api/status"
+      path === `${LOCAL_SERVER_URL}/api/status`
         ? new Response(JSON.stringify({ app: "libby-shelf" }))
         : new Response(JSON.stringify({ count: 1, updatedAt: 42 })),
     );
@@ -240,7 +248,10 @@ describe("extension server bridge", () => {
     stubPage({ libbyShelf: "real" });
 
     await expect(uploadTimeline(entries)).resolves.toEqual({ count: 1, updatedAt: 42 });
-    expect(request.mock.calls.map(([path]) => path)).toEqual(["/api/status", "/api/timeline/import"]);
+    expect(request.mock.calls.map(([path]) => path)).toEqual([
+      `${LOCAL_SERVER_URL}/api/status`,
+      `${LOCAL_SERVER_URL}/api/timeline/import`,
+    ]);
   });
 
   it("reports a sync-history migration failure without marking it complete", async () => {
@@ -265,5 +276,36 @@ describe("extension server bridge", () => {
     await expect(syncTimeline(uploader)).resolves.toEqual({ count: 1, updatedAt: 42 });
     expect(timelineAccount).toHaveBeenCalledWith("secret-token", { cards: [{ cardId: "card-1" }] });
     expect(uploader).toHaveBeenCalledWith(entries);
+  });
+
+  it("does not resend imported drafts when the settings import fails after them", async () => {
+    const request = vi.fn(async (path) => {
+      if (path === `${LOCAL_SERVER_URL}/api/reviews/import`)
+        return new Response(JSON.stringify({ imported: ["1"], skipped: [] }));
+      if (path === `${LOCAL_SERVER_URL}/api/sync/settings/import`)
+        return new Response(JSON.stringify({ error: "Disk full" }), { status: 400 });
+      throw new Error(`Unexpected request: ${path}`);
+    });
+    vi.stubGlobal("fetch", request);
+    vi.stubGlobal("location", { origin: LOCAL_SERVER_URL });
+    stubPage({
+      storage: {
+        reviewDrafts: { 1: { libbyId: "1", didNotFinish: false, highlights: [], audience: [], text: "one" } },
+        syncSettings: { progress: "latest" },
+      },
+    });
+
+    await expect(migrateLegacyData()).rejects.toThrow("Disk full");
+    await expect(migrateLegacyData()).rejects.toThrow("Disk full");
+    const reviewCalls = request.mock.calls.filter(([path]) => path === `${LOCAL_SERVER_URL}/api/reviews/import`);
+    expect(reviewCalls).toHaveLength(1);
+  });
+
+  it("drops a log report instead of opening a tab when the local UI is closed", async () => {
+    stubPage({ tabs: [] });
+
+    await reportToLocalServer("failed: Open a signed-in Libby tab first.");
+    expect(chrome.tabs.create).not.toHaveBeenCalled();
+    expect(chrome.scripting.executeScript).not.toHaveBeenCalled();
   });
 });

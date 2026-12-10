@@ -56,6 +56,16 @@ describe("sync server origin gate", () => {
     expect(JSON.parse(output.result.body)).toEqual({ error: "Forbidden" });
   });
 
+  it("rejects a DNS-rebinding request whose Host and Origin name another site", async () => {
+    const output = response();
+    await serverState.handle(
+      request("GET", "/api/status", { host: "rebind.example:8787", origin: "http://rebind.example:8787" }),
+      output,
+    );
+
+    expect(output.result.status).toBe(403);
+  });
+
   it("serves the status route to its own origin", async () => {
     const output = response();
     await serverState.handle(

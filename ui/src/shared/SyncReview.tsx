@@ -30,6 +30,7 @@ export async function copyAndOpen(pageUrl: string, text: string): Promise<Review
 
   if (localUi) {
     const requestId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+    let acknowledged = false;
     const delivery = await new Promise<ReviewDelivery | undefined>((resolve) => {
       let settled = false;
       let timeoutId: number | undefined;
@@ -46,6 +47,7 @@ export async function copyAndOpen(pageUrl: string, text: string): Promise<Review
         if (data?.source !== "libby-shelf-extension" || data?.requestId !== requestId) return;
         if (data.type === "fable-review-received") {
           // The extension is there and working, so wait for its result instead of opening a second tab.
+          acknowledged = true;
           if (timeoutId !== undefined) window.clearTimeout(timeoutId);
           timeoutId = window.setTimeout(() => finish(undefined), FABLE_BRIDGE_RESULT_TIMEOUT_MS);
           return;
@@ -71,6 +73,9 @@ export async function copyAndOpen(pageUrl: string, text: string): Promise<Review
     });
     // The extension cannot reach the clipboard from its service worker, so it reports "manual" for a review this page already copied.
     if (delivery) return delivery === "manual" && copied ? "copied" : delivery;
+    // Once the extension took the request it may already show Fable, and the click is too old to open a tab:
+    // the browser would block it. The review stays copied, and the page's Fable link opens the book.
+    if (acknowledged) return copied ? "copied" : "manual";
   }
 
   window.open(pageUrl, "_blank", "noopener,noreferrer");
