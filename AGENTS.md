@@ -25,6 +25,8 @@ Run a focused test with `npm test -- test/<name>.test.ts`. Tests should fake HTT
 
 Never mock a third-party API or endpoint that does not have authoritative source documentation. This rule limits the HTTP fakes above.
 
+There is no concurrency. Two accounts of the same type cannot be open at the same time. Providers cannot send two messages at once. Do not write code or tests for concurrent cases.
+
 ## UI Presentation
 
 - Represent ebook, audiobook, and magazine formats with icons throughout the UI; provide accessible names for each icon. Native select options must include readable format names because they cannot reliably render SVG icons. Use borders or shading tied directly to visible status labels, and show one complete preview row in expanded data lists with an accessible option to reveal the rest.
