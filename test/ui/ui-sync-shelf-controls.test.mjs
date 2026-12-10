@@ -127,60 +127,6 @@ describe("Sync screen layout", () => {
 });
 
 describe("Fable review", () => {
-  it("skips extension review answers and exits without posting", async () => {
-    const postReview = vi.fn();
-    function ReviewHarness() {
-      const { screen } = useStore();
-      return screen === "reviews"
-        ? createElement(Reviews, { showStepNavigation: false, postReview })
-        : createElement(SyncScreen);
-    }
-    await act(async () => root.render(createElement(StoreProvider, { api: demoApi }, createElement(ReviewHarness))));
-    await settle();
-    await click([...line("Dune").querySelectorAll("button")].find((el) => el.textContent === "Review Dune"));
-    expect(button("Skip")).toBeUndefined();
-    await click(container.querySelector('input[name="rating"][value="3.25"]'));
-    await click(button("Next"));
-    await click(container.querySelector('input[name="emoji"]'));
-    await click(button("Skip"));
-    await click(button("Back"));
-    expect(container.querySelector('input[name="emoji"]').checked).toBe(false);
-    for (let i = 0; i < 8; i++) await click(button("Skip"));
-    expect(container.textContent).toContain("Choose a book");
-    expect(postReview).not.toHaveBeenCalled();
-  });
-  it("keeps extension review choices across the new pages", async () => {
-    function ReviewHarness() {
-      const { screen } = useStore();
-      return screen === "reviews" ? createElement(Reviews, { showStepNavigation: false }) : createElement(SyncScreen);
-    }
-    await act(async () => root.render(createElement(StoreProvider, { api: demoApi }, createElement(ReviewHarness))));
-    await settle();
-    await click([...line("Dune").querySelectorAll("button")].find((el) => el.textContent === "Review Dune"));
-    await click(container.querySelector('input[name="rating"][value="3"]'));
-    await click(button("Next"));
-    await click(button("Next"));
-    expect(container.textContent).toContain("How spicy was this book?");
-    await click(container.querySelector('input[name="spice"][value="Medium"]'));
-    for (const [heading, field] of [
-      ["Characters", "characters"],
-      ["Content", "content"],
-      ["Plot", "plot"],
-      ["Setting", "setting"],
-      ["Writing Style", "writingStyle"],
-    ]) {
-      await click(button("Next"));
-      expect(container.querySelector("h2").textContent).toBe(heading);
-      const choices = container.querySelectorAll(`input[name="${field}"]`);
-      await click(choices[0]);
-      await click(choices[1]);
-      expect(choices[0].checked && choices[1].checked).toBe(true);
-      expect(choices[0].closest("label").querySelector('[aria-hidden="true"]')).toBeNull();
-    }
-    await click(button("Back"));
-    await click(button("Next"));
-    expect(container.querySelector('input[name="writingStyle"]').checked).toBe(true);
-  });
   it("opens a book's review on the separate screen", async () => {
     await mount();
     expect(line("Dune").querySelector("textarea")).toBeNull();

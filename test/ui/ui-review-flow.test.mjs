@@ -1,11 +1,5 @@
 import { expect, it } from "vitest";
-import {
-  jumpTo,
-  reviewChoices,
-  skipPatch,
-  submitOutcome,
-  toggleChoice,
-} from "../../ui/src/features/reviews/review-flow.ts";
+import { jumpTo, reviewChoices, submitOutcome, toggleChoice } from "../../ui/src/features/reviews/review-flow.ts";
 
 const FABLE_PAGE = "https://fable.co/book/the-hobbit";
 const row = (field, value) => ({ bookId: "libby:42", groupId: "g1", title: "The Hobbit", field, value });
@@ -61,11 +55,6 @@ it("toggles a choice on and off", () => {
     highlights: ["Writing"],
   });
   expect(toggleChoice(draft({}), "audience", "Romance")).toEqual({ audience: ["Romance"] });
-});
-
-it("clears a skipped question by its kind", () => {
-  expect(skipPatch({ step: "Plot", title: "Plot", field: "plot", kind: "multi" })).toEqual({ plot: [] });
-  expect(skipPatch({ step: "Spice", title: "Spice", field: "spice", kind: "single" })).toEqual({ spice: undefined });
 });
 
 it("sends the reader back to the rating when jumping ahead without one", () => {

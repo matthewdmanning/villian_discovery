@@ -5,7 +5,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openBrowserSession, openSite } from "../../src/discovery/browser.ts";
 import { isShareTimelineUrl, timelineUrls } from "../../src/libby/libby-timeline.ts";
 import { readReturnedRows } from "../../src/libby/shelf-returned.ts";
-import { createTimelineBrowserSource } from "../../src/libby/timeline-browser.ts";
 import { readTimelineFromShareUrl } from "../../src/libby/timeline-import.ts";
 
 const LIVE_TIMEOUT_MS = 5 * 60_000;
@@ -13,7 +12,6 @@ const browserLive = process.env.LIBBY_LIVE_TIMELINE_TEST === "1";
 const shareUrl = process.env.LIBBY_LIVE_TIMELINE_SHARE_URL;
 // The title ID of a book this account has returned; the export must include it and the Shelf must list it.
 const returnedTitleId = process.env.LIBBY_LIVE_TIMELINE_RETURNED_TITLE_ID;
-const DAY_MS = 24 * 60 * 60 * 1_000;
 
 /** Use this function to check that `entries` hold the known returned title, and that the Shelf lists it. */
 async function expectKnownReturn(entries) {
@@ -42,29 +40,6 @@ describe.skipIf(!browserLive)("Libby timeline export in the signed-in browser", 
   afterAll(async () => {
     await session?.context.close();
   });
-
-  it(
-    "exports loans and returns, then refreshes only this year",
-    async () => {
-      const source = createTimelineBrowserSource(async () => session);
-
-      const first = await source.capture();
-      expect(first.length).toBeGreaterThan(0);
-      expectTimelineEntries(first);
-      expect(returnedTitleId, "Set LIBBY_LIVE_TIMELINE_RETURNED_TITLE_ID").toBeTruthy();
-      await expectKnownReturn(first);
-
-      const refresh = await source.capture(Date.now());
-      expectTimelineEntries(refresh);
-      // A refresh exports this year's pages only: every entry is from this year (a day's slack for time zones),
-      // and the full export holds each of them.
-      const yearStart = Date.UTC(new Date().getUTCFullYear(), 0, 1) - DAY_MS;
-      expect(refresh.every((entry) => entry.timestamp >= yearStart)).toBe(true);
-      const exported = new Set(first.map((entry) => `${entry.title.titleId}|${entry.timestamp}`));
-      expect(refresh.every((entry) => exported.has(`${entry.title.titleId}|${entry.timestamp}`))).toBe(true);
-    },
-    LIVE_TIMEOUT_MS,
-  );
 
   it(
     "runs the extension's export script in Libby's Timeline page",

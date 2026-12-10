@@ -42,9 +42,9 @@ const reviewApi = (drafts = {}, write = vi.fn(async () => {})) => ({
 });
 
 /** Show Sync until a book is chosen, then the Reviews screen, as the app does. */
-function Harness({ postReview, showStepNavigation = true }) {
+function Harness({ postReview }) {
   const { screen } = useStore();
-  return screen === "reviews" ? createElement(Reviews, { postReview, showStepNavigation }) : createElement(SyncScreen);
+  return screen === "reviews" ? createElement(Reviews, { postReview }) : createElement(SyncScreen);
 }
 const mount = async (api, props = {}) => {
   await act(async () => root.render(createElement(StoreProvider, { api }, createElement(Harness, props))));
@@ -114,22 +114,7 @@ describe("review flow from Sync", () => {
   });
 });
 
-describe("skipping and failed saves", () => {
-  it("clears a skipped answer, moves to the next step and keeps the draft when leaving", async () => {
-    const write = vi.fn(async () => {});
-    await mountReviews(reviewApi({ 77: saved("77", { emoji: "😍" }) }, write), { showStepNavigation: false });
-    await click(button("Piranesi"));
-    await click(container.querySelector('input[value="3"]') ?? container.querySelectorAll('input[name="rating"]')[11]);
-    await click(button("Next"));
-    expect(container.querySelector('input[value="😍"]').checked).toBe(true);
-    await click(button("Skip"));
-    expect(container.textContent).toContain("How spicy was this book?");
-    await act(async () => root.unmount());
-    root = createRoot(container);
-    expect(write).toHaveBeenLastCalledWith(expect.objectContaining({ libbyId: "77" }));
-    expect(write.mock.lastCall[0].emoji).toBeUndefined();
-  });
-
+describe("failed saves", () => {
   it("does not open Fable when the draft could not be saved", async () => {
     const write = vi.fn(async () => {
       throw new Error("Disk full");

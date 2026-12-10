@@ -32,14 +32,8 @@ import { readLists, readPastCheckouts } from "./libby/libby-lists.js";
 import { listShelf, listShelfSection } from "./libby/libby-shelf.js";
 import { createQueryCooldown, withCooldown } from "./libby/query-cooldown.js";
 import { ThunderClient } from "./libby/thunder-client.js";
-import { createLibbyAccountCheck, createTimelineBrowserSource } from "./libby/timeline-browser.js";
 import { parseTimelineImportInput } from "./libby/timeline-import.js";
-import {
-  createTimelineFileCache,
-  createTimelineStore,
-  type TimelineStore,
-  timelineAccountScope,
-} from "./libby/timeline-store.js";
+import { createTimelineFileCache, type TimelineCache, timelineAccountScope } from "./libby/timeline-store.js";
 import { createReviewFileStore } from "./reviews/review-file-store.js";
 import { createReviewRoutes } from "./reviews/review-routes.js";
 import { ProviderError } from "./shared/errors.js";
@@ -166,24 +160,20 @@ function session(): Promise<BrowserSession> {
   return browser;
 }
 
-const timelineStores = new Map<string, TimelineStore>();
+const timelineStores = new Map<string, TimelineCache>();
 
 /** Use this function to find the timeline store for `identityToken`; depends on `timelineStores` and the store factories. */
-function timelineStoreFor(identityToken: string): TimelineStore {
+function timelineStoreFor(identityToken: string): TimelineCache {
   const scope = timelineAccountScope(identityToken);
   let store = timelineStores.get(scope);
   if (!store) {
-    store = createTimelineStore(
-      createTimelineFileCache(join(dirname(config.auth.tokenFile), `timeline-${scope}.json`), scope),
-      // The shared browser keeps its own Libby sign-in; only a capture from this token's account may be saved here.
-      createTimelineBrowserSource(session, { checkAccount: createLibbyAccountCheck(identityToken, http) }),
-    );
+    store = createTimelineFileCache(join(dirname(config.auth.tokenFile), `timeline-${scope}.json`), scope);
     timelineStores.set(scope, store);
   }
   return store;
 }
 
-/** Use this function to create a Shelf client for the signed-in Libby account, with `savedToken` and the shared browser supplying its timeline cache. */
+/** Use this function to create a Shelf client for the signed-in Libby account, with `savedToken` supplying its timeline cache. */
 async function shelfClient() {
   const identityToken = await savedToken();
   const client = new LibbyClient({ ...http, identityToken });

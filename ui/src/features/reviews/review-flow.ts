@@ -62,11 +62,6 @@ export function toggleChoice(draft: DraftView, field: ListField, value: string):
   return { [field]: current.includes(value) ? current.filter((item) => item !== value) : [...current, value] };
 }
 
-/** Patch that clears the answer to a skipped question. */
-export function skipPatch(step: ReviewStep): Partial<ReviewDraft> {
-  return { [step.field]: "kind" in step && step.kind === "multi" ? [] : undefined };
-}
-
 /** What jumping to a step from the progress list does: go there, or go back to the rating if none is chosen. */
 export function jumpTo(index: number, hasRating: boolean): { step: number; message: string } {
   if (index > 0 && !hasRating) return { step: 0, message: RATING_REQUIRED_MESSAGE };

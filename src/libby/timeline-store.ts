@@ -2,27 +2,11 @@ import { createHash, randomUUID } from "node:crypto";
 import { chmod, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { mergeTimeline, readSavedTimeline, type SavedTimeline, type TimelineEntry } from "./libby-timeline.js";
-// Libby's timeline has no API; its entries must be read by interacting with the browser.
-// The Libby browser session is assumed to remain open.
-export interface TimelineBrowserSource {
-  /** Reads activity since `since` (ms since epoch), or the whole timeline when it is absent. */
-  capture(since?: number): Promise<readonly TimelineEntry[]>;
-}
-
 /** A cache boundary for timeline data; a future cloud store can implement the same two methods. */
 export interface TimelineCache {
   read(): Promise<SavedTimeline | undefined>;
-  /** Pass `capturedAt` only for the entries of a complete browser capture (see `SavedTimeline.capturedAt`). */
-  merge(entries: readonly TimelineEntry[], now?: number, capturedAt?: number): Promise<SavedTimeline>;
+  merge(entries: readonly TimelineEntry[], now?: number): Promise<SavedTimeline>;
 }
-
-/** A timeline cache that knows how to refresh itself from the signed-in browser. */
-export interface TimelineStore extends TimelineCache {
-  refresh(): Promise<SavedTimeline>;
-}
-
-/** A saved timeline is refreshed in the background after this interval. */
-export const TIMELINE_STALE_MS = 60 * 60 * 1_000;
 
 interface StoredTimeline extends SavedTimeline {
   accountScope: string;
@@ -61,7 +45,7 @@ export function createTimelineFileCache(path: string, accountScope: string): Tim
       throw new Error("Invalid Libby timeline cache");
     const saved = readSavedTimeline(stored);
     if (saved) return saved;
-    // An empty timeline is a valid capture; it should not trigger a browser tab on every Shelf read.
+    // An empty timeline is a valid save.
     if (stored.entries.length === 0 && Number.isFinite(stored.updatedAt)) {
       return mergeTimeline(stored, [], stored.updatedAt);
     }
@@ -88,12 +72,12 @@ export function createTimelineFileCache(path: string, accountScope: string): Tim
       await writes.catch(() => undefined);
       return readDisk();
     },
-    async merge(entries, now = Date.now(), capturedAt) {
+    async merge(entries, now = Date.now()) {
       const save = writes
         .catch(() => undefined)
         .then(async () => {
           const saved = await readDisk();
-          const next = mergeTimeline(saved, [...entries], now, capturedAt ?? saved?.capturedAt);
+          const next = mergeTimeline(saved, [...entries], now, saved?.capturedAt);
           await writeDisk(next);
           return next;
         });
@@ -101,35 +85,4 @@ export function createTimelineFileCache(path: string, accountScope: string): Tim
       return save;
     },
   };
-}
-
-/** Use this function to combine `cache` with browser `source` and serialize refreshes. */
-export function createTimelineStore(cache: TimelineCache, source: TimelineBrowserSource): TimelineStore {
-  let refreshing: Promise<SavedTimeline> | undefined;
-  return {
-    read: cache.read,
-    merge: cache.merge,
-    refresh() {
-      // Export only the years since the last complete capture; imports do not count, so they cannot skip a backfill.
-      // The capture throws when any page fails, so a partial capture never advances `capturedAt`.
-      const started = Date.now();
-      refreshing ??= cache
-        .read()
-        .catch(() => undefined)
-        .then((saved) => source.capture(saved?.capturedAt))
-        .then((entries) => cache.merge(entries, Date.now(), started))
-        .finally(() => {
-          refreshing = undefined;
-        });
-      return refreshing;
-    },
-  };
-}
-
-/** Use this function to read `store` and refresh stale data in the background using `now`. */
-export async function timelineForShelf(store: TimelineStore, now = Date.now()): Promise<SavedTimeline | undefined> {
-  const saved = await store.read();
-  if (!saved) return store.refresh();
-  if (now - saved.updatedAt >= TIMELINE_STALE_MS) void store.refresh().catch(() => undefined);
-  return saved;
 }
