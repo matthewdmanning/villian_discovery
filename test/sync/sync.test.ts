@@ -177,28 +177,31 @@ describe("reconcileSnapshots", () => {
     ).toThrow();
   });
 
-  it("groups verified editions, aggregates furthest progress, and lets finished override Fable status", () => {
+  it("takes the furthest progress across editions of one format and lets finished override Fable status", () => {
     const result = reconcileSnapshotsDetailed(
       [
         {
-          bookId: "libby-ebook",
+          bookId: "libby-ebook-first-library",
           workId: "work-1",
-          title: "The Work: Ebook",
+          format: "ebook",
+          title: "The Work",
           author: "Author Name",
           fields: { readingProgress: { value: 45 }, checkedOut: { value: false }, finished: { value: false } },
         },
         {
-          bookId: "libby-audio",
+          bookId: "libby-ebook-second-library",
           workId: "work-1",
-          title: "The Work: Audiobook",
+          format: "ebook",
+          title: "The Work",
           author: "Author Name",
           fields: { readingProgress: { value: 65 }, checkedOut: { value: true }, finished: { value: true } },
         },
       ],
       [
         {
-          bookId: "fable-work",
+          bookId: "fable-ebook",
           workId: "work-1",
+          format: "ebook",
           title: "The Work",
           author: "Author Name",
           fields: { readingProgress: { value: 20 }, readingStatus: { value: "currently-reading" } },
@@ -212,6 +215,43 @@ describe("reconcileSnapshots", () => {
       value: "finished",
       source: "libby",
     });
+  });
+
+  it("never carries audiobook progress to the ebook of the same work", () => {
+    const result = reconcileSnapshotsDetailed(
+      [
+        {
+          bookId: "libby-ebook",
+          workId: "work-1",
+          format: "ebook",
+          title: "The Work",
+          author: "Author Name",
+          fields: { readingProgress: { value: 45 } },
+        },
+        {
+          bookId: "libby-audiobook",
+          workId: "work-1",
+          format: "audiobook",
+          title: "The Work",
+          author: "Author Name",
+          fields: { readingProgress: { value: 65 } },
+        },
+      ],
+      [
+        {
+          bookId: "fable-ebook",
+          workId: "work-1",
+          format: "ebook",
+          title: "The Work",
+          author: "Author Name",
+          fields: { readingProgress: { value: 20 } },
+        },
+      ],
+      SYNC_FALLBACKS,
+    );
+    const progress = result.rows.filter((row) => row.field === "readingProgress" && row.fable);
+    expect(progress).toHaveLength(1);
+    expect(progress[0]).toMatchObject({ bookId: "libby-ebook", value: 45, source: "libby" });
   });
 
   it("requires timestamps for latest progress and an edition choice for choose progress", () => {

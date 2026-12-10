@@ -17,13 +17,13 @@ On `main` at `05b97ca` the suite passes: 100 test files pass and 3 opt-in live f
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------- | ------- | ------ |
 | [awards-books](awards-books.md): `test/awards`, `test/books`                                                                                                                       | 12      | 76      | 31      | 0      |
 | [borrow-discovery](borrow-discovery.md): `test/borrow`, `test/discovery`                                                                                                           | 10      | 74      | 28      | 1      |
-| [libby](libby.md): `test/libby`                                                                                                                                                    | 19      | 81      | 29      | 9      |
-| [sync](sync.md): `test/sync`                                                                                                                                                       | 13      | 66      | 29      | 2      |
-| [shared-reviews-extension-tooling](shared-reviews-extension-tooling.md): `test/shared`, `test/reviews`, `test/tooling`, `test/extension`, `test/fixtures.ts`, `scripts/*smoke.mjs` | 18      | 114     | 25      | 4      |
+| [libby](libby.md): `test/libby`                                                                                                                                                    | 19      | 81      | 30      | 8      |
+| [sync](sync.md): `test/sync`                                                                                                                                                       | 13      | 66      | 31      | 0      |
+| [shared-reviews-extension-tooling](shared-reviews-extension-tooling.md): `test/shared`, `test/reviews`, `test/tooling`, `test/extension`, `test/fixtures.ts`, `scripts/*smoke.mjs` | 18      | 115     | 25      | 3      |
 | [ui-lists-search](ui-lists-search.md): lists, search, awards, preview, config and demo UI tests                                                                                    | 18      | 91      | 22      | 2      |
-| [ui-sync](ui-sync.md): `ui-sync-*`, `ui-use-sync`                                                                                                                                  | 10      | 45      | 25      | 6      |
+| [ui-sync](ui-sync.md): `ui-sync-*`, `ui-use-sync`                                                                                                                                  | 10      | 45      | 27      | 4      |
 | [ui-player-api-review](ui-player-api-review.md): player, behavior, refresh, hooks, API and review UI tests                                                                         | 8       | 61      | 22      | 5      |
-| **Total**                                                                                                                                                                          | **108** | **608** | **211** | **29** |
+| **Total**                                                                                                                                                                          | **108** | **609** | **216** | **23** |
 
 ## Main findings
 
@@ -33,17 +33,22 @@ On `main` at `05b97ca` the suite passes: 100 test files pass and 3 opt-in live f
 4. **UI tests that query by CSS or DOM shape** instead of role and accessible name (`summary > span > span:first-child`, `.font-semibold`, `.font-display`, `button.link`, `input.toggle`), and tests that assert on styling classes.
 5. **Logic in tests.** Loops, `if`, and ternaries decide which assertions run (`demo-boundary`, `sync-plan` `it.each`, `lists-failure-modes`, `libby-smoke`, quarter-star review test).
 6. **Names that promise more than the test checks.** For example "reports quota and rate limit errors without exposing the key", "…without conflating another format", "disables the shelf's Refresh…", and "refetches availability after a refresh".
-7. **Concurrency tests**, which AGENTS.md rules out: two `sync-matching-regressions` lookup tests, two `useSync` busy tests, two gateway `Promise.all` tests, and the Fable handoff "two handoffs" test.
+7. **Concurrency and timing tests that do not match real devices.** Local concurrent reads are allowed, but the `sync-matching-regressions` cap tests and the `TAG_CONCURRENCY` test use real sleeps. The `useSync` busy tests and the Fable "two handoffs" test start two user actions at the same instant, which no person can do.
 8. **Leaky state and sleeps.** `ui-sync-shelf-controls` waits on real `setTimeout` loops; `copyAndOpen` tests restore spies at the end of the test, not in `afterEach`; `background-bridge` tests share mock state across tests; `review-flow`'s `until()` helper times out silently.
 9. **Inputs no provider sends.** Big Book average 9, Open Library average 6, Recombee rating 5, a string Big Book `id`, Thunder `null` narrator entries, and available counts above owned copies.
 10. **Duplicates across files.** Big Book HTTP error mapping (three files), list sorting (three files), the review flow (`test/reviews/review-flow` and `test/ui/ui-review-flow`), and several Libby list cases.
 
-## Decisions for the owner
+## Owner decisions
 
-- **Our own parallel requests.** `mapLimit` with `LOOKUP_CONCURRENCY`, `TAG_CONCURRENCY` and the shelf enrichment batch still send parallel reads. Does the no-concurrency rule cover our own parallel reads? If yes, remove the code and its tests; if no, keep a pure `mapLimit` test with fake timers instead of the sleep-based ones.
-- **Stale responses.** One shelf test covers a user switching tabs while a load runs. Confirm it is in scope under the no-concurrency rule.
-- **Format rule.** `sync.test.ts` "groups verified editions, aggregates furthest progress…" labels editions "Ebook" and "Audiobook" without setting a format, so it reads as copying progress across formats. Confirm the intent and set formats explicitly.
-- **Impossible-value guards.** Deleting the impossible-input cases leaves the zod range and type guards in `src/books/big-book.ts`, `book-ratings.ts` and `recombee.ts` untested. Keep the guards and cover them with recorded responses, or drop them.
+Settled on 2026-12-10:
+
+- **Local concurrent reads are allowed.** `mapLimit` with `LOOKUP_CONCURRENCY`, `TAG_CONCURRENCY` and the shelf enrichment batch stay, and so do tests of their caps and ordering, rewritten without real sleeps. The six concurrency deletes were re-rated to rewrite or keep.
+- **Race, stale and concurrency tests must match real device behavior.** User actions are separated by a realistic delay; no test starts two clicks at the same instant. The tab-switch stale-response shelf test stays, with a delay between the clicks.
+- **Progress never moves between formats.** `sync.test.ts` now sets formats explicitly: one test takes the furthest progress across two ebook editions, and one checks that audiobook progress never reaches the ebook of the same work.
+
+Still open:
+
+- **Range guards.** Deleting the impossible-input cases leaves the zod range and type guards in `src/books/big-book.ts`, `book-ratings.ts` and `recombee.ts` untested. Keep the guards and cover them with recorded responses, or drop them.
 
 ## Behavior that would lose its only test
 
@@ -67,7 +72,7 @@ On `main` at `05b97ca` the suite passes: 100 test files pass and 3 opt-in live f
 
 1. Runner and Libby client stubs: rewrite `runner.test.ts` and `libby-regressions.test.ts` together, then delete the HTTP fakes (closes most of #78).
 2. Add the files above that #78 does not list, and move misplaced tests (`libby-regressions` to `test/borrow/`, the `openSite` test to `test/discovery/`, `ui-behavior` tests to their modules' files).
-3. Delete the concurrency tests once the owner decides on parallel reads.
+3. Rewrite the concurrency and timing tests: deferred promises or fake timers instead of sleeps, and realistic delays between user actions.
 4. Strengthen weak oracles and split eager tests, one feature folder per PR.
 5. UI query cleanup: role and accessible-name queries, no styling-class assertions, no sleeps, `afterEach` cleanup.
 6. Merge the duplicates listed in each slice report.

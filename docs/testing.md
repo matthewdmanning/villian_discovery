@@ -8,7 +8,10 @@ These come from [AGENTS.md](../AGENTS.md) and [CONTRIBUTING.md](../CONTRIBUTING.
 
 - Tests fake HTTP and never need a live Libby account. Opt-in live tests (`*.live.test.mjs`) are skipped by default.
 - Never mock a third-party API or endpoint that has no authoritative source documentation. Libby (Sentry, Thunder, Vandal, `share.libbyapp.com`, the Timeline page), OverDrive's catalog and Fable's site have none. Test our own parsing, merging, and matching with our own types instead, and cover the real service with an opt-in live test. Fakes of documented APIs (Chrome extension APIs, Playwright, Open Library, Google Books, Wikidata) are allowed. Issue #78 tracks the remaining fakes.
-- There is no concurrency. Do not write tests for two accounts of one type open at once, or for a provider sending two messages at once.
+- Two accounts of one type are never open at once, and a provider never sends two messages at once. Do not write tests for either case.
+- Our own code may run concurrent local reads (for example `mapLimit` lookups), so tests of caps and out-of-order completion are allowed. Control completion with deferred promises or fake timers, never sleeps.
+- Race, stale-response and concurrency tests must follow realistic, physical device behavior. A person cannot click twice at the same instant: separate user actions by a realistic delay, advanced with `vi.advanceTimersByTimeAsync()` in Vitest or [`page.clock`](https://playwright.dev/docs/clock) in Playwright.
+- Reading progress never moves between formats. Set `format` explicitly in sync test data; awards and other work-level data apply to every format.
 - Never commit real tokens, setup codes, card numbers, or shelf exports. Use fake credentials.
 
 ## What a good test is
@@ -95,7 +98,7 @@ Reviewers reject tests that show these smells. Agents must check their own tests
 | Name doesn't match the test       | Title promises a behavior the body never checks.                                                                  | Rename, or add the missing assertion.                                                  |
 | Mystery guest / general fixture   | The data that drives the result is hidden in a large shared fixture.                                              | Override the relevant fields in the test body.                                         |
 | Leaky state                       | Globals, timers, mocks, or rendered roots not restored; tests pass only in file order.                            | Restore in `afterEach`; set up per test.                                               |
-| Concurrency tests                 | Tests for parallel accounts or simultaneous provider messages.                                                    | Delete; the project has no concurrency.                                                |
+| Impossible concurrency            | Two accounts of one type at once, simultaneous provider messages, or two user actions at the same instant.        | Delete the first two; separate user actions by a realistic delay.                      |
 
 ## Reviewing tests
 

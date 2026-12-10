@@ -23,7 +23,7 @@ npm run build --prefix extension   # build only the extension (faster)
 
 Any agent that writes, changes, or reviews tests must first read [docs/testing.md](docs/testing.md), the test-quality guide and its list of smells in agent-written tests. Run a focused test with `npm test -- test/<name>.test.ts`. Tests fake HTTP and never need a live Libby account. Never mock a third-party API or endpoint that has no authoritative source documentation. The optional live tests are documented in `CONTRIBUTING.md`.
 
-There is no concurrency. Two accounts of the same type cannot be open at the same time. Providers cannot send two messages at once. Do not write code or tests for concurrent cases.
+Two accounts of the same type cannot be open at the same time, and providers cannot send two messages at once; do not write code or tests for those cases. Our own code may run concurrent local reads (for example `mapLimit` lookups). Race, stale-response and concurrency tests must follow realistic, physical device behavior: separate user actions such as clicks by a realistic delay, and never start two at the same instant. Reading progress never moves between formats; work-level data such as awards applies to every format.
 
 ## UI Presentation
 
