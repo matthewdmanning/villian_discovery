@@ -37,11 +37,23 @@
       "skillPath": "skills/chrome-extensions/SKILL.md",
       "computedHash": "1e8525bb49647008dcd3a6b7e5d3c3207345f086e7a64d7e6d5bcc67dbba7a71"
     },
+    "codebase-design": {
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "skillPath": "skills/engineering/codebase-design/SKILL.md",
+      "computedHash": "aa11a96c08451f4ff86052d5da94004a8c97bb4ea41b2ac8a4300c189f66c89c"
+    },
     "diagnose": {
       "source": "sharpdeveye/maestro",
       "sourceType": "github",
       "skillPath": "source/skills/diagnose/SKILL.md",
       "computedHash": "7cf8202f14499a48f62a9dddb62bf64ebd2b42f8d796e32cd4732b964d54e08c"
+    },
+    "domain-modeling": {
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "skillPath": "skills/engineering/domain-modeling/SKILL.md",
+      "computedHash": "5eee729e76933b1d8c6d6fcab9a9fd5f9a78b7187c5e29adb7787a0ce38f03a4"
     },
     "enrich": {
       "source": "sharpdeveye/maestro",
@@ -60,6 +72,18 @@
       "sourceType": "github",
       "skillPath": "source/skills/fortify/SKILL.md",
       "computedHash": "1b533917d4548ebc84b528dd1491f7e93d64a091e268b0c465fbde0b9036c24b"
+    },
+    "grilling": {
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "skillPath": "skills/productivity/grilling/SKILL.md",
+      "computedHash": "b65708da8429a4861e3468eb3ac333342fc7de305e57a5525a7c459c89539036"
+    },
+    "improve-codebase-architecture": {
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
+      "computedHash": "bca6ea129419dc2c27afb72d290ed392517d84c6820cb6667367725f81d68111"
     },
     "modern-web-guidance": {
       "source": "GoogleChrome/modern-web-guidance",
@@ -90,6 +114,12 @@
       "sourceType": "github",
       "skillPath": "source/skills/reflect/SKILL.md",
       "computedHash": "eefe5c504192d2e7ae838211e98a9eb5a899a37efec4f1338e5534f147b25af9"
+    },
+    "setup-matt-pocock-skills": {
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "skillPath": "skills/engineering/setup-matt-pocock-skills/SKILL.md",
+      "computedHash": "91c6cce2b0a481d09097d5cbad69eb292e1b7d5c481553bd2160ac32eca6f64d"
     },
     "specialize": {
       "source": "sharpdeveye/maestro",
