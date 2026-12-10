@@ -99,6 +99,7 @@ Logic in the fixture (bitmask filter) generates the data every Boolean test depe
 ## test/libby/libby-regressions.test.ts — file verdict: rewrite (15 tests)
 
 All `Runner` tests drive `LibbyClient` and `ThunderClient` through `fakeFetch` routes on Sentry and Thunder hosts (#78). The behaviors are ours and several are the only guard against double borrowing. Fix for the whole file: build the `Runner` with stub `libby`/`thunder` objects whose methods return our types (`card()`, `media()`) or throw our errors (`HttpError`, `MutationUncertainError`, `TypeError`), and assert on run results and on the mutation methods called. The file tests `src/borrow/runner.ts` and belongs in `test/borrow/` (check overlap with `test/borrow/runner.test.ts`, slice B).
+
 | Test                                                                         | Verdict | Smell                       | Reason / fix                                                                                                           |
 | ---------------------------------------------------------------------------- | ------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | simulates the %s cap without writes (it.each)                                | rewrite | Invented contract (#78)     | Keep behavior; method-level stubs.                                                                                     |
@@ -120,6 +121,7 @@ All `Runner` tests drive `LibbyClient` and `ThunderClient` through `fakeFetch` r
 ## test/libby/libby-shelf.test.ts — file verdict: keep, two rewrites (13 tests)
 
 Stubs sit at our client-method boundary (`sync`, `getMedia`, `getLibraryMedia`, `timelineLoans`). Replace the `as never` casts with typed stubs.
+
 | Test                                                                                          | Verdict | Smell                                       | Reason / fix                                                                                                                                                 |
 | --------------------------------------------------------------------------------------------- | ------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | exposes current loans and holds and does not invent returned titles                           | keep    | —                                           |                                                                                                                                                              |

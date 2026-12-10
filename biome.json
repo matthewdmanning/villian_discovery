@@ -13,7 +13,12 @@
       }
     }
   },
-  "markdown": { "formatter": { "enabled": false }, "linter": { "enabled": false } },
   "css": { "parser": { "tailwindDirectives": true } },
-  "assist": { "enabled": true, "actions": { "source": { "organizeImports": "on" } } }
+  "assist": { "enabled": true, "actions": { "source": { "organizeImports": "on" } } },
+  "overrides": [
+    {
+      "includes": ["**/AGENTS.md", "**/CLAUDE.md", "**/.agents/**/*.md", "**/.claude/**/*.md", "**/.codex/**/*.md"],
+      "markdown": { "formatter": { "enabled": false }, "linter": { "enabled": false } }
+    }
+  ]
 }

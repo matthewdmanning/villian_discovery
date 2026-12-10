@@ -45,6 +45,7 @@ Issue #78 check: all data here uses our own types (sync rows, plans, operations,
 ## test/ui/ui-sync-shelf-controls.test.mjs — file verdict: rewrite (21 tests)
 
 File-wide: `settle()` uses real `setTimeout` sleeps (up to 20×50 ms, then a fixed 12×50 ms) — sleep and hope. Replace with awaiting a visible condition (or fake timers with `advanceTimersByTimeAsync`). The `line()` helper finds titles by the `.font-display` class; find by role/accessible name or visible text. The `copyAndOpen` tests restore `window.open`, `postMessage`, globals and timers inline at the end of each test, so a failing assertion leaks them into later tests, and `navigator.clipboard` is never restored. Move restoration into `afterEach` and share one bridge-reply helper. Those tests exercise `shared/SyncReview.tsx`, not the Sync screen; move them to a review test file.
+
 | Test                                                                                  | Verdict | Smell                                    | Reason / fix                                                                                                                                                                                                                                                                      |
 | ------------------------------------------------------------------------------------- | ------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | comes first in the navigation as Sync, with its title for screen readers only         | rewrite | Over-specified internals; existence-only | Asserts `tabs-lg` class (pure styling) and `toBeTruthy()` on a button. Drop the class check; keep the visually-hidden title check; assert the button by role and name.                                                                                                            |
@@ -89,7 +90,6 @@ File-wide: `settle()` uses real `setTimeout` sleeps (up to 20×50 ms, then a fix
 | builds a byline of author, narrators and loan time, and links to the loan and Fable page                       | rewrite | Name doesn't match    | No loan time is set or asserted. Rename or add a due date and assert it. |
 | reports a blocked progress change and keeps blocked changes out of the selectable ones                         | keep    | —                     | —                                                                        |
 
-
 ## test/ui/ui-sync-state.test.mjs — file verdict: keep (4 tests)
 
 | Test                                                                                       | Verdict | Smell | Reason / fix |
@@ -112,6 +112,7 @@ File-wide: `settle()` uses real `setTimeout` sleeps (up to 20×50 ms, then a fix
 ## test/ui/ui-use-sync.test.mjs — file verdict: rewrite (17 tests)
 
 The hook is driven through a probe component; that is its public surface, so this is acceptable.
+
 | Test                                                                                         | Verdict | Smell                 | Reason / fix                                                                                                                                                           |
 | -------------------------------------------------------------------------------------------- | ------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | previews once when settings load and keeps that result                                       | keep    | —                     | —                                                                                                                                                                      |
