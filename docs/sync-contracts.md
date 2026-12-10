@@ -21,7 +21,9 @@ A read-only check on 2026-11-16 found:
 
 The tagged list in Search reads `GET /tags` and each tag's `GET /tag/{uuid}/{base64-name}?enc=1` using the Libby session. It combines the returned taggings by title ID. With no included tags, the list covers titles in at least one tag. Included tags must all match and excluded tags must all be absent by default. With the Boolean option enabled, each column can contain OR groups whose selected tags are combined with AND. A title must match an include group (unless none is selected) and must not match an exclude group.
 
-The **Returned** tab on the Shelf screen reads the same endpoints, but only for Libby's Borrowed tag (any case, with or without emoji). It lists the tag's titles that are not checked out now. Taggings carry no card, so returned rows show no library. If the tag is missing or cannot be read, the tab says why, and loans and holds still load. It is not possible to test whether this tab works without a live Libby account: the tests fake Libby's tag responses, and the demo has no Shelf data. Whether every returned title keeps its Borrowed tag, and whether `sortTitle` and `sortAuthor` read well as a display title and author, are unverified.
+**Past checkouts** on the Sync screen reads the same endpoints, but only for Libby's Borrowed tag (any case, with or without emoji). Whether every returned title keeps its Borrowed tag is unverified.
+
+The **Returned** tab on the Shelf screen lists titles from Libby's loan timeline that are not checked out now. The browser extension exports the timeline from a signed-in Libby tab and uploads it to `POST /api/timeline/import`; without an upload, the tab says so. The export automation is unverified against a live Libby session.
 
 A live check on 2026-11-19 (a signed-in Chrome profile, with the user adding books by hand) found:
 
@@ -29,7 +31,7 @@ A live check on 2026-11-19 (a signed-in Chrome profile, with the user adding boo
 - Fable `GET /api/search?q=<text>&type=book` returns `{ books: [{ id, title, subtitle, isbn, … }] }`.
 - Fable `POST /api/me/book-lists/picker` with `{ book_id, book_list_ids, exclude_from }` returns `{ "applied": true }`. It adds a book to the listed lists and removes it from the `exclude_from` lists.
 
-The only verified write is adding a Libby loan that Fable lacks to Currently Reading (`createFields` in `fableAdapter`). Every other live write stays unverified. The demo uses simulated providers and must never be presented as account synchronization.
+The only verified write is adding a Libby loan that Fable lacks to Currently Reading (`createFields` in `fableAdapter`). The local server does not enable it yet, so live sync only reads. Every other live write stays unverified. The demo uses simulated providers and must never be presented as account synchronization.
 
 ## Verifying a capability
 

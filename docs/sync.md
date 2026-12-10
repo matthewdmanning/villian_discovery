@@ -1,8 +1,8 @@
 # Library sync
 
-Sync follows **Preview → Review conflicts → Apply**. The browser demo uses simulated accounts; it never reads or changes real Libby or Fable data. Live writes remain unavailable until the specific provider contracts and authenticated runtime connection have been verified. [Current contract evidence](sync-contracts.md).
+Sync follows **Preview → Review conflicts → Apply**. The browser demo uses simulated accounts and never touches real Libby or Fable data. The local server reads live accounts; live writes stay off until their contracts are verified ([contract evidence](sync-contracts.md)).
 
-The web app and Chrome extension share sync preview, apply, and settings coordination. Each keeps its own sign-in and settings storage; saving settings invalidates previous previews.
+Sync runs in the local server. Saving settings invalidates previous previews.
 
 **Sync** is the first screen in the navigation. Its first tab, **Shelf**, shows current Libby checkouts:
 
@@ -10,20 +10,20 @@ The web app and Chrome extension share sync preview, apply, and settings coordin
 - Under each title: author, narrators, and days left on the loan when Libby gives its end date.
 - **Open in Libby** and **Open in Fable** (when Fable gives the book's page) sit below the line.
 - The pulldown holds the book's other changes and a link to its separate **Reviews** screen. Progress never repeats in the pulldown; a blocked or failed progress write shows beside its change.
-- **Past checkouts** sits right below the checkouts: Libby's loan history has no endpoint this tool uses, so Libby's automatic **Borrowed** tag stands in. Each title shows its Fable state (matched by title and author) and, when in Fable, a link. It scrolls after three rows, reloads with each successful **Sync**, and hides another Libby account's list. Without that tag, it says how to turn tagging on.
-- **Pending sync** comes last. In Chrome it shows loans that the extension previously saw with pending sync and that have since left the Shelf. These saved records are reminders, and the extension only offers writes supported by the current provider data.
+- **Past checkouts** sits right below the checkouts: Libby's loan history has no endpoint this tool uses, so Libby's automatic **Borrowed** tag stands in. Each title shows its Fable state (matched by title and author) and, when in Fable, a link. It scrolls after three rows, reloads with each **Gather data**, and hides another Libby account's list. Without that tag, it says how to turn tagging on.
+- **Pending sync** comes last: loans that had unsynced changes and have since left the Shelf. The server keeps these reminders per Libby account for 30 days, at most 50 (`src/sync/sync-shelf-history.ts`).
 
-The **Sync** button compares both apps again; **Apply selected changes** applies the chosen ones. Loan end dates and Fable page links are display data: a change in them never makes a preview stale.
+The **Gather data** button compares both apps again; **Apply selected changes** applies the chosen ones. Loan end dates and Fable page links are display data: a change in them never makes a preview stale.
 
-`SyncScreen` renders the shared Shelf; `Reviews` renders the separate review flow. `useSync` coordinates settings, preview, approvals, apply, and errors over `LibraryApi`. The store retains the comparison across screen navigation. Preview requests include the current Rules title-match threshold. Preview and apply summaries stay in the shared `sync-state` helper. The extension uses the shared Lists screen and supplies its own Open in Libby action. Its compact connection controls show probe failures explicitly; an observed account change reloads cards immediately, even during the refresh cooldown.
+`SyncScreen` renders the shared Shelf; `Reviews` renders the separate review flow. `useSync` coordinates settings, preview, approvals, apply, and errors over `LibraryApi`. The store retains the comparison across screen navigation. Preview requests include the current Rules title-match threshold. Preview and apply summaries stay in the shared `sync-state` helper.
 
 ## Review drafts
 
-The five-step **Reviews** screen records quarter-star rating, Did Not Finish, an emoji reaction, optional multi-select answers, and written review text. Every draft carries the book's Libby title ID, which is its key, so books without a Fable page can be reviewed too; the Fable page link is stored when the book has one. It loads saved drafts when the app opens and saves changes through `ReviewIO` 500 ms after the last edit, when leaving, and before handoff. A book with no Fable page saves the review but has nothing to open. A save failure is shown on the screen and blocks the final handoff. Only the written text is copied or pasted into Fable's review box; the other answers remain local. The user checks and posts the review on Fable.
+The five-step **Reviews** screen records quarter-star rating, Did Not Finish, an emoji reaction, optional multi-select answers, and written review text. Every draft carries the book's Libby title ID, which is its key, so books without a Fable page can be reviewed too; the Fable page link is stored when the book has one. It loads saved drafts when the app opens and saves changes through `ReviewIO` 500 ms after the last edit, when leaving, and before handoff. A book with no Fable page saves the review but has nothing to open. A save failure is shown on the screen and blocks the final handoff. Only the written text goes to Fable: the page copies it, and the browser extension, when installed, opens the book's Fable page and pastes it into the review box. The other answers remain local. The user checks and posts the review on Fable.
 
-The live Node app stores validated drafts in `reviews.json` beside its configured Libby token file (by default `~/.config/libby-shelf/reviews.json`). Writes replace the JSON file atomically and use private file permissions. The Chrome extension uses its own `chrome.storage.local` collection because it has no access to the Node server's filesystem. The browser demo keeps drafts in memory. These stores are separate; review drafts do not sync between hosts.
+The live Node app stores validated drafts in `reviews.json` beside its configured Libby token file (by default `~/.config/libby-shelf/reviews.json`). Writes replace the JSON file atomically and use private file permissions. Drafts saved by earlier extension versions move to the server on the next timeline transfer; existing server drafts win. The browser demo keeps drafts in memory.
 
-Refresh and Sync controls keep their normal labels while temporarily disabled. Cooldown timers, tooltips, and countdown announcements are not displayed; request throttling still applies in the app and extension.
+Refresh and Sync controls keep their normal labels while temporarily disabled. Cooldown timers, tooltips, and countdown announcements are not displayed; request throttling still applies in the local server.
 
 ## User settings and fallback file
 
