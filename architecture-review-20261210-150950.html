@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Architecture review: villian_discovery</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "loose" });
+</script>
+<style>
+  .box{border:1px solid #64748b;border-radius:.5rem;padding:.5rem .75rem;background:#fff;font-size:.8rem}
+  .deep{background:#0f172a;color:#f8fafc;border:3px solid #020617;border-radius:.75rem;padding:1rem;font-size:.8rem}
+  .leak{border:2px solid #dc2626;color:#991b1b}
+  .seam{border-top:2px dashed #64748b;margin:.5rem 0}
+  .lab{font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:#64748b;margin-bottom:.5rem}
+  .faded{opacity:.55}
+</style>
+</head>
+<body class="bg-stone-50 text-slate-900 font-sans">
+<main class="max-w-5xl mx-auto px-4 py-10 space-y-10">
+
+<header>
+  <h1 class="font-serif text-3xl">villian_discovery: deepening opportunities</h1>
+  <p class="text-sm text-slate-500">2026-12-10. Fable code is out of scope. Sync matching and apply are left out.</p>
+  <div class="flex flex-wrap gap-3 mt-3 text-xs">
+    <span class="box">solid = module</span>
+    <span class="box" style="border-style:dashed">dashed = seam</span>
+    <span class="box leak">red = leak or defect</span>
+    <span class="deep" style="padding:.5rem .75rem">dark = deep module</span>
+  </div>
+</header>
+
+<section id="candidates" class="space-y-10">
+
+<article id="c1" class="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+  <h2 class="font-serif text-2xl">1. One module for the signed-in Libby account</h2>
+  <div class="flex gap-2 text-xs"><span class="px-2 py-1 rounded bg-emerald-100 text-emerald-800">Strong</span><span class="px-2 py-1 rounded bg-slate-100">local-substitutable</span></div>
+  <p class="font-mono text-sm">src/sync-server.ts (112-197) · src/index.ts · src/libby/timeline-store.ts · src/shared/json-file.ts</p>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div><div class="lab">Before</div>
+      <pre class="mermaid">
+flowchart TD
+  R["route handlers"] --> L["libby()"]
+  R --> S["shelfClient()"]
+  R --> A["listAvailability()"]
+  R --> B["saveBrowserSession()"]
+  R --> C["liveRunner()"]
+  L --> N["new LibbyClient"]
+  S --> N
+  A --> N
+  B --> N
+  C --> CC["createClients"]
+  N -.-> X["sentryBaseUrl ignored"]
+  classDef leak stroke:#dc2626,stroke-width:2px;
+  class N,X leak
+      </pre>
+    </div>
+    <div><div class="lab">After</div>
+      <div class="box">route handlers</div><div class="seam"></div>
+      <div class="deep">Libby account module
+        <div class="faded mt-2">token · client · timeline store · cache reset</div>
+      </div>
+    </div>
+  </div>
+  <div class="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800"><b>Defect, found by reading, not run.</b> Lines 119, 129, 142, 186 pass <code>config.http</code> as is. <code>LibbyClient</code> reads <code>baseUrl</code>, not <code>sentryBaseUrl</code>. A set <code>sentryBaseUrl</code> then only affects search and run.</div>
+  <p><b>Problem:</b> Account rules are spread across a script that starts itself.</p>
+  <p><b>Solution:</b> One module owns the token, client and per-account stores.</p>
+  <ul class="list-disc ml-5 text-sm"><li>locality: one place for account changes</li><li>Tests stop needing server startup</li><li>One way to build a client</li></ul>
+  <p class="text-sm bg-amber-50 border border-amber-200 rounded p-2">Fable removal deletes part of this file. Do that first.</p>
+</article>
+
+<article id="c2" class="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+  <h2 class="font-serif text-2xl">2. One Shelf load path</h2>
+  <div class="flex gap-2 text-xs"><span class="px-2 py-1 rounded bg-emerald-100 text-emerald-800">Strong, small</span><span class="px-2 py-1 rounded bg-slate-100">in-process</span></div>
+  <p class="font-mono text-sm">src/libby/libby-shelf.ts (127-185) · ui/src/features/shelf/Shelf.tsx (118-126) · ui/src/shared/api.ts · ui/src/demo/</p>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div><div class="lab">Before: two paths</div>
+      <div class="grid grid-cols-2 gap-2">
+        <div class="box leak"><b>listShelf</b><br>live UI never calls it<br>most tests use it</div>
+        <div class="box"><b>listShelfSection</b><br>live UI uses it<br>few tests use it</div>
+      </div>
+      <div class="seam"></div>
+      <div class="box">Shelf screen branches on optional methods</div>
+    </div>
+    <div><div class="lab">After: one path</div>
+      <div class="box">Shelf screen</div><div class="seam"></div>
+      <div class="deep">Shelf module: load one section<div class="faded mt-2">cards · metadata · returned rows</div></div>
+    </div>
+  </div>
+  <p><b>Problem:</b> Most Shelf tests check a path users never run.</p>
+  <p><b>Solution:</b> Keep section loading. Make the demo implement it. Delete the other.</p>
+  <ul class="list-disc ml-5 text-sm"><li>Tests hit the path users run</li><li>interface shrinks by one method</li><li>Delete the duplicate card map</li></ul>
+  <p class="text-sm bg-amber-50 border border-amber-200 rounded p-2">The paths differ today. Only <code>listShelf</code> adds catalog data to returned rows.</p>
+</article>
+
+<article id="c3" class="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+  <h2 class="font-serif text-2xl">3. Declare each server route once</h2>
+  <div class="flex gap-2 text-xs"><span class="px-2 py-1 rounded bg-emerald-100 text-emerald-800">Strong</span><span class="px-2 py-1 rounded bg-slate-100">ports &amp; adapters</span></div>
+  <p class="font-mono text-sm">src/sync-server.ts (276-398) · ui/src/app/live-api.ts · ui/src/shared/api.ts · extension/src/server-bridge.ts · test/ui/ui-api-contract.test.mjs</p>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div><div class="lab">Before: copies that can drift</div>
+      <pre class="mermaid">
+flowchart LR
+  S["server route strings"] -.- U["UI call strings"]
+  S -.- E["extension fetch URLs"]
+  S -.- T["fake server in contract test"]
+  S -.- C["two cooldown name lists"]
+  classDef leak stroke:#dc2626,stroke-width:2px;
+  class T,C leak
+      </pre>
+    </div>
+    <div><div class="lab">After</div>
+      <div class="deep">route declarations<div class="faded mt-2">name · input check · result type · read or write</div></div>
+      <div class="seam"></div>
+      <div class="grid grid-cols-3 gap-2"><div class="box">server</div><div class="box">UI</div><div class="box">extension</div></div>
+    </div>
+  </div>
+  <p><b>Problem:</b> A changed result shape still passes the type check.</p>
+  <p><b>Solution:</b> All callers use one declaration for each route.</p>
+  <ul class="list-disc ml-5 text-sm"><li>leverage: one interface, three callers</li><li>Contract test can use real handlers</li><li>Cooldown rule sits with each route</li></ul>
+</article>
+
+<article id="c4" class="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+  <h2 class="font-serif text-2xl">4. One ISBN rule</h2>
+  <div class="flex gap-2 text-xs"><span class="px-2 py-1 rounded bg-emerald-100 text-emerald-800">Strong</span><span class="px-2 py-1 rounded bg-slate-100">in-process</span></div>
+  <p class="font-mono text-sm">src/borrow/matcher.ts (154-170) · src/borrow/input.ts (230) · src/books/book-metadata.ts (151-165) · src/sync/sync-editions.ts · ui/src/features/sync/sync-format.ts</p>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div><div class="lab">Before</div>
+      <div class="grid grid-cols-2 gap-2">
+        <div class="box leak"><b>toIsbn13 / isbn13</b><br>no check-digit test</div>
+        <div class="box"><b>canonicalIsbn</b><br>tests the check digit</div>
+        <div class="box"><b>normalizeIsbn</b><br>keeps ISBN-10</div>
+        <div class="box"><b>editionIsbn, isbn13For</b><br>pass-throughs</div>
+      </div>
+    </div>
+    <div><div class="lab">After</div>
+      <div class="deep">ISBN module<div class="faded mt-2">clean · check · convert · strip prefix</div></div>
+    </div>
+  </div>
+  <p><b>Problem:</b> Borrow accepts a bad ISBN that Awards rejects.</p>
+  <p><b>Solution:</b> One small module holds one validity rule.</p>
+  <ul class="list-disc ml-5 text-sm"><li>locality: one rule, one test table</li><li>Delete the second check-digit code</li></ul>
+  <p class="text-sm bg-amber-50 border border-amber-200 rounded p-2">Related, needs your intent. Search groups by exact author name. <code>sameWork</code> also accepts initials. Strict checks may break fake ISBNs in tests (unverified).</p>
+</article>
+
+<article id="c5" class="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+  <h2 class="font-serif text-2xl">5. One path for a Timeline entry</h2>
+  <div class="flex gap-2 text-xs"><span class="px-2 py-1 rounded bg-amber-100 text-amber-800">Worth exploring</span><span class="px-2 py-1 rounded bg-slate-100">ports &amp; adapters</span></div>
+  <p class="font-mono text-sm">extension/src/timeline-store.ts · src/libby/timeline-store.ts · src/libby/libby-timeline.ts · src/libby/shelf-returned.ts · src/sync-server.ts (170-197)</p>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div><div class="lab">Before: cross-section</div>
+      <div class="space-y-1">
+        <div class="box">extension captures</div>
+        <div class="box leak">failure reason in a shared string</div>
+        <div class="box">server stores by token hash</div>
+        <div class="box leak">entries re-wrapped as a fake Libby reply</div>
+        <div class="box">Shelf parses them again</div>
+      </div>
+    </div>
+    <div><div class="lab">After</div>
+      <div class="box">capture returns entries or a reason</div><div class="seam"></div>
+      <div class="deep">Timeline module<div class="faded mt-2">account key · merge · typed entries</div></div><div class="seam"></div>
+      <div class="box">Shelf takes entries</div>
+    </div>
+  </div>
+  <p><b>Problem:</b> One returned row crosses many small modules.</p>
+  <p><b>Solution:</b> Pass typed entries. Return the failure reason with them.</p>
+  <ul class="list-disc ml-5 text-sm"><li>locality: capture errors stay together</li><li>Delete test-only <code>findTimelineEntries</code></li><li>Delete unused <code>libbyProblem</code> export</li></ul>
+  <p class="text-sm bg-amber-50 border border-amber-200 rounded p-2">A new token starts an empty Timeline file. Cards could be a steadier key.</p>
+</article>
+
+<article id="c6" class="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+  <h2 class="font-serif text-2xl">6. Fetch a catalog award in one place</h2>
+  <div class="flex gap-2 text-xs"><span class="px-2 py-1 rounded bg-amber-100 text-amber-800">Worth exploring</span><span class="px-2 py-1 rounded bg-slate-100">in-process</span></div>
+  <p class="font-mono text-sm">ui/src/features/awards/Awards.tsx (31-54) · award-filters.ts · src/awards/catalog/ · src/sync-server.ts (78-90) · src/cli.ts (312-338)</p>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div><div class="lab">Before</div>
+      <div class="box">screen effect
+        <div class="box mt-2 leak">loop sources
+          <div class="box mt-2">search<div class="box mt-2">merge entries and failures</div></div>
+        </div>
+      </div>
+      <div class="box mt-2 leak">CLI and server set up sources differently</div>
+    </div>
+    <div><div class="lab">After</div>
+      <div class="deep">entries for a catalog award<div class="faded mt-2">source setup · queries · merge · failures</div></div>
+    </div>
+  </div>
+  <p><b>Problem:</b> Award rules live inside a screen effect.</p>
+  <p><b>Solution:</b> One module returns all entries for a catalog award.</p>
+  <ul class="list-disc ml-5 text-sm"><li>Test merging without rendering a screen</li><li>leverage: screen and CLI share it</li></ul>
+  <p class="text-sm bg-amber-50 border border-amber-200 rounded p-2">Only the CLI adds the Open Library fallback. Check if intended.</p>
+</article>
+
+<article id="c7" class="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+  <h2 class="font-serif text-2xl">7. Remove the old browser-storage import</h2>
+  <div class="flex gap-2 text-xs"><span class="px-2 py-1 rounded bg-slate-200">Speculative: needs your answer</span><span class="px-2 py-1 rounded bg-slate-100">local-substitutable</span></div>
+  <p class="font-mono text-sm">extension/src/server-bridge.ts · src/sync-server.ts (343-353) · src/reviews/review-file-store.ts · src/sync/sync-settings-import.ts</p>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div><div class="lab">Before: share of the extension module</div>
+      <div class="h-20 box">send session and Timeline</div>
+      <div class="h-14 box leak mt-1">one-time import, a large part</div>
+    </div>
+    <div><div class="lab">After</div>
+      <div class="deep h-20">send session and Timeline</div>
+    </div>
+  </div>
+  <p><b>Problem:</b> One-time import code hides the main job.</p>
+  <p><b>Solution:</b> Delete it, if every real install has imported.</p>
+  <ul class="list-disc ml-5 text-sm"><li>interface loses three routes</li><li>Fewer tests to keep</li></ul>
+  <p class="text-sm bg-amber-50 border border-amber-200 rounded p-2">Settings and history imports are Sync code. Review import is not.</p>
+</article>
+
+</section>
+
+<section id="top-recommendation" class="deep">
+  <h2 class="font-serif text-2xl">Top recommendation: <a class="underline" href="#c2">2, one Shelf load path</a></h2>
+  <p class="mt-2 text-base">It is small and does not depend on Fable removal.</p>
+  <p class="text-base">Then do <a class="underline" href="#c1">1</a>, after Fable is gone.</p>
+  <p class="text-base">Fix the <code>sentryBaseUrl</code> defect now, without a refactor.</p>
+</section>
+
+</main>
+</body>
+</html>
